@@ -158,17 +158,16 @@ locals {
   teams = toset(keys(module.tenancy.teams))
 }
 
-# One role per team, and one policy for them all: the role's own `team` tag is what scopes
-# it. Who may become the team is the trust policy's: a member, through TofuState with the tag
-# Entra gives their session or by account access manager's entitlement, or CI, in the team's plan
-# or apply environments or the org tier's. A session tag outranks the role's, and account access
-# manager tags its sessions with the identity source's attributes, so none may be `team`.
+# One role per team, whose policy names the team: a tag would do, but a session tag outranks a
+# role's, and account access manager tags its sessions with Entra's claims. Who may become the
+# team is the trust policy's: a member, through TofuState with the tag Entra gives their session
+# or by account access manager's entitlement, or CI, in the team's plan or apply environments or
+# the org tier's.
 resource "aws_iam_role" "state" {
   for_each = local.teams
 
   name = "tofu-state-${each.key}"
   path = "/tofu-state/"
-  tags = { team = each.key }
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -227,20 +226,15 @@ resource "aws_iam_role" "state" {
           }
         }
       },
-      {
-        Sid       = "NoTeamTag"
-        Effect    = "Deny"
-        Principal = "*"
-        Action    = "sts:TagSession"
-        Condition = { "ForAnyValue:StringEqualsIgnoreCase" = { "aws:TagKeys" = "team" } }
-      },
     ]
   })
 }
 
-resource "aws_iam_policy" "state" {
+resource "aws_iam_role_policy" "state" {
+  for_each = local.teams
+
   name = "tofu-state"
-  path = "/tofu-state/"
+  role = aws_iam_role.state[each.key].name
 
   # A layer's state lives under its path in tofu/, which starts with its team, and its
   # encryption context is that same key
@@ -258,24 +252,17 @@ resource "aws_iam_policy" "state" {
         Sid      = "States"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
-        Resource = "${aws_s3_bucket.state.arn}/$${aws:PrincipalTag/team}/*"
+        Resource = "${aws_s3_bucket.state.arn}/${each.key}/*"
       },
       {
         Sid       = "Keys"
         Effect    = "Allow"
         Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
         Resource  = aws_kms_key.state.arn
-        Condition = { StringLike = { "kms:EncryptionContext:state" = "$${aws:PrincipalTag/team}/*" } }
+        Condition = { StringLike = { "kms:EncryptionContext:state" = "${each.key}/*" } }
       },
     ]
   })
-}
-
-resource "aws_iam_role_policy_attachment" "state" {
-  for_each = local.teams
-
-  role       = aws_iam_role.state[each.key].name
-  policy_arn = aws_iam_policy.state.arn
 }
 
 # `aws login`, for whoever signs in through account access manager
