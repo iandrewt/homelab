@@ -154,3 +154,43 @@ resource "aws_ssoadmin_account_assignment" "this" {
   target_type        = "AWS_ACCOUNT"
   target_id          = local.account_ids[each.value.account]
 }
+
+module "account_access" {
+  source = "../../../modules/account-access"
+
+  providers = { aws = aws.management }
+}
+
+# The roles CI plans and keeps state as, for the people who'd otherwise chain to them: tofu-plan to
+# whoever holds a set in the account, and each team's state role to the team
+locals {
+  entitlements = concat(
+    flatten([
+      for slug, a in local.access : [
+        for group in a.groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/tofu-plan" }
+      ]
+    ]),
+    [
+      for team, t in module.tenancy.teams :
+      { group = t.title, role = "arn:aws:iam::${local.account_ids["tofu-state"]}:role/tofu-state/tofu-state-${team}" }
+    ],
+  )
+}
+
+# Replaced, never updated: keyed by what it grants, so a change is a different key
+resource "aws_accountaccess_entitlement" "this" {
+  for_each = { for e in local.entitlements : "${e.group}/${e.role}" => e }
+
+  application_arn = module.account_access.application.arn
+
+  entitlement {
+    principal_role {
+      principal {
+        identity_center {
+          group_id = data.aws_identitystore_group.this[each.value.group].group_id
+        }
+      }
+      role_arn = each.value.role
+    }
+  }
+}

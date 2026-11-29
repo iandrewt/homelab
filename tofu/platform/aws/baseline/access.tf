@@ -19,6 +19,12 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+module "account_access" {
+  source = "../../../modules/account-access"
+
+  providers = { aws = aws.account["management"] }
+}
+
 # A new account has none until this applies there, so that first apply is by hand
 module "tofu_plan" {
   source   = "../../../modules/tofu-plan"
@@ -26,6 +32,7 @@ module "tofu_plan" {
 
   environments    = ["tofu-plan-${each.value}", "tofu-plan-org"]
   permission_sets = ["Administrator", "ReadOnly"]
+  account_access  = module.account_access.application
 
   providers  = { aws = aws.account[each.key] }
   depends_on = [aws_iam_openid_connect_provider.github]

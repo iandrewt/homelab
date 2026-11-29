@@ -173,7 +173,7 @@ resource "aws_organizations_policy" "guardrails" {
         Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
       },
       {
-        # CI never needs either, even activated; a person's session carries no SubjectType
+        # CI never needs either, even activated; a person's session's SubjectType is `user`
         Sid      = "NeverWorkloads"
         Effect   = "Deny"
         Action   = ["s3:BypassGovernanceRetention", "route53domains:RetrieveDomainAuthCode", "route53domains:TransferDomainToAnotherAwsAccount"]

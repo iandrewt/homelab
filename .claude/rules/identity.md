@@ -85,8 +85,9 @@ Artifact Distribution): CI, in its owner's `tofu-<team>` environment, as `tofu-a
 no person may assume. `org` (everything that sets or could loosen the bounds): bootstrap, from
 `deploy-org` once activated, or `ManagementAdministrator` by hand. **Every plan, a person's or
 CI's, is `tofu-plan` in the account**, reached from the account's Administrator or `ReadOnly`
-session, or by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's
-is the seed's, for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
+session, or signed in to directly through account access manager, or by the owner's
+`tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's, for
+`ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
 approve activations) get Administrator outside Deployments until the broker elevates, and
@@ -99,6 +100,16 @@ session, by trusted identity propagation. `modules/tofu-plan` defines it once, f
 SCP lets only bootstrap change; a team owns
 every other path in its account. The Deployments SCP admits every session but Identity Center's
 other than `ReadOnly`, `SecurityAudit` and `TofuState`, so it names no account's roles.
+
+**Account access manager hands people the roles CI uses**: its application is management's
+(`org`), administered from Identity, and `identity-center` entitles `tofu-plan` in each member to
+whoever holds a set there, and each team's state role to the team. A person signs in to it through
+its portal, or `aws login` (each such role holds `SignInLocalDevelopmentAccess`), never `aws sso
+login`. A role it hands out trusts it by `aws:SourceArn`, with `sts:TagSession`, since it tags each
+session with Entra's claims; a session tag outranks a role's, so a state role refuses a `team` one.
+Simplified trusted identity propagation is on, so every person's session names them
+(`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
+bootstrap's included. Revoking a person's entitlement ends no session: revoke the role's sessions too.
 
 The three states apply in order, by blast radius: `directory`, `aws`, `apps`, each reading the
 others by name. **Nothing unattended applies them** (assignments need

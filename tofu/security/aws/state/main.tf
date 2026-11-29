@@ -160,9 +160,9 @@ locals {
 
 # One role per team, and one policy for them all: the role's own `team` tag is what scopes
 # it. Who may become the team is the trust policy's: a member, through TofuState with the tag
-# Entra gives their session, or CI, in the team's plan or apply environments or the org tier's.
-# IAM makes nothing under aws-reserved but Identity Center's roles, and the trust grants no
-# sts:TagSession, so nobody can bring a `team` tag of their own.
+# Entra gives their session or by account access manager's entitlement, or CI, in the team's plan
+# or apply environments or the org tier's. A session tag outranks the role's, and account access
+# manager tags its sessions with the identity source's attributes, so none may be `team`.
 resource "aws_iam_role" "state" {
   for_each = local.teams
 
@@ -215,6 +215,25 @@ resource "aws_iam_role" "state" {
           }
         }
       },
+      {
+        Sid       = "AccountAccess"
+        Effect    = "Allow"
+        Principal = { Service = "account-access.amazonaws.com" }
+        Action    = ["sts:AssumeRole", "sts:SetContext", "sts:TagSession"]
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = module.account_access.application.account
+            "aws:SourceArn"     = module.account_access.application.arn
+          }
+        }
+      },
+      {
+        Sid       = "NoTeamTag"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "sts:TagSession"
+        Condition = { "ForAnyValue:StringEqualsIgnoreCase" = { "aws:TagKeys" = "team" } }
+      },
     ]
   })
 }
@@ -257,4 +276,12 @@ resource "aws_iam_role_policy_attachment" "state" {
 
   role       = aws_iam_role.state[each.key].name
   policy_arn = aws_iam_policy.state.arn
+}
+
+# `aws login`, for whoever signs in through account access manager
+resource "aws_iam_role_policy_attachment" "sign_in" {
+  for_each = local.teams
+
+  role       = aws_iam_role.state[each.key].name
+  policy_arn = "arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess"
 }

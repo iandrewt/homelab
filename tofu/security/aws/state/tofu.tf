@@ -49,3 +49,15 @@ provider "aws" {
     tags = { managed-by = "opentofu", layer = "security/aws/state" }
   }
 }
+
+provider "aws" {
+  alias   = "management"
+  region  = "ap-southeast-2"
+  profile = terraform.applying ? "homelab-management" : "homelab-management-plan"
+}
+
+module "account_access" {
+  source = "../../../modules/account-access"
+
+  providers = { aws = aws.management }
+}

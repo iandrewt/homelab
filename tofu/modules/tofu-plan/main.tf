@@ -16,6 +16,12 @@ variable "permission_sets" {
   type        = list(string)
 }
 
+variable "account_access" {
+  description = "Account access manager's application, which people sign in through as this role; null in management, which it never reaches."
+  type        = object({ arn = string, account = string })
+  default     = null
+}
+
 data "aws_caller_identity" "current" {}
 
 module "github" {
@@ -36,7 +42,7 @@ resource "aws_iam_role" "this" {
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid       = "Workflow"
         Effect    = "Allow"
@@ -63,13 +69,29 @@ resource "aws_iam_role" "this" {
           }
         }
       },
-    ]
+      ], var.account_access == null ? [] : [{
+        # It passes the identity source's attributes as session tags, and fails without
+        Sid       = "AccountAccess"
+        Effect    = "Allow"
+        Principal = { Service = "account-access.amazonaws.com" }
+        Action    = ["sts:AssumeRole", "sts:SetContext", "sts:TagSession"]
+        Condition = {
+          StringEquals = {
+            "aws:SourceAccount" = var.account_access.account
+            "aws:SourceArn"     = var.account_access.arn
+          }
+        }
+    }])
   })
 }
 
-# ReadOnlyAccess, and AWS's own read policies for what's newer than it
+# ReadOnlyAccess, and AWS's own read policies for what's newer than it; and `aws login`, for
+# whoever signs in through account access manager
 resource "aws_iam_role_policy_attachment" "read_only" {
-  for_each = toset(["ReadOnlyAccess", "PricingPlanManagerReadonlyAccess"])
+  for_each = toset(concat(
+    ["ReadOnlyAccess", "PricingPlanManagerReadonlyAccess"],
+    var.account_access == null ? [] : ["SignInLocalDevelopmentAccess"],
+  ))
 
   role       = aws_iam_role.this.name
   policy_arn = "arn:aws:iam::aws:policy/${each.key}"
