@@ -106,7 +106,7 @@ other than `ReadOnly`, `SecurityAudit` and `TofuState`, so it names no account's
 whoever holds a set there, and each team's state role to the team. A person signs in to it through
 its portal, or `aws login` (each such role holds `SignInLocalDevelopmentAccess`), never `aws sso
 login`. A role it hands out trusts it by `aws:SourceArn`, with `sts:TagSession`, since it tags each
-session with Entra's claims; a session tag outranks a role's, so a state role refuses a `team` one.
+session with Entra's claims; a session tag outranks a role's, so a state role's policy names its team.
 Simplified trusted identity propagation is on, so every person's session names them
 (`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
 bootstrap's included. Revoking a person's entitlement ends no session: revoke the role's sessions too.
