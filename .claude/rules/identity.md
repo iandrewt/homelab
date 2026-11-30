@@ -103,13 +103,15 @@ other than `ReadOnly`, `SecurityAudit` and `TofuState`, so it names no account's
 
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `tofu-plan` in each member to
-whoever holds a set there, and each team's state role to the team. A person signs in to it through
-its portal, or `aws login` (each such role holds `SignInLocalDevelopmentAccess`), never `aws sso
-login`. A role it hands out trusts it by `aws:SourceArn`, with `sts:TagSession`, since it tags each
+whoever holds a set there, and each team's state role to the team. A person reaches them through
+its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
+fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`
+serves every role, and no profile chains. `aws login` isn't used. A role it hands out trusts it by `aws:SourceArn`, with `sts:TagSession`, since it tags each
 session with Entra's claims; a session tag outranks a role's, so a state role's policy names its team.
 Simplified trusted identity propagation is on, so every person's session names them
 (`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
-bootstrap's included. Revoking a person's entitlement ends no session: revoke the role's sessions too.
+bootstrap's included. Revoking an entitlement stops the next fetch, but credentials already
+fetched last their hour: revoke the role's sessions too.
 
 The three states apply in order, by blast radius: `directory`, `aws`, `apps`, each reading the
 others by name. **Nothing unattended applies them** (assignments need

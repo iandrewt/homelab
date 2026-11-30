@@ -369,6 +369,7 @@ version = "0.1.0"
 source = { editable = "." }
 default-groups = ["ansible", "dev"]
 dependencies = [
+    { name = "botocore" },
     { name = "octodns" },
     { name = "octodns-cloudflare" },
     { name = "octodns-netbox-dns" },
@@ -392,6 +393,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "botocore", specifier = ">=1.43" },
     { name = "octodns", specifier = ">=1.22" },
     { name = "octodns-cloudflare", specifier = ">=1.0" },
     { name = "octodns-netbox-dns", specifier = ">=0.3.19" },

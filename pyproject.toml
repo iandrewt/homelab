@@ -5,6 +5,7 @@ description = "Rendering and syncing from NetBox, the source of truth."
 requires-python = ">=3.14"
 
 dependencies = [
+    "botocore>=1.43",
     "octodns>=1.22",
     "octodns-cloudflare>=1.0",
     "octodns-netbox-dns>=0.3.19",

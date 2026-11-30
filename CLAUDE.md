@@ -298,8 +298,8 @@ as a subinterface in the ifupdown2 renderer.
 KMS encryption context (`alias/tofu-state`). Both are in the Tofu State account, which only the
 bootstrap role administers, and the bucket keeps every version under Object Lock for 90 days.
 A team's role, `tofu-state-<team>`, may touch only
-`${aws:PrincipalTag/team}/*`, and a layer reaches it as profile `homelab-state-<team>`, assumed
-from the `homelab-state` SSO profile (`aws sso login` first). Moving a layer: change its `key`
+`<team>/*`, and a layer reaches it as profile `homelab-state-<team>`, which `homelab aws profiles`
+writes with every other role account access manager gives you (`aws sso login` first). Moving a layer: change its `key`
 and `encryption_context` together, then `tofu init -migrate-state`.
 
 ## Commands
@@ -310,6 +310,7 @@ uv run homelab generate           # rewrite derived files; --check reports drift
 uv run homelab dns plan           # what octoDNS would change, and a checksum
 uv run homelab dns apply <sum>    # apply that plan, only if it still matches
 uv run homelab pin ssh <host>     # record a host's key once it's checked, with your own token
+uv run homelab aws profiles       # a profile for every role account access manager gives you
 uv run homelab unifi apply <site> <step>   # a step of the firewall, dry-run until --apply
 uv run pytest
 
