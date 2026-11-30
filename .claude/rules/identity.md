@@ -27,7 +27,7 @@ permissions an app defines itself, never team membership.
 `directory` checks what it can read of them.
 
 AWS is ABAC: a permission set says what an entity can do, never who it is. `entra/aws` writes
-the `team-<team>` SAML claims and SCIM's scope; membership is written onto users and groups as
+the AWS app's claims and SCIM's scope; membership is written onto users and groups as
 the `aws` directory extension, which the scoping filters read, always before the scope is saved
 (saving starts a sync that disables whoever is out of scope).
 
@@ -109,7 +109,8 @@ its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose 
 fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`
 serves every role, and no profile chains. The guardrails deny `aws login`, whose sessions refresh
 without asking AAM, so outlive revoking. A role it hands out trusts it by `aws:SourceArn`, with
-`sts:TagSession`, since it tags each session with Entra's claims; a session tag outranks a role's, so a state role's policy names its team.
+`sts:TagSession`, since it tags each session with any `AccessControl` claim Entra sends; a session
+tag outranks a role's, so a state role's policy names its team.
 Simplified trusted identity propagation is on, so every person's session names them
 (`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
 bootstrap's included. Revoking an entitlement stops the next fetch, but credentials already

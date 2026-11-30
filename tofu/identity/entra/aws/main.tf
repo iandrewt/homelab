@@ -183,7 +183,7 @@ locals {
   aws_user_claims = { givenname = "givenname", surname = "surname", emailaddress = "mail", name = "userprincipalname" }
 }
 
-# Team membership as a session tag, which TofuState's trust reads
+# The gallery app's claims, PUT whole since the policy is one object
 resource "msgraph_update_resource" "aws_claims" {
   url           = "servicePrincipals/${local.aws_sp}/claimsPolicy"
   api_version   = "beta"
@@ -210,19 +210,6 @@ resource "msgraph_update_resource" "aws_claims" {
           configurations = [{
             attribute       = { "@odata.type" = "#microsoft.graph.sourcedAttribute", id = source, isExtensionAttribute = false, source = "user" }
             condition       = null
-            transformations = []
-          }]
-        }
-      ],
-      [
-        for name, team in module.tenancy.teams : {
-          "@odata.type" = "#microsoft.graph.customClaim"
-          name          = "AccessControl:team-${name}"
-          namespace     = "https://aws.amazon.com/SAML/Attributes"
-          tokenFormat   = ["saml"]
-          configurations = [{
-            attribute       = { "@odata.type" = "#microsoft.graph.valueBasedAttribute", value = "true" }
-            condition       = { "@odata.type" = "#microsoft.graph.customClaimCondition", memberOf = ["oid:${module.groups.object_ids[team.title]}"], userType = "members" }
             transformations = []
           }]
         }
