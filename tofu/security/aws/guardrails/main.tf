@@ -13,6 +13,8 @@ data "aws_organizations_organizational_units" "top" {
   parent_id = local.root_id
 }
 
+data "aws_ssoadmin_instances" "this" {}
+
 locals {
   regions = module.regions.names
 
@@ -25,4 +27,7 @@ locals {
 
   # security/aws/seed's
   management_administrator = "ManagementAdministrator"
+
+  # What a person's session names as its issuer, by trusted identity propagation
+  people = one(data.aws_ssoadmin_instances.this.arns)
 }

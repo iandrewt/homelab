@@ -12,8 +12,9 @@ variable "environments" {
 }
 
 variable "permission_sets" {
-  description = "The Identity Center permission sets whose sessions in the account plan here."
+  description = "The Identity Center permission sets whose sessions in the account plan here: management's, which account access manager never reaches."
   type        = list(string)
+  default     = []
 }
 
 variable "account_access" {
@@ -58,6 +59,7 @@ resource "aws_iam_role" "this" {
           StringLike = { "token.actions.githubusercontent.com:sub" = "repo:${module.github.repository}:environment:tofu-plan-*" }
         }
       },
+      ], length(var.permission_sets) == 0 ? [] : [
       {
         Sid       = "People"
         Effect    = "Allow"

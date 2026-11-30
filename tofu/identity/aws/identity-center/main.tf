@@ -8,8 +8,6 @@ locals {
   instance_arn      = one(data.aws_ssoadmin_instances.this.arns)
   identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
 
-  state_teams = toset([for team in module.tenancy.teams : team.title])
-
   accounts    = module.accounts.accounts
   account_ids = module.accounts.ids
 
@@ -39,50 +37,26 @@ locals {
         ]
       })
     }
-    # Where Administrator can't go: a Deployments account. Each tofu-plan trusts only its own
-    # account's sessions, so this plans no further than its assignment
-    ReadOnly = {
-      description = "Reads an account, and plans it as its tofu-plan"
-      managed     = ["ReadOnlyAccess"]
-      inline = jsonencode({
-        Version = "2012-10-17"
-        Statement = [{
-          Effect   = "Allow"
-          Action   = "sts:AssumeRole"
-          Resource = "arn:aws:iam::*:role/org/tofu-plan"
-        }]
-      })
-    }
-    TofuState = {
-      description = "OpenTofu state: becomes a team's role in security/aws/state"
-      inline = jsonencode({
-        Version = "2012-10-17"
-        Statement = [{
-          Effect   = "Allow"
-          Action   = "sts:AssumeRole"
-          Resource = "arn:aws:iam::${local.account_ids["tofu-state"]}:role/tofu-state/*"
-        }]
-      })
-    }
   }
 
   members = [for slug in keys(local.accounts) : slug if contains(keys(local.account_ids), slug)]
 
-  # The owner and Administrators in every account: Administrator, but only read where no one
-  # administers but the bootstrap role, in Deployments. Until the broker elevates, Administrator is standing
+  # The owner and Administrators in every account, by account access manager's entitlements below,
+  # and Administrator as well where anyone administers but the bootstrap role: outside Deployments.
+  # Until the broker elevates, Administrator is standing
   deployments = toset(data.aws_organizations_organizational_unit_descendant_accounts.deployments.accounts[*].id)
   access = {
-    for slug in local.members : slug => {
-      set    = contains(local.deployments, local.account_ids[slug]) ? "ReadOnly" : "Administrator"
-      groups = toset(["Administrators", module.tenancy.teams[local.accounts[slug].owner].title])
-    }
+    for slug in local.members : slug => toset(["Administrators", module.tenancy.teams[local.accounts[slug].owner].title])
   }
 
   assignments = concat(
-    flatten([for slug, a in local.access : [for group in a.groups : { set = a.set, group = group, account = slug }]]),
+    flatten([
+      for slug, groups in local.access : [
+        for group in groups : { set = "Administrator", group = group, account = slug }
+      ] if !contains(local.deployments, local.account_ids[slug])
+    ]),
     [for slug in local.members : { set = "SecurityAudit", group = "Security", account = slug }],
     [{ set = "LogReader", group = "Security", account = "log-archive" }],
-    [for team in local.state_teams : { set = "TofuState", group = team, account = "tofu-state" }],
   )
 }
 
@@ -166,8 +140,8 @@ module "account_access" {
 locals {
   entitlements = concat(
     flatten([
-      for slug, a in local.access : [
-        for group in a.groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/tofu-plan" }
+      for slug, groups in local.access : [
+        for group in groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/tofu-plan" }
       ]
     ]),
     [

@@ -88,8 +88,14 @@ locals {
     ]
   }
 
-  # Reading, reaching a team's state role, and reaching the account's tofu-plan
-  deployment_sets = ["ReadOnly", "SecurityAudit", "TofuState"]
+  # What a person may be in Deployments: a reader, the account's tofu-plan, their team's state role,
+  # or bootstrap, which a person reaches by hand
+  deployment_sets = ["SecurityAudit"]
+  deployment_roles = [
+    "arn:aws:iam::*:role/org/tofu-plan",
+    "arn:aws:iam::*:role/tofu-state/*",
+    local.bootstrap_role,
+  ]
 
   # Administrator where the logging and detection layers run
   security_administrators = [
@@ -371,26 +377,44 @@ resource "aws_organizations_policy" "bootstrap_role" {
 }
 
 # Release machinery is administered by bootstrap alone. Every role in such an account was made by
-# something already trusted, so the one way in from outside is Identity Center: whoever
-# administers it could assign themselves anything here, so only its read-only sets are let in
+# something already trusted, so the ways in from outside are Identity Center's: whoever
+# administers its sets, or account access manager, could assign themselves anything here. The
+# first statement holds even if trusted identity propagation is ever turned off
 resource "aws_organizations_policy" "deployments" {
   name = "Deployments"
   type = "SERVICE_CONTROL_POLICY"
 
   content = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid      = "OnlyReadingSets"
-      Effect   = "Deny"
-      Action   = "*"
-      Resource = "*"
-      Condition = {
-        ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*" }
-        ArnNotLike = {
-          "aws:PrincipalArn" = [for set in local.deployment_sets : "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_${set}_*"]
+    Statement = [
+      {
+        Sid      = "OnlyReadingSets"
+        Effect   = "Deny"
+        Action   = "*"
+        Resource = "*"
+        Condition = {
+          ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*" }
+          ArnNotLike = {
+            "aws:PrincipalArn" = [for set in local.deployment_sets : "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_${set}_*"]
+          }
         }
-      }
-    }]
+      },
+      {
+        Sid      = "PeopleOnlyPlanAndState"
+        Effect   = "Deny"
+        Action   = "*"
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:OriginIdentity/Issuer" = local.people }
+          ArnNotLike = {
+            "aws:PrincipalArn" = concat(
+              local.deployment_roles,
+              [for set in local.deployment_sets : "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_${set}_*"],
+            )
+          }
+        }
+      },
+    ]
   })
 }
 

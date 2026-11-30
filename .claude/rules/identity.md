@@ -44,8 +44,8 @@ creates. Until `baseline` applies there it has no `tofu-plan`, so that first `ba
 by hand. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
-admits no Identity Center session but reading and state, and which Identity Center's Administrator
-never reaches, by membership; Infrastructure holds Network and Identity. Only bootstrap makes an identity
+admits no person but as `SecurityAudit`, the account's `tofu-plan`, a state role or bootstrap,
+and which Identity Center's Administrator never reaches, by membership; Infrastructure holds Network and Identity. Only bootstrap makes an identity
 provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable by `tofu.yml` on
 `main` but holding nothing until an activation, under a boundary that leaves out IAM, Identity
@@ -84,22 +84,23 @@ role changed, both applied by hand). Tools are `mise.toml`'s.
 Artifact Distribution): CI, in its owner's `tofu-<team>` environment, as `tofu-apply`, which
 no person may assume. `org` (everything that sets or could loosen the bounds): bootstrap, from
 `deploy-org` once activated, or `ManagementAdministrator` by hand. **Every plan, a person's or
-CI's, is `tofu-plan` in the account**, reached from the account's Administrator or `ReadOnly`
-session, or signed in to directly through account access manager, or by the owner's
-`tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's, for
-`ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
+CI's, is `tofu-plan` in the account**, signed in to directly through account access manager, or
+by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's,
+for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
-approve activations) get Administrator outside Deployments until the broker elevates, and
-`ReadOnly` inside.
+approve activations) get `tofu-plan` everywhere, and Administrator outside Deployments until the
+broker elevates.
 It reads contents too, as drift and ephemeral values need: what a plan sees is scoped by who
 may assume it, never by action. A layer picks its profile by `terraform.applying`
 (`homelab-<account>-plan`, or `-apply`, or `-bootstrap`), which the backend can't, so a plan
 shares its team's state role and the state bucket refuses a state write from a `tofu-plan-*`
 session, by trusted identity propagation. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role the organisation depends on is under `/org/`**, which an
 SCP lets only bootstrap change; a team owns
-every other path in its account. The Deployments SCP admits every session but Identity Center's
-other than `ReadOnly`, `SecurityAudit` and `TofuState`, so it names no account's roles.
+every other path in its account. The Deployments SCP refuses Identity Center's sets but
+`SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
+`tofu-plan`, a state role or bootstrap: the second catches a role account access manager hands out,
+the first holds without propagation.
 
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `tofu-plan` in each member to

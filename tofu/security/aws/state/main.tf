@@ -160,9 +160,8 @@ locals {
 
 # One role per team, whose policy names the team: a tag would do, but a session tag outranks a
 # role's, and account access manager tags its sessions with Entra's claims. Who may become the
-# team is the trust policy's: a member, through TofuState with the tag Entra gives their session
-# or by account access manager's entitlement, or CI, in the team's plan or apply environments or
-# the org tier's.
+# team is the trust policy's: a member, by account access manager's entitlement, or CI, in the
+# team's plan or apply environments or the org tier's.
 resource "aws_iam_role" "state" {
   for_each = local.teams
 
@@ -172,16 +171,6 @@ resource "aws_iam_role" "state" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      {
-        Sid       = "Members"
-        Effect    = "Allow"
-        Principal = { AWS = "arn:aws:iam::${local.account}:root" }
-        Action    = "sts:AssumeRole"
-        Condition = {
-          StringEquals = { "aws:PrincipalTag/team-${each.key}" = "true" }
-          ArnLike      = { "aws:PrincipalArn" = "arn:aws:iam::${local.account}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_TofuState_*" }
-        }
-      },
       {
         Sid       = "Plans"
         Effect    = "Allow"

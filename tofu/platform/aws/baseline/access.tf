@@ -30,9 +30,8 @@ module "tofu_plan" {
   source   = "../../../modules/tofu-plan"
   for_each = { for slug, account in local.members : slug => account.owner }
 
-  environments    = ["tofu-plan-${each.value}", "tofu-plan-org"]
-  permission_sets = ["Administrator", "ReadOnly"]
-  account_access  = module.account_access.application
+  environments   = ["tofu-plan-${each.value}", "tofu-plan-org"]
+  account_access = module.account_access.application
 
   providers  = { aws = aws.account[each.key] }
   depends_on = [aws_iam_openid_connect_provider.github]
