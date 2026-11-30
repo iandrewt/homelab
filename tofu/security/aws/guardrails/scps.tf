@@ -148,6 +148,14 @@ resource "aws_organizations_policy" "guardrails" {
         Resource = "*"
       },
       {
+        # `aws login`'s sessions refresh without asking whoever granted the role, so outlive revoking
+        # it; account access manager's own API serves the CLI instead
+        Sid      = "NoAwsLogin"
+        Effect   = "Deny"
+        Action   = ["signin:AuthorizeOAuth2Access", "signin:CreateOAuth2Token"]
+        Resource = "arn:aws:signin:*:*:oauth2/public-client/*"
+      },
+      {
         Sid      = "NoLongLivedCredentials"
         Effect   = "Deny"
         Action   = ["iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:CreateUser"]

@@ -85,13 +85,9 @@ resource "aws_iam_role" "this" {
   })
 }
 
-# ReadOnlyAccess, and AWS's own read policies for what's newer than it; and `aws login`, for
-# whoever signs in through account access manager
+# ReadOnlyAccess, and AWS's own read policies for what's newer than it
 resource "aws_iam_role_policy_attachment" "read_only" {
-  for_each = toset(concat(
-    ["ReadOnlyAccess", "PricingPlanManagerReadonlyAccess"],
-    var.account_access == null ? [] : ["SignInLocalDevelopmentAccess"],
-  ))
+  for_each = toset(["ReadOnlyAccess", "PricingPlanManagerReadonlyAccess"])
 
   role       = aws_iam_role.this.name
   policy_arn = "arn:aws:iam::aws:policy/${each.key}"

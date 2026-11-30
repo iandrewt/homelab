@@ -265,10 +265,3 @@ resource "aws_iam_role_policy" "state" {
   })
 }
 
-# `aws login`, for whoever signs in through account access manager
-resource "aws_iam_role_policy_attachment" "sign_in" {
-  for_each = local.teams
-
-  role       = aws_iam_role.state[each.key].name
-  policy_arn = "arn:aws:iam::aws:policy/SignInLocalDevelopmentAccess"
-}
