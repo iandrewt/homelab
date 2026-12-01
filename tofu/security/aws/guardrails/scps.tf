@@ -162,6 +162,22 @@ resource "aws_organizations_policy" "guardrails" {
         Resource = "arn:aws:signin:*:*:oauth2/public-client/*"
       },
       {
+        # Who may be what: identity-center's, as Identity's bootstrap. Enabling and deleting it are
+        # management's, which no SCP binds
+        Sid    = "AccessIsIdentitys"
+        Effect = "Deny"
+        Action = [
+          "account-access:CreateApplication",
+          "account-access:CreateEntitlement",
+          "account-access:DeleteApplication",
+          "account-access:DeleteEntitlement",
+          "account-access:TagResource",
+          "account-access:UntagResource",
+        ]
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::${local.account_ids["identity"]}:role/OrganizationAccountAccessRole" } }
+      },
+      {
         Sid      = "NoLongLivedCredentials"
         Effect   = "Deny"
         Action   = ["iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:CreateUser"]

@@ -95,7 +95,8 @@ It reads contents too, as drift and ephemeral values need: what a plan sees is s
 may assume it, never by action. A layer picks its profile by `terraform.applying`
 (`homelab-<account>-plan`, or `-apply`, or `-bootstrap`), which the backend can't, so a plan
 shares its team's state role and the state bucket refuses a state write from a `tofu-plan-*`
-session, by trusted identity propagation. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role the organisation depends on is under `/org/`**, which an
+session, by trusted identity propagation, which also has the bucket and its key refuse any session
+naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role the organisation depends on is under `/org/`**, which an
 SCP lets only bootstrap change; a team owns
 every other path in its account. The Deployments SCP refuses Identity Center's sets but
 `SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
@@ -104,7 +105,8 @@ the first holds without propagation.
 
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `tofu-plan` in each member to
-whoever holds a set there, and each team's state role to the team. A person reaches them through
+whoever holds a set there, and each team's state role to the team: `Perimeter` lets it assume no
+other role, and `Guardrails` lets only Identity's bootstrap change who may be what. A person reaches them through
 its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
 fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`
 serves every role, and no profile chains. The guardrails deny `aws login`, whose sessions refresh

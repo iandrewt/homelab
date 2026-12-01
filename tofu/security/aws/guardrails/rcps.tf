@@ -50,6 +50,19 @@ resource "aws_organizations_policy" "perimeter" {
         }
       },
       {
+        # Account access manager assigns any role that trusts it, so a stray trust would be one more
+        # way in; these are the roles it's meant to hand out
+        Sid       = "OnlyAssignableRoles"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["sts:AssumeRole", "sts:SetContext", "sts:TagSession"]
+        NotResource = [
+          "arn:aws:iam::*:role/org/tofu-plan",
+          "arn:aws:iam::*:role/tofu-state/*",
+        ]
+        Condition = { StringEquals = { "aws:PrincipalServiceName" = "account-access.amazonaws.com" } }
+      },
+      {
         Sid       = "OnlyTls"
         Effect    = "Deny"
         Principal = "*"

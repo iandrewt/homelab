@@ -93,6 +93,16 @@ resource "aws_s3_bucket_policy" "state" {
         Condition = { StringLike = { "aws:TransactionContext/IdentityProvider/environment" = "tofu-plan-*" } }
       },
       {
+        # Every person's session and every run's names its issuer, by trusted identity propagation,
+        # so the trail names someone for every read
+        Sid       = "EveryAccessIsSomeone"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["s3:DeleteObject", "s3:GetObject", "s3:PutObject"]
+        Resource  = "${aws_s3_bucket.state.arn}/*"
+        Condition = { Null = { "aws:OriginIdentity/Issuer" = "true" } }
+      },
+      {
         Sid       = "ConfigurationIsBootstrap"
         Effect    = "Deny"
         Principal = "*"
@@ -136,6 +146,15 @@ resource "aws_kms_key" "state" {
         Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
         Resource  = "*"
         Condition = { ArnLike = { "aws:PrincipalArn" = local.state_roles } }
+      },
+      {
+        # The bucket's guard again, on what state is actually read with: tofu encrypts it itself
+        Sid       = "EveryUseIsSomeone"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["kms:GenerateDataKey", "kms:Decrypt"]
+        Resource  = "*"
+        Condition = { Null = { "aws:OriginIdentity/Issuer" = "true" } }
       },
     ]
   })
