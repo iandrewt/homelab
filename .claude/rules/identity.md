@@ -51,7 +51,9 @@ from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable 
 `main` but holding nothing until an activation, under a boundary that leaves out IAM, Identity
 Center, EventBridge and SNS; `ManagementAdministrator`; and the tripwires, which mail the
 management mailbox on any change to the organisation, management's IAM or Identity Center, the
-tripwires themselves, or the trail. The trail is under Object Lock in `COMPLIANCE`, which no one
+tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
+forwards to management's buses), on any person's use of bootstrap, which since CI applies is
+break-glass, and on any root session in a member (`AssumeRoot`), which only management may start. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run**: the seed's `activate`
 variable, applied by hand, writes an inline policy on `deploy-org` (org) or `images-release`
 (release, which signs only through IAM, so only then) for sessions carrying that run's

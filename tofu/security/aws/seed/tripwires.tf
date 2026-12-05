@@ -8,7 +8,8 @@ locals {
   regions  = toset(concat([local.global], module.regions.names))
   api_call = "AWS API Call via CloudTrail"
 
-  # Every change to what bounds the organisation, and to this layer's own
+  # Every change to what bounds the organisation, to this layer's own, and to what signs; each
+  # management's own unless it names other accounts
   tripwires = {
     organisation = { regions = [local.global], detail = { eventSource = ["organizations.amazonaws.com"], readOnly = [false] } }
     iam          = { regions = [local.global], detail = { eventSource = ["iam.amazonaws.com"], readOnly = [false] } }
@@ -18,16 +19,21 @@ locals {
       regions = local.regions
       detail  = { eventSource = ["cloudtrail.amazonaws.com"], eventName = ["DeleteTrail", "PutEventSelectors", "StopLogging", "UpdateTrail"] }
     }
-    # Break-glass, once CI applies: until then every apply is a person's, and this would mail each
+    # Break-glass: a person's, since a run's is its activation already. AssumeRole is a read to CloudTrail,
+    # which EventBridge passes on only when asked
     bootstrap = {
-      regions  = local.regions
-      disabled = true
+      regions = local.regions
+      reads   = true
       detail = {
         eventSource       = ["sts.amazonaws.com"]
         eventName         = ["AssumeRole"]
         requestParameters = { roleArn = [{ wildcard = "arn:aws:iam::*:role/OrganizationAccountAccessRole" }] }
+        userIdentity      = { onBehalfOf = { issuer = [local.sso_instance_arn] } }
       }
     }
+    # A root session in a member, which only management can start
+    root    = { regions = local.regions, reads = true, detail = { eventSource = ["sts.amazonaws.com"], eventName = ["AssumeRoot"] } }
+    release = { regions = local.regions, accounts = [local.artifact_signing_id], detail = local.forwarded }
   }
 
   region_tripwires = merge([
@@ -63,9 +69,10 @@ resource "aws_cloudwatch_event_rule" "tripwires" {
 
   region = each.value.region
   name   = "${each.value.name}-tripwire"
-  state  = try(local.tripwires[each.value.name].disabled, false) ? "DISABLED" : "ENABLED"
+  state  = try(local.tripwires[each.value.name].reads, false) ? "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS" : "ENABLED"
 
   event_pattern = jsonencode({
+    account       = try(local.tripwires[each.value.name].accounts, [local.management_id])
     "detail-type" = [local.api_call]
     detail        = local.tripwires[each.value.name].detail
   })
