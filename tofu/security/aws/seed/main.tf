@@ -96,7 +96,7 @@ resource "aws_iam_policy" "deploy_org_boundary" {
       {
         Sid      = "Reads"
         Effect   = "Allow"
-        Action   = ["iam:Get*", "iam:List*", "sso:Describe*", "sso:Get*", "sso:List*"]
+        Action   = ["iam:Get*", "iam:List*", "sso:Describe*", "sso:Get*", "sso:List*", "tag:ListRequiredTags"]
         Resource = "*"
       },
       {

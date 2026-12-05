@@ -94,3 +94,19 @@ resource "aws_iam_role_policy_attachment" "read_only" {
   role       = aws_iam_role.this.name
   policy_arn = "arn:aws:iam::aws:policy/${each.key}"
 }
+
+# The AWS provider checks a plan against the tag policy's required tags, which no read policy grants
+resource "aws_iam_role_policy" "required_tags" {
+  role = aws_iam_role.this.name
+  name = "required-tags"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "RequiredTags"
+      Effect   = "Allow"
+      Action   = "tag:ListRequiredTags"
+      Resource = "*"
+    }]
+  })
+}
