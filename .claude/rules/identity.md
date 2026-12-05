@@ -36,15 +36,15 @@ catalogue, which every layer reads for its accounts; what every account runs und
 the trail, detection, the state bucket - is Security's (`security/aws/*`); Identity Center's sets
 and assignments and its delegated administration (the Identity account) are Identity's.
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
-bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`, and
-`TofuApply` in the team tier. What may federate is the `Identity providers` SCP's, so no team
+bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`,
+`OrgTofuApply` and `Activate`, and `TofuApply` in the team tier. What may federate is the `Identity providers` SCP's, so no team
 but Platform's takes part in vending. **A new account is two applies**: `org` makes it,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
 by hand; until then the plan job skips the account, and CI plans no `baseline`. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
-admits no person but as `SecurityAudit`, the account's `TofuPlan`, a state role or bootstrap,
+admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap makes an identity
 provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable by `tofu.yml` on
@@ -80,8 +80,8 @@ script run`): `tofu/scripts.tm.hcl`'s, or a variant from `tofu/ci/` a subtree im
 plan job checks every plan against `main`'s policy, and the apply job waits for the activation
 before it touches anything. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
-next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, no `/org/`
-role changed, both applied by hand). Tools are `mise.toml`'s, and so is
+next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`
+unchanged, both applied by hand). Tools are `mise.toml`'s, and so is
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
 tag policies require. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the
 data perimeter's exemptions exist.
@@ -115,15 +115,21 @@ may assume it, never by action. A layer picks its profile by `terraform.applying
 shares its team's state role and the state bucket refuses a state write from a `tofu-plan-*`
 session, by trusted identity propagation, which also has the bucket and its key refuse any session
 naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role the organisation depends on is under `/org/`**, which an
-SCP lets only bootstrap change; a team owns
-every other path in its account. The Deployments SCP refuses Identity Center's sets but
+SCP lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account.
+**`OrgTofuApply` holds nothing but for the run its role's tags name** (`activation-run`,
+`activation-attempt`, matched to the session's `run_id` and `run_attempt` by trusted identity
+propagation), and `Activate`, which account access manager hands `Administrators`, alone writes
+them: `Fixed roles` lets only bootstrap change `Activate` or tag `OrgTofuApply` otherwise, by any
+key, since a condition key's name ignores case. Management's is the seed's, under a boundary
+without `Bootstrap`, and `ManagementAdministrator` tags it. The Deployments SCP refuses Identity Center's sets but
 `SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
-`TofuPlan`, a state role or bootstrap: the second catches a role account access manager hands out,
+`TofuPlan`, `Activate`, a state role or bootstrap: the second catches a role account access manager hands out,
 the first holds without propagation.
 
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `TofuPlan` in each member to
-its owner team and `Administrators`, each team's state role to the team, and whatever a team
+its owner team and `Administrators`, `Activate` in each to `Administrators`, each team's state
+role to the team, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
 and the entitlement Identity's, since `Guardrails` lets only Identity's bootstrap change who may

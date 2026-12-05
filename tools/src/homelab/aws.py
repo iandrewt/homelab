@@ -28,10 +28,12 @@ SSO_SESSION = "homelab"
 CONFIG = Path(os.environ.get("AWS_CONFIG_FILE", Path.home() / ".aws" / "config"))
 CACHE = Path.home() / ".aws" / "cli" / "cache"
 
-# What each layer names, by the role it reaches: a plan profile per account, a state profile per team.
+# What each layer names, by the role it reaches: a plan profile per account, a state profile per team,
+# and what an activation runs as.
 # Any other, a team's own, is homelab-<account>-<role>
 PROFILE_NAMES = {
     r"org/TofuPlan": "homelab-{account}-plan",
+    r"org/Activate": "homelab-{account}-activate",
     r"tofu-state/tofu-state-(?P<team>[a-z-]+)": "homelab-state-{team}",
     r"(?:.*/)?(?P<role>[^/]+)": "homelab-{account}-{role}",
 }

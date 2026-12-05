@@ -17,31 +17,38 @@ deny contains msg if {
 	msg := sprintf("%s would be destroyed, which only a person does", [change.address])
 }
 
-# The roles CI runs as: CI changing them would change its own reach
-org_role_names := {"TofuPlan", "TofuApply"}
+# What activates a run: CI changing it would activate its own. Every other /org/ role is an
+# activated run's to change
+activation_role := "Activate"
 
 deny contains msg if {
 	some change in input.resource_changes
 	change.type == "aws_iam_role"
 	changes(change)
-	org_path(change.change)
-	msg := sprintf("%s is an /org/ role, which only a person changes", [change.address])
+	activation(change.change)
+	msg := sprintf("%s is /org/Activate, which only a person changes", [change.address])
 }
 
 deny contains msg if {
 	some change in input.resource_changes
 	change.type in {"aws_iam_role_policy", "aws_iam_role_policy_attachment"}
 	changes(change)
-	org_role(change.change)
-	msg := sprintf("%s is an /org/ role's policy, which only a person changes", [change.address])
+	activations_policy(change.change)
+	msg := sprintf("%s is /org/Activate's policy, which only a person changes", [change.address])
 }
 
 changes(change) if not change.change.actions in {["no-op"], ["read"]}
 
-org_path(c) if c.before.path == "/org/"
+activation(c) if {
+	c.before.path == "/org/"
+	c.before.name == activation_role
+}
 
-org_path(c) if c.after.path == "/org/"
+activation(c) if {
+	c.after.path == "/org/"
+	c.after.name == activation_role
+}
 
-org_role(c) if c.before.role in org_role_names
+activations_policy(c) if c.before.role == activation_role
 
-org_role(c) if c.after.role in org_role_names
+activations_policy(c) if c.after.role == activation_role

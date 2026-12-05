@@ -136,7 +136,7 @@ module "account_access" {
 }
 
 # The roles CI plans and keeps state as, for the people who'd otherwise chain to them: TofuPlan to
-# the owner and Administrators, and each team's state role to the team. And what a team asks for in
+# the owner and Administrators, and each team's state role to the team; Activate to Administrators. And what a team asks for in
 # its file: a role it made in its own account, whose trust is its consent and the entitlement Identity's
 locals {
   requested = flatten([
@@ -153,6 +153,10 @@ locals {
         for group in groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/TofuPlan", account = slug, asked_by = null }
       ]
     ]),
+    [
+      for slug in local.members :
+      { group = "Administrators", role = "arn:aws:iam::${local.account_ids[slug]}:role/org/Activate", account = slug, asked_by = null }
+    ],
     [
       for team, t in module.tenancy.teams :
       { group = t.title, role = "arn:aws:iam::${local.account_ids["tofu-state"]}:role/tofu-state/tofu-state-${team}", account = "tofu-state", asked_by = null }

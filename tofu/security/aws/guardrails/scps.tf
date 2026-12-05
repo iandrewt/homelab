@@ -89,10 +89,11 @@ locals {
   }
 
   # What a person may be in Deployments: a reader, the account's TofuPlan, their team's state role,
-  # or bootstrap, which a person reaches by hand
+  # Activate, or bootstrap, which a person reaches by hand
   deployment_sets = ["SecurityAudit"]
   deployment_roles = [
     "arn:aws:iam::*:role/org/TofuPlan",
+    "arn:aws:iam::*:role/org/Activate",
     "arn:aws:iam::*:role/tofu-state/*",
     local.bootstrap_role,
   ]
@@ -315,10 +316,10 @@ resource "aws_organizations_policy" "identity_providers" {
   })
 }
 
-# baseline deletes every region's default VPC through the bootstrap role, and plans it as TofuPlan,
-# which reads alone, and only bootstrap can make
+# baseline deletes every region's default VPC through the bootstrap role or OrgTofuApply, and plans
+# it as TofuPlan, which reads alone; only bootstrap and an activated run can change them
 locals {
-  everywhere = [local.bootstrap_role, "arn:aws:iam::*:role/org/TofuPlan"]
+  everywhere = [local.bootstrap_role, local.org_tofu_apply, "arn:aws:iam::*:role/org/TofuPlan"]
 }
 
 resource "aws_organizations_policy" "regions" {
@@ -368,8 +369,13 @@ locals {
   ]
 }
 
-# Bootstrap's role, to everyone; the organisation's own roles, under /org/, to all but bootstrap.
-# A team's other roles are its own
+locals {
+  org_tofu_apply = "arn:aws:iam::*:role/org/OrgTofuApply"
+  activate       = "arn:aws:iam::*:role/org/Activate"
+}
+
+# Bootstrap's role, to everyone; what activates a run, to all but bootstrap; the organisation's own
+# roles, under /org/, to all but bootstrap and an activated run. A team's other roles are its own
 resource "aws_organizations_policy" "bootstrap_role" {
   name = "Fixed roles"
   type = "SERVICE_CONTROL_POLICY"
@@ -384,11 +390,29 @@ resource "aws_organizations_policy" "bootstrap_role" {
         Resource = local.bootstrap_role
       },
       {
+        Sid       = "ActivationIsFixed"
+        Effect    = "Deny"
+        Action    = local.role_changes
+        Resource  = local.activate
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+      },
+      {
+        # Any key: a condition key's name ignores case, so Activation-Run would activate a run too
+        Sid      = "OnlyActivateActivates"
+        Effect   = "Deny"
+        Action   = ["iam:CreateRole", "iam:TagRole", "iam:UntagRole"]
+        Resource = local.org_tofu_apply
+        Condition = {
+          ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.activate] }
+          Null       = { "aws:TagKeys" = "false" }
+        }
+      },
+      {
         Sid       = "OrgRolesAreFixed"
         Effect    = "Deny"
         Action    = local.role_changes
         Resource  = "arn:aws:iam::*:role/org/*"
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
       },
     ]
   })

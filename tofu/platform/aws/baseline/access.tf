@@ -1,6 +1,6 @@
 # What every member needs for CI to reach it: GitHub's issuer, which any workload's roles may
-# federate through within the Identity providers SCP, and the roles tofu runs as. Management's are
-# the seed's. Through bootstrap alone, since SCPs let nothing else change either
+# federate through within the Identity providers SCP, the roles tofu runs as, and what activates
+# one. Management's are the seed's. Through bootstrap alone, since SCPs let nothing else change either
 
 locals {
   members   = { for slug, account in local.catalogue : slug => account }
@@ -35,6 +35,69 @@ module "tofu_plan" {
 
   providers  = { aws = aws.account[each.key] }
   depends_on = [aws_iam_openid_connect_provider.github]
+}
+
+module "org_tofu_apply" {
+  source   = "../../../modules/org-tofu-apply"
+  for_each = local.members
+
+  providers  = { aws = aws.account[each.key] }
+  depends_on = [aws_iam_openid_connect_provider.github]
+}
+
+# What makes an activation: an Administrator, through account access manager, tags OrgTofuApply
+# with the run it may apply. Only bootstrap changes it, by ActivationIsFixed
+resource "aws_iam_role" "activate" {
+  for_each = local.members
+  provider = aws.account[each.key]
+
+  name        = "Activate"
+  path        = "/org/"
+  description = "Activates OrgTofuApply for one run"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      # It passes the identity source's attributes as session tags, and fails without
+      Sid       = "AccountAccess"
+      Effect    = "Allow"
+      Principal = { Service = "account-access.amazonaws.com" }
+      Action    = ["sts:AssumeRole", "sts:SetContext", "sts:TagSession"]
+      Condition = {
+        StringEquals = {
+          "aws:SourceAccount" = module.account_access.application.account
+          "aws:SourceArn"     = module.account_access.application.arn
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "activate" {
+  for_each = local.members
+  provider = aws.account[each.key]
+
+  role = aws_iam_role.activate[each.key].name
+  name = "activation"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "Activation"
+        Effect    = "Allow"
+        Action    = ["iam:TagRole", "iam:UntagRole"]
+        Resource  = module.org_tofu_apply[each.key].arn
+        Condition = { "ForAllValues:StringEquals" = { "aws:TagKeys" = ["activation-run", "activation-attempt"] } }
+      },
+      {
+        Sid      = "Read"
+        Effect   = "Allow"
+        Action   = ["iam:GetRole", "iam:ListRoleTags"]
+        Resource = module.org_tofu_apply[each.key].arn
+      },
+    ]
+  })
 }
 
 # CI's alone: a person applies only by break-glass, through bootstrap. Anything a team-tier account

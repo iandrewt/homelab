@@ -26,12 +26,15 @@ ROLES = [
     {"accountId": "111111111111", "accountName": "Tofu State",
      "roleArn": "arn:aws:iam::111111111111:role/tofu-state/tofu-state-network"},
     {"accountId": "222222222222", "accountName": "Network", "roleArn": "arn:aws:iam::222222222222:role/octodns"},
+    {"accountId": "222222222222", "accountName": "Network", "roleArn": "arn:aws:iam::222222222222:role/org/Activate"},
 ]
 
 
 def test_profiles_are_what_the_layers_and_teams_name_a_revoked_one_goes_and_nothing_else_moves():
     sections = profile_sections(ROLES, {"Network": "network", "Tofu State": "tofu-state"}, "homelab", "/bin/homelab")
-    assert list(sections) == ["homelab-state-network", "homelab-network-octodns", "homelab-network-plan"]
+    assert list(sections) == [
+        "homelab-state-network", "homelab-network-octodns", "homelab-network-activate", "homelab-network-plan",
+    ]
 
     written = replace_sections(CONFIG, sections, "homelab")
 

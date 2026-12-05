@@ -19,19 +19,27 @@ test_updating_a_key_is_allowed if {
 	}]}
 }
 
-test_changing_an_org_role_is_denied if {
+test_changing_activate_is_denied if {
 	count(deny) == 1 with input as {"resource_changes": [{
-		"address": "module.tofu_plan.aws_iam_role.this",
+		"address": "aws_iam_role.activate[\"network\"]",
 		"type": "aws_iam_role",
-		"change": {"actions": ["update"], "before": {"path": "/org/"}, "after": {"path": "/org/"}},
+		"change": {"actions": ["update"], "before": {"path": "/org/", "name": "Activate"}, "after": {"path": "/org/", "name": "Activate"}},
 	}]}
 }
 
-test_an_org_roles_attachment_is_denied if {
+test_activates_policy_is_denied if {
 	count(deny) == 1 with input as {"resource_changes": [{
-		"address": "aws_iam_role_policy_attachment.tofu_apply[\"network\"]",
-		"type": "aws_iam_role_policy_attachment",
-		"change": {"actions": ["create"], "before": null, "after": {"role": "TofuApply"}},
+		"address": "aws_iam_role_policy.activate[\"network\"]",
+		"type": "aws_iam_role_policy",
+		"change": {"actions": ["create"], "before": null, "after": {"role": "Activate"}},
+	}]}
+}
+
+test_another_org_role_is_an_activated_runs if {
+	count(deny) == 0 with input as {"resource_changes": [{
+		"address": "module.tofu_plan.aws_iam_role.this",
+		"type": "aws_iam_role",
+		"change": {"actions": ["update"], "before": {"path": "/org/", "name": "TofuPlan"}, "after": {"path": "/org/", "name": "TofuPlan"}},
 	}]}
 }
 
