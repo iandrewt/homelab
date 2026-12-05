@@ -27,7 +27,6 @@ resource "aws_organizations_organization" "this" {
     "guardduty.amazonaws.com",
     "malware-protection.guardduty.amazonaws.com",
     "iam.amazonaws.com",
-    "member.org.stacksets.cloudformation.amazonaws.com",
     "notifications.amazonaws.com",
     "ram.amazonaws.com",
     "resource-explorer-2.amazonaws.com",

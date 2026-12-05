@@ -25,9 +25,6 @@ locals {
   account_ids = module.accounts.ids
   ou_ids      = { for ou in data.aws_organizations_organizational_units.top.children : ou.name => ou.id }
 
-  # security/aws/seed's
-  management_administrator = "ManagementAdministrator"
-
   # What a person's session names as its issuer, by trusted identity propagation
   people = one(data.aws_ssoadmin_instances.this.arns)
 }

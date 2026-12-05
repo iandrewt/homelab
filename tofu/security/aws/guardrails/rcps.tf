@@ -61,31 +61,6 @@ resource "aws_organizations_policy" "perimeter" {
   })
 }
 
-resource "aws_organizations_policy" "bootstrap_role_trust" {
-  name = "Bootstrap role trust"
-  type = "RESOURCE_CONTROL_POLICY"
-
-  content = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Sid       = "OnlyManagementAdministratorsAndDeployOrg"
-      Effect    = "Deny"
-      Principal = "*"
-      Action    = "sts:AssumeRole"
-      Resource  = local.bootstrap_role
-      Condition = {
-        ArnNotLike = {
-          "aws:PrincipalArn" = [
-            "arn:aws:iam::${local.management_id}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_${local.management_administrator}_*",
-            "arn:aws:iam::${local.management_id}:role/deploy-org",
-          ]
-        }
-        BoolIfExists = { "aws:PrincipalIsAWSService" = "false" }
-      }
-    }]
-  })
-}
-
 module "github" {
   source = "../../../modules/github"
 }
@@ -115,9 +90,8 @@ resource "aws_organizations_policy" "github" {
 
 resource "aws_organizations_policy_attachment" "root_rcps" {
   for_each = {
-    perimeter            = aws_organizations_policy.perimeter.id
-    bootstrap_role_trust = aws_organizations_policy.bootstrap_role_trust.id
-    github               = aws_organizations_policy.github.id
+    perimeter = aws_organizations_policy.perimeter.id
+    github    = aws_organizations_policy.github.id
   }
 
   policy_id = each.value
