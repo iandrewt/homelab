@@ -48,8 +48,9 @@ def register(subparsers) -> None:
     profiles = actions.add_parser(
         "profiles",
         help="write a profile for every role you're entitled to",
-        description="Named as the layers name them. Replaces only the sections it writes, so the rest of "
-        "the config, management's and bootstrap's included, is left as it is.",
+        description="Named as the layers name them. Replaces the sections it writes, and removes those it "
+        "wrote for a role no longer handed out, so the rest of the config, management's and bootstrap's "
+        "included, is left as it is.",
     )
     profiles.add_argument("--sso-session", default=SSO_SESSION)
     profiles.add_argument("--dry-run", action="store_true", help="print the sections instead")
@@ -75,7 +76,7 @@ def _profiles(args) -> int:
     if args.dry_run:
         print("".join(sections.values()), end="")
         return 0
-    CONFIG.write_text(replace_sections(CONFIG.read_text(), sections))
+    CONFIG.write_text(replace_sections(CONFIG.read_text(), sections, args.sso_session))
     print(f"wrote {len(sections)} profiles to {CONFIG}", file=sys.stderr)
     return 0
 
@@ -175,8 +176,12 @@ def profile_sections(roles: list[dict], slugs: dict[str, str], sso_session: str,
     return sections
 
 
-def replace_sections(config: str, sections: dict[str, str]) -> str:
-    """Swaps each named profile's section for its new one and appends the rest; anything else is kept."""
+def replace_sections(config: str, sections: dict[str, str], sso_session: str) -> str:
+    """Swaps each named profile's section for its new one, drops one it wrote for a role no longer handed
+    out, and appends the rest; anything else is kept."""
+    ours = re.compile(
+        rf"(?m)^credential_process = \S+ aws credentials \S+ --session-name \S+ --sso-session {re.escape(sso_session)}$"
+    )
     blocks = re.split(r"(?m)^(?=\[)", config)
     kept, written = [], set()
     for block in blocks:
@@ -184,7 +189,7 @@ def replace_sections(config: str, sections: dict[str, str]) -> str:
         if header and header[1] in sections:
             kept.append(sections[header[1]])
             written.add(header[1])
-        else:
+        elif not (header and ours.search(block)):
             kept.append(block)
     text = "".join(kept)
     rest = [section for name, section in sections.items() if name not in written]
