@@ -2,4 +2,4 @@
 name: Artifact Signing
 organizational_unit: Deployments
 owner: platform
-tier: org
+tier: release

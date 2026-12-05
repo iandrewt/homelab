@@ -85,7 +85,15 @@ role changed, both applied by hand). Tools are `mise.toml`'s.
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
 Artifact Distribution): CI, in its owner's `tofu-<team>` environment, as `tofu-apply`, which
 no person may assume. `org` (everything that sets or could loosen the bounds): bootstrap, from
-`deploy-org` once activated, or `ManagementAdministrator` by hand. **Every plan, a person's or
+`deploy-org` once activated, or `ManagementAdministrator` by hand. `release` (Artifact Signing,
+what signs what machines boot): a person alone, as bootstrap; CI plans its layers
+(`tofu/ci/by-hand.tm.hcl`) and never applies them, though `baseline` is the org tier's there too.
+**The release tier is fenced by who, not by path**: the seed's `Release` SCP, on each such account,
+refuses every change to a key, to EventBridge, or to a role or managed policy but `baseline`'s under
+`/org/`, to a session that doesn't name a person by trusted identity propagation (a run's, activated
+or not, a service's, or one naming no one), and the key's own policy administers it only for a
+person. `deploy-org`'s boundary can't update, detach or delete the seed's policies, nor turn a
+policy type off. **Every plan, a person's or
 CI's, is `tofu-plan` in the account**, signed in to directly through account access manager, or
 by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's,
 for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)

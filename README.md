@@ -133,6 +133,7 @@ A layer names its account by profile too, a different one to plan and to apply
 | `homelab-management-plan` | management's plans | management's `tofu-plan` |
 | `homelab-<account>-apply` | a team-tier account's applies (Network, Artifact Distribution) | `tofu-apply`, which only CI may assume |
 | `homelab-<account>-bootstrap` | an org-tier account's applies | bootstrap, from `deploy-org` in CI or `ManagementAdministrator` here |
+| `homelab-artifact-signing-bootstrap` | the release tier's applies | bootstrap, from `ManagementAdministrator` here alone: CI only plans it |
 | `homelab-management` | management's applies | `ManagementAdministrator` here, `deploy-org` in CI |
 
 Locally, `tofu-plan` is assumed from your session in the same account (Administrator, or

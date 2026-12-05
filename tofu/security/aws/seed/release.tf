@@ -1,0 +1,78 @@
+module "accounts" {
+  source = "../../../modules/accounts"
+}
+
+locals {
+  # A person's session names Identity Center as its issuer, by trusted identity propagation, through
+  # every role it chains to; a run's names GitHub, and a service's or a StackSet's names nothing
+  not_a_person = { StringNotEqualsIfExists = { "aws:OriginIdentity/Issuer" = local.sso_instance_arn } }
+
+  release_accounts = {
+    for slug, account in module.accounts.accounts : slug => module.accounts.ids[slug]
+    if account.tier == "release" && contains(keys(module.accounts.ids), slug)
+  }
+}
+
+# What signs, and what reports a change to it, is a person's to change, however a session reached it:
+# deploy-org through bootstrap holds the org tier, and must not hold the release tier too. baseline's
+# roles, under /org/, stay the org tier's. On each account, so moving it keeps it
+resource "aws_organizations_policy" "release" {
+  name        = "Release"
+  description = "What signs is changed by a person alone"
+  type        = "SERVICE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        # images-release signs once activated, and tofu-plan reads
+        Sid       = "KeysArePeoples"
+        Effect    = "Deny"
+        Action    = "kms:*"
+        Resource  = "*"
+        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = ["arn:aws:iam::*:role/images-release", "arn:aws:iam::*:role/org/tofu-plan"] } })
+      },
+      {
+        Sid       = "EventsArePeoples"
+        Effect    = "Deny"
+        Action    = "events:*"
+        Resource  = "*"
+        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/org/tofu-plan" } })
+      },
+      {
+        Sid    = "RolesArePeoples"
+        Effect = "Deny"
+        Action = [
+          "iam:AttachRolePolicy",
+          "iam:CreatePolicy",
+          "iam:CreatePolicyVersion",
+          "iam:CreateRole",
+          "iam:DeletePolicy",
+          "iam:DeletePolicyVersion",
+          "iam:DeleteRole",
+          "iam:DeleteRolePermissionsBoundary",
+          "iam:DeleteRolePolicy",
+          "iam:DetachRolePolicy",
+          "iam:PutRolePermissionsBoundary",
+          "iam:PutRolePolicy",
+          "iam:SetDefaultPolicyVersion",
+          "iam:TagPolicy",
+          "iam:TagRole",
+          "iam:UntagPolicy",
+          "iam:UntagRole",
+          "iam:UpdateAssumeRolePolicy",
+          "iam:UpdateRole",
+        ]
+        NotResource = "arn:aws:iam::*:role/org/*"
+        Condition   = local.not_a_person
+      },
+    ]
+  })
+}
+
+resource "aws_organizations_policy_attachment" "release" {
+  for_each = local.release_accounts
+
+  policy_id = aws_organizations_policy.release.id
+  target_id = each.value
+}

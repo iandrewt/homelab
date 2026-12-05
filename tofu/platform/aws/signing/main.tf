@@ -25,11 +25,13 @@ resource "aws_kms_key" "signing" {
     Version = "2012-10-17"
     Statement = [
       {
+        # A person's bootstrap, by trusted identity propagation: a run's, even activated, never
         Sid       = "Administration"
         Effect    = "Allow"
         Principal = { AWS = local.bootstrap_role }
         Action    = "kms:*"
         Resource  = "*"
+        Condition = { StringEquals = { "aws:OriginIdentity/Issuer" = one(data.aws_ssoadmin_instances.this.arns) } }
       },
       {
         # IAM decides, so that only an activation, the seed's policy on the role for one run, signs

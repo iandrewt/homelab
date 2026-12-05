@@ -25,9 +25,10 @@
       "type": "string"
     },
     "tier": {
-      "description": "Who applies its layers: `team`, CI through its owner's environment and tofu-apply; `org`, bootstrap, through deploy-org and an activation.",
+      "description": "Who applies its layers: `team`, CI through its owner's environment and tofu-apply; `org`, bootstrap, through deploy-org and an activation; `release`, a person alone, as bootstrap, since what it holds signs what machines boot. baseline is the org tier's everywhere.",
       "enum": [
         "org",
+        "release",
         "team"
       ]
     }

@@ -38,7 +38,8 @@ resource "aws_iam_role" "deploy_org" {
 }
 
 # What the organisation's layers need in management, and nothing that could widen deploy-org's own
-# reach: no IAM but reads and the account alias, no Identity Center, EventBridge or SNS
+# reach: no IAM but reads and the account alias, no Identity Center, EventBridge or SNS, and none of
+# the seed's own policies
 resource "aws_iam_policy" "deploy_org_boundary" {
   name = "deploy-org-boundary"
 
@@ -119,6 +120,19 @@ resource "aws_iam_policy" "deploy_org_boundary" {
           "organizations:PutResourcePolicy",
           "organizations:RemoveAccountFromOrganization",
         ]
+        Resource = "*"
+      },
+      {
+        # The seed's policies are what an activation must not undo
+        Sid      = "SeedPoliciesStay"
+        Effect   = "Deny"
+        Action   = ["organizations:DeletePolicy", "organizations:DetachPolicy", "organizations:UpdatePolicy"]
+        Resource = aws_organizations_policy.release.arn
+      },
+      {
+        Sid      = "PolicyTypesStay"
+        Effect   = "Deny"
+        Action   = "organizations:DisablePolicyType"
         Resource = "*"
       },
     ]

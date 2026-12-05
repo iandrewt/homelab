@@ -51,6 +51,10 @@ data "aws_organizations_organization" "this" {
   provider = aws.management
 }
 
+data "aws_ssoadmin_instances" "this" {
+  provider = aws.management
+}
+
 provider "aws" {
   region  = "ap-southeast-2"
   profile = terraform.applying ? "homelab-artifact-signing-bootstrap" : "homelab-artifact-signing-plan"
