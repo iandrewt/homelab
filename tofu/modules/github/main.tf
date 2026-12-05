@@ -15,6 +15,11 @@ output "workflow" {
   value       = "iandrewt/homelab/.github/workflows/tofu.yml@refs/heads/main"
 }
 
+output "release_workflow" {
+  description = "The one workflow file that may sign, at a tag: the release environments say which."
+  value       = "iandrewt/homelab/.github/workflows/images.yml@refs/tags/*"
+}
+
 output "operator" {
   description = "The one person whose runs may apply: the repository's owner."
   value       = "12795256"

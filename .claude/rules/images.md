@@ -65,8 +65,8 @@ card's size with the hybrid MBR the Pi's boot ROM reads, its identity as ESP cre
 the board's serial in NetBox (a reflash keeps it, a new board is a new machine), the hostname, the key, and
 networkd's own unit, a resolver's gateways its resolvers.
 
-**An image is released by a signed tag**, `image/<image>/<YYYY.MM.N>` on `main`: `images.yml`
-builds and tests it at that commit, and publishes it with its package manifest and `SHA256SUMS`,
+**An image is released by a signed tag**, `image/<image>/<YYYY.MM.N>` on `main`, which `images.yml`
+checks first: it builds and tests it at that commit, and publishes it with its package manifest and `SHA256SUMS`,
 every file it names carrying the workflow's build provenance (`actions/attest`; `docs/images.md` says how to check one). An image-based one is signed by the release key,
 `alias/images` in KMS, which only `images-release` may sign with (`--sign kms`): from `image-release`, or
 `extension-release` for an extension, once the seed activates the run (`activate={release=...}`), each

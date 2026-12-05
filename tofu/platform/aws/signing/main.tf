@@ -4,12 +4,14 @@ data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
 
+module "github" {
+  source = "../../../modules/github"
+}
+
 locals {
-  # As the repository's immutable subject claim names it, the owner and repository by ID too, so a renamed
-  # or recreated one can't take the role
-  repository = "iandrewt@12795256/homelab@1394808425"
   # What UEFI, the kernel's verity check, systemd-measure and OpenPGP all verify
   signing_algorithm = "RSASSA_PKCS1_V1_5_SHA_256"
+  alias             = "alias/images"
   bootstrap_role    = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/OrganizationAccountAccessRole"
   # A release signs its images and extensions, and a promotion the stable channel's sums
   environments = ["image-release", "image-promote", "extension-release", "extension-promote"]
@@ -81,14 +83,15 @@ resource "aws_kms_key" "signing" {
 }
 
 resource "aws_kms_alias" "signing" {
-  name          = "alias/images"
+  name          = local.alias
   target_key_id = aws_kms_key.signing.key_id
 }
 
-# Only a job in a release or promote environment, each taken by its own tags; it signs only while activated,
-# by the seed
+# Only images.yml at a tag of yours, in a release or promote environment, each taken by its own tags; it
+# signs only while activated, by the seed, and never more than its boundary
 resource "aws_iam_role" "release" {
-  name = "images-release"
+  name                 = "images-release"
+  permissions_boundary = aws_iam_policy.release_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -98,9 +101,30 @@ resource "aws_iam_role" "release" {
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = [for e in local.environments : "repo:${local.repository}:environment:${e}"]
+          "token.actions.githubusercontent.com:aud"      = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub"      = [for e in local.environments : "repo:${module.github.repository}:environment:${e}"]
+          "token.actions.githubusercontent.com:actor_id" = module.github.operator
         }
+        StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = module.github.release_workflow }
+      }
+    }]
+  })
+}
+
+# Whatever an activation writes on the role: the key, as its policy allows it. By its alias, since the key's
+# policy names the role
+resource "aws_iam_policy" "release_boundary" {
+  name = "images-release-boundary"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["kms:DescribeKey", "kms:GetPublicKey", "kms:Sign"]
+      Resource = "arn:aws:kms:*:${data.aws_caller_identity.current.account_id}:key/*"
+      Condition = {
+        "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = local.alias }
+        StringEqualsIfExists       = { "kms:SigningAlgorithm" = local.signing_algorithm, "kms:MessageType" = "DIGEST" }
       }
     }]
   })

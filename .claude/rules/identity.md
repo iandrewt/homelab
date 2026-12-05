@@ -56,7 +56,8 @@ forwards to management's buses), on any person's use of bootstrap, which since C
 break-glass, and on any root session in a member (`AssumeRoot`), which only management may start. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run**: the seed's `activate`
 variable, applied by hand, writes an inline policy on `deploy-org` (org) or `images-release`
-(release, which signs only through IAM, so only then) for sessions carrying that run's
+(release, which signs only through IAM, so only then, and only as its boundary allows: the key,
+for your runs of `images.yml` at a tag) for sessions carrying that run's
 `run_id` by TIP, issued in the next 15 minutes. Applying without it closes the tier.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
