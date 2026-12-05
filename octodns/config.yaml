@@ -29,7 +29,7 @@ providers:
   route53:
     class: octodns_route53.Route53Provider
     # Network's `octodns` role, which can't touch a cluster's names
-    profile: homelab-octodns
+    profile: homelab-network-octodns
 
 processors:
   ownership:

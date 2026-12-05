@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/iandrewt/homelab/tofu/identity/tenancy/teams/schema.json",
   "title": "A team",
-  "description": "A team, named for the file: its Entra group, 1Password vault and state role.",
+  "description": "A team, named for the file: its Entra group, 1Password vault, state role, and the roles of its own that account access manager hands its people.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -23,6 +23,16 @@
     "kind": {
       "description": "Whether it runs the platforms or runs on them: its NetBox tenant group.",
       "enum": ["infrastructure", "application"]
+    },
+    "roles": {
+      "description": "Roles in the accounts it owns, by account slug, that account access manager hands its people: each already trusts it, by modules/account-access/trust. Identity's to approve.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "description": "The role's path and name, as its ARN ends.", "type": "string", "pattern": "^([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]+$" }
+      }
     }
   }
 }

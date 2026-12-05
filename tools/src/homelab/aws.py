@@ -28,10 +28,12 @@ SSO_SESSION = "homelab"
 CONFIG = Path(os.environ.get("AWS_CONFIG_FILE", Path.home() / ".aws" / "config"))
 CACHE = Path.home() / ".aws" / "cli" / "cache"
 
-# What each layer names, by the role it reaches: a plan profile per account, a state profile per team
+# What each layer names, by the role it reaches: a plan profile per account, a state profile per team.
+# Any other, a team's own, is homelab-<account>-<role>
 PROFILE_NAMES = {
     r"org/tofu-plan": "homelab-{account}-plan",
     r"tofu-state/tofu-state-(?P<team>[a-z-]+)": "homelab-state-{team}",
+    r"(?:.*/)?(?P<role>[^/]+)": "homelab-{account}-{role}",
 }
 
 
@@ -158,20 +160,18 @@ def account_slugs(repo: Repo) -> dict[str, str]:
     return {yaml.safe_load(f.read_text())["name"]: f.stem for f in sorted(accounts.glob("*.yaml"))}
 
 
-def profile_name(role: dict, slugs: dict[str, str]) -> str | None:
+def profile_name(role: dict, slugs: dict[str, str]) -> str:
     path = role["roleArn"].split(":role/", 1)[1]
-    for pattern, name in PROFILE_NAMES.items():
-        if match := re.fullmatch(pattern, path):
-            return name.format(account=slugs.get(role["accountName"], role["accountId"]), **match.groupdict())
-    return None
+    match, name = next((m, n) for p, n in PROFILE_NAMES.items() if (m := re.fullmatch(p, path)))
+    return name.format(account=slugs.get(role["accountName"], role["accountId"]), **match.groupdict())
 
 
 def profile_sections(roles: list[dict], slugs: dict[str, str], sso_session: str, executable: str) -> dict[str, str]:
     sections = {}
     for role in sorted(roles, key=lambda r: r["roleArn"]):
-        if name := profile_name(role, slugs):
-            command = f"{executable} aws credentials {role['roleArn']} --session-name {name} --sso-session {sso_session}"
-            sections[name] = f"[profile {name}]\ncredential_process = {command}\nregion = ap-southeast-2\n\n"
+        name = profile_name(role, slugs)
+        command = f"{executable} aws credentials {role['roleArn']} --session-name {name} --sso-session {sso_session}"
+        sections[name] = f"[profile {name}]\ncredential_process = {command}\nregion = ap-southeast-2\n\n"
     return sections
 
 

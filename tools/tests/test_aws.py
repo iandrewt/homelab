@@ -23,9 +23,9 @@ ROLES = [
 ]
 
 
-def test_profiles_are_what_the_layers_name_and_nothing_else_moves():
+def test_profiles_are_what_the_layers_and_teams_name_and_nothing_else_moves():
     sections = profile_sections(ROLES, {"Network": "network", "Tofu State": "tofu-state"}, "homelab", "/bin/homelab")
-    assert list(sections) == ["homelab-state-network", "homelab-network-plan"]
+    assert list(sections) == ["homelab-state-network", "homelab-network-octodns", "homelab-network-plan"]
 
     written = replace_sections(CONFIG, sections)
 

@@ -45,7 +45,7 @@ by hand. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
 admits no person but as `SecurityAudit`, the account's `tofu-plan`, a state role or bootstrap,
-and which Identity Center's Administrator never reaches, by membership; Infrastructure holds Network and Identity. Only bootstrap makes an identity
+and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap makes an identity
 provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable by `tofu.yml` on
 `main` but holding nothing until an activation, under a boundary that leaves out IAM, Identity
@@ -100,8 +100,12 @@ by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management'
 for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
-approve activations) get `tofu-plan` everywhere, and Administrator outside Deployments until the
-broker elevates.
+approve activations) get `tofu-plan` everywhere, and Administrator only in the Sandbox OU's
+accounts, by its membership: the lab. Anywhere else a person's change is code, a narrow role of
+the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
+blast radius**: within the SCPs and RCPs a team may do what it likes in its own, so what it holds
+there needs no boundary of ours. Its near-admin waits for the broker to elevate it, by a fresh
+factor and no second approver; bootstrap stays break-glass.
 It reads contents too, as drift and ephemeral values need: what a plan sees is scoped by who
 may assume it, never by action. A layer picks its profile by `terraform.applying`
 (`homelab-<account>-plan`, or `-apply`, or `-bootstrap`), which the backend can't, so a plan
@@ -116,8 +120,12 @@ the first holds without propagation.
 
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `tofu-plan` in each member to
-whoever holds a set there, and each team's state role to the team: `Perimeter` lets it assume no
-other role, and `Guardrails` lets only Identity's bootstrap change who may be what. A person reaches them through
+its owner team and `Administrators`, each team's state role to the team, and whatever a team
+asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
+`modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
+and the entitlement Identity's, since `Guardrails` lets only Identity's bootstrap change who may
+be what, so no policy lists the roles; bootstrap's own trust, which no one changes, `/org/` and
+the Deployments SCP keep the organisation's own out of reach (the bootstrap RCP spares services). A person reaches them through
 its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
 fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`
 serves every role, and no profile chains. The guardrails deny `aws login`, whose sessions refresh

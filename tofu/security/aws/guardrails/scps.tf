@@ -96,12 +96,6 @@ locals {
     "arn:aws:iam::*:role/tofu-state/*",
     local.bootstrap_role,
   ]
-
-  # Administrator where the logging and detection layers run
-  security_administrators = [
-    for account in ["log-archive", "security-tooling"] :
-    "arn:aws:iam::${local.account_ids[account]}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_Administrator_*"
-  ]
 }
 
 resource "aws_organizations_policy" "guardrails" {
@@ -234,7 +228,7 @@ resource "aws_organizations_policy" "guardrails" {
           "guardduty:UpdateFilter",
         ]
         Resource  = "*"
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = concat([local.bootstrap_role], local.security_administrators) } }
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
       },
     ]
   })

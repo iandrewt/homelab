@@ -13,22 +13,8 @@ locals {
   ])
 }
 
-data "aws_iam_policy_document" "octodns_trust" {
-  statement {
-    actions = ["sts:AssumeRole"]
-
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
-    }
-
-    # A role's own tags can't satisfy this, as they could a tag condition
-    condition {
-      test     = "ArnLike"
-      variable = "aws:PrincipalArn"
-      values   = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_Administrator_*"]
-    }
-  }
+module "account_access" {
+  source = "../../../modules/account-access/trust"
 }
 
 data "aws_iam_policy_document" "octodns" {
@@ -70,10 +56,11 @@ data "aws_iam_policy_document" "octodns" {
   }
 }
 
+# Network runs it by hand until CI reaches NetBox, entitled by its team file
 resource "aws_iam_role" "octodns" {
   name               = "octodns"
   description        = "octoDNS, writing NetBox's public view"
-  assume_role_policy = data.aws_iam_policy_document.octodns_trust.json
+  assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [module.account_access.statement] })
 }
 
 resource "aws_iam_role_policy" "octodns" {

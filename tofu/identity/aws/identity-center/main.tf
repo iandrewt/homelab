@@ -41,10 +41,10 @@ locals {
 
   members = [for slug in keys(local.accounts) : slug if contains(keys(local.account_ids), slug)]
 
-  # The owner and Administrators in every account, by account access manager's entitlements below,
-  # and Administrator as well where anyone administers but the bootstrap role: outside Deployments.
-  # Until the broker elevates, Administrator is standing
-  deployments = toset(data.aws_organizations_organizational_unit_descendant_accounts.deployments.accounts[*].id)
+  # The owner and Administrators read every account, by account access manager's entitlements below,
+  # and change only the lab by hand: a change anywhere else is code, or break-glass through bootstrap.
+  # By the OU's actual membership, so only an account under the Sandbox's controls is one
+  sandbox = toset(data.aws_organizations_organizational_unit_descendant_accounts.sandbox.accounts[*].id)
   access = {
     for slug in local.members : slug => toset(["Administrators", module.tenancy.teams[local.accounts[slug].owner].title])
   }
@@ -53,7 +53,7 @@ locals {
     flatten([
       for slug, groups in local.access : [
         for group in groups : { set = "Administrator", group = group, account = slug }
-      ] if !contains(local.deployments, local.account_ids[slug])
+      ] if contains(local.sandbox, local.account_ids[slug])
     ]),
     [for slug in local.members : { set = "SecurityAudit", group = "Security", account = slug }],
     [{ set = "LogReader", group = "Security", account = "log-archive" }],
@@ -70,10 +70,10 @@ data "aws_organizations_organization" "this" {
   provider = aws.management
 }
 
-data "aws_organizations_organizational_unit_descendant_accounts" "deployments" {
+data "aws_organizations_organizational_unit_descendant_accounts" "sandbox" {
   provider = aws.management
 
-  parent_id = one([for ou in data.aws_organizations_organizational_units.top.children : ou.id if ou.name == "Deployments"])
+  parent_id = one([for ou in data.aws_organizations_organizational_units.top.children : ou.id if ou.name == "Sandbox"])
 }
 
 # Entra's, synced by SCIM: every group identity/entra makes, whose members it provisions
@@ -136,18 +136,28 @@ module "account_access" {
 }
 
 # The roles CI plans and keeps state as, for the people who'd otherwise chain to them: tofu-plan to
-# whoever holds a set in the account, and each team's state role to the team
+# the owner and Administrators, and each team's state role to the team. And what a team asks for in
+# its file: a role it made in its own account, whose trust is its consent and the entitlement Identity's
 locals {
+  requested = flatten([
+    for team, t in module.tenancy.teams : [
+      for account, roles in try(t.roles, {}) : [
+        for role in roles : { group = t.title, role = "arn:aws:iam::${local.account_ids[account]}:role/${role}", account = account, asked_by = team }
+      ]
+    ]
+  ])
+
   entitlements = concat(
     flatten([
       for slug, groups in local.access : [
-        for group in groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/tofu-plan" }
+        for group in groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/tofu-plan", account = slug, asked_by = null }
       ]
     ]),
     [
       for team, t in module.tenancy.teams :
-      { group = t.title, role = "arn:aws:iam::${local.account_ids["tofu-state"]}:role/tofu-state/tofu-state-${team}" }
+      { group = t.title, role = "arn:aws:iam::${local.account_ids["tofu-state"]}:role/tofu-state/tofu-state-${team}", account = "tofu-state", asked_by = null }
     ],
+    local.requested,
   )
 }
 
@@ -165,6 +175,14 @@ resource "aws_accountaccess_entitlement" "this" {
         }
       }
       role_arn = each.value.role
+    }
+  }
+
+  # Its trust lets account access manager hand it to anyone, so only the account's owner may ask
+  lifecycle {
+    precondition {
+      condition     = each.value.asked_by == null || local.accounts[each.value.account].owner == each.value.asked_by
+      error_message = "${coalesce(each.value.asked_by, "-")} asks for ${each.value.role}, in ${local.accounts[each.value.account].owner}'s account."
     }
   }
 }

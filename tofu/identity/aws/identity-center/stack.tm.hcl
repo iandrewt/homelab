@@ -5,6 +5,9 @@ stack {
   # which state runs after
   after = ["/tofu/security/aws/guardrails", "/tofu/security/aws/state"]
   tags  = ["ci"]
-  # The account catalogue it reads, which terramate can't follow through fileset()
-  watch = [for f in tm_fileset("../../../platform/aws/accounts", "*.yaml") : "/tofu/platform/aws/accounts/${f}"]
+  # The account catalogue and team files it reads, which terramate can't follow through fileset()
+  watch = tm_concat(
+    [for f in tm_fileset("../../../platform/aws/accounts", "*.yaml") : "/tofu/platform/aws/accounts/${f}"],
+    [for f in tm_fileset("../../tenancy/teams", "*.yaml") : "/tofu/identity/tenancy/teams/${f}"],
+  )
 }

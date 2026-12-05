@@ -121,8 +121,7 @@ OpenTofu needs no wrapper. State and plans are encrypted with OpenTofu's own
 [`aws_kms` key provider](https://opentofu.org/docs/language/state/encryption/), under a
 key in the same account as the state bucket: Tofu State, which only the bootstrap role
 administers. Each team's state is reached as that team's role there, which a layer names by
-profile - `homelab-state-<team>`, the first directory of its path. Locally, each is the role
-assumed from your `TofuState` session in Tofu State.
+profile - `homelab-state-<team>`, the first directory of its path.
 
 A layer names its account by profile too, a different one to plan and to apply
 (`terraform.applying`), so a plan runs as the same role wherever it runs:
@@ -136,29 +135,29 @@ A layer names its account by profile too, a different one to plan and to apply
 | `homelab-artifact-signing-bootstrap` | the release tier's applies | bootstrap, from `ManagementAdministrator` here alone: CI only plans it |
 | `homelab-management` | management's applies | `ManagementAdministrator` here, `deploy-org` in CI |
 
-Locally, `tofu-plan` is assumed from your session in the same account (Administrator, or
-`ReadOnly` in a Deployments account), and
-bootstrap from `ManagementAdministrator`:
+Locally, account access manager hands you the roles CI uses: `uv run homelab aws profiles`
+writes a profile for each you're entitled to (every `-plan`, your teams' `homelab-state-<team>`),
+fetched from one `aws sso login`. Management's and bootstrap's are `ManagementAdministrator`'s:
 
 ```ini
 # ~/.aws/config
-[profile homelab-state-network]
-role_arn = arn:aws:iam::<state>:role/tofu-state/tofu-state-network
-source_profile = homelab-state
-
-[profile homelab-network-tofu]
+[profile homelab-management]
 sso_session = homelab
-sso_account_id = <network>
-sso_role_name = Administrator
+sso_account_id = <management>
+sso_role_name = ManagementAdministrator
 
-[profile homelab-network-plan]
-role_arn = arn:aws:iam::<network>:role/org/tofu-plan
-source_profile = homelab-network-tofu
+[profile homelab-management-plan]
+role_arn = arn:aws:iam::<management>:role/org/tofu-plan
+source_profile = homelab-management
 
 [profile homelab-network-bootstrap]
 role_arn = arn:aws:iam::<network>:role/OrganizationAccountAccessRole
 source_profile = homelab-management
 ```
+
+People read every account and change none by hand but Sandbox, the lab, where the owner and
+`Administrators` hold Administrator. Anywhere else a change is code, or break-glass through
+bootstrap, which mails.
 
 Applies are CI's. You have no `-apply` profile in the ordinary case; to apply a team-tier
 layer by hand, which is break-glass, point its `-apply` profile at the `-bootstrap` one's
@@ -174,13 +173,8 @@ It opens the tier to that run alone, for sessions it starts in the next 15 minut
 1Password provider reads every other secret.
 
 octoDNS writes Route53 as `network/aws/dns`'s `octodns` role, which can't touch a cluster's
-names, assumed from your Network Administrator session:
-
-```ini
-[profile homelab-octodns]
-role_arn = <its octodns_role_arn output>
-source_profile = homelab-network
-```
+names. Network asks for it in its team file, so `homelab aws profiles` writes it as
+`homelab-network-octodns`, as it does any team's role: `homelab-<account>-<role>`.
 
 ```
 aws sso login
