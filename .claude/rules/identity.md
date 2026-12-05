@@ -87,7 +87,7 @@ tag policies require. No one may set a tag key starting `dp:` (`NoDataPerimeterT
 data perimeter's exemptions exist.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
-Artifact Distribution): CI, in its owner's `tofu-<team>` environment, as `tofu-apply`, which
+Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `tofu-apply`, which
 no person may assume. `org` (everything that sets or could loosen the bounds): bootstrap, from
 `deploy-org` once activated, or `ManagementAdministrator` by hand. `release` (Artifact Signing,
 what signs what machines boot): a person alone, as bootstrap; CI plans its layers

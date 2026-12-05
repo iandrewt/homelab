@@ -173,14 +173,35 @@ module "tenancy" {
   source = "../../../modules/tenancy"
 }
 
+module "accounts" {
+  source = "../../../modules/accounts"
+
+  providers = { aws = aws.management }
+}
+
 locals {
   teams = toset(keys(module.tenancy.teams))
+
+  # Where CI runs a team's stacks: the org tier's pipeline if it owns an account there, its own
+  # jobs if it owns one in the team tier
+  environments = {
+    for team in local.teams : team => concat(
+      anytrue([for account in values(module.accounts.accounts) : account.owner == team && account.tier != "team"]) ? ["org"] : [],
+      anytrue([for account in values(module.accounts.accounts) : account.owner == team && account.tier == "team"]) ? [team] : [],
+    )
+  }
+
+  # Whose runs each stage is: anyone's who may plan, or yours
+  stages = {
+    plan  = { sid = "Plans", actors = module.github.planners }
+    apply = { sid = "Applies", actors = [module.github.operator] }
+  }
 }
 
 # One role per team, whose policy names the team: a tag would do, but a session tag outranks a
 # role's, and account access manager tags its sessions with Entra's claims. Who may become the
 # team is the trust policy's: a member, by account access manager's entitlement, or CI, in the
-# team's plan or apply environments or the org tier's.
+# environments that run the team's stacks.
 resource "aws_iam_role" "state" {
   for_each = local.teams
 
@@ -189,9 +210,9 @@ resource "aws_iam_role" "state" {
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
-      {
-        Sid       = "Plans"
+    Statement = concat([
+      for stage, s in local.stages : {
+        Sid       = s.sid
         Effect    = "Allow"
         Principal = { Federated = "arn:aws:iam::${local.account}:oidc-provider/token.actions.githubusercontent.com" }
         Action    = "sts:AssumeRoleWithWebIdentity"
@@ -199,29 +220,14 @@ resource "aws_iam_role" "state" {
           StringEquals = {
             "token.actions.githubusercontent.com:aud"              = "sts.amazonaws.com"
             "token.actions.githubusercontent.com:job_workflow_ref" = module.github.workflow
-            "token.actions.githubusercontent.com:actor_id"         = module.github.planners
+            "token.actions.githubusercontent.com:actor_id"         = s.actors
             "token.actions.githubusercontent.com:sub" = [
-              for environment in ["tofu-plan-${each.key}", "tofu-plan-org"] : "repo:${module.github.repository}:environment:${environment}"
+              for environment in local.environments[each.key] : "repo:${module.github.repository}:environment:tofu-${stage}-${environment}"
             ]
           }
         }
-      },
-      {
-        Sid       = "Applies"
-        Effect    = "Allow"
-        Principal = { Federated = "arn:aws:iam::${local.account}:oidc-provider/token.actions.githubusercontent.com" }
-        Action    = "sts:AssumeRoleWithWebIdentity"
-        Condition = {
-          StringEquals = {
-            "token.actions.githubusercontent.com:aud"              = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:job_workflow_ref" = module.github.workflow
-            "token.actions.githubusercontent.com:actor_id"         = module.github.operator
-            "token.actions.githubusercontent.com:sub" = [
-              for environment in ["tofu-${each.key}", "tofu-org"] : "repo:${module.github.repository}:environment:${environment}"
-            ]
-          }
-        }
-      },
+      } if length(local.environments[each.key]) > 0
+      ], [
       {
         Sid       = "AccountAccess"
         Effect    = "Allow"
@@ -234,7 +240,7 @@ resource "aws_iam_role" "state" {
           }
         }
       },
-    ]
+    ])
   })
 }
 

@@ -15,14 +15,12 @@ module "github" {
 
 # As AWS's tofu-plan trusts it, but for actor_id, which Entra can't match
 resource "azuread_application_flexible_federated_identity_credential" "tofu_plan" {
-  for_each = toset(["identity", "org"])
-
   application_id = azuread_application.tofu_plan.id
-  display_name   = "tofu-plan-${each.key}"
+  display_name   = "tofu-plan-org"
   issuer         = "https://token.actions.githubusercontent.com"
   audience       = "api://AzureADTokenExchange"
   claims_matching_expression = join(" and ", [
-    "claims['sub'] eq 'repo:${module.github.repository}:environment:tofu-plan-${each.key}'",
+    "claims['sub'] eq 'repo:${module.github.repository}:environment:tofu-plan-org'",
     "claims['repository_id'] eq '${module.github.repository_id}'",
     "claims['job_workflow_ref'] eq '${module.github.workflow}'",
   ])

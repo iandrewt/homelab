@@ -28,7 +28,7 @@ resource "aws_iam_role" "deploy_org" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud"              = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub"              = "repo:${module.github.repository}:environment:tofu-org"
+          "token.actions.githubusercontent.com:sub"              = "repo:${module.github.repository}:environment:tofu-apply-org"
           "token.actions.githubusercontent.com:job_workflow_ref" = module.github.workflow
           "token.actions.githubusercontent.com:actor_id"         = module.github.operator
         }

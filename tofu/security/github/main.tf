@@ -13,10 +13,9 @@ locals {
 
   # Each limited to main; pull_request_target runs on the base branch, so a plan is too
   environments = [
-    "tofu-plan-org", "tofu-org",
-    "tofu-plan-network", "tofu-network",
-    "tofu-plan-platform", "tofu-platform",
-    "tofu-plan-identity",
+    "tofu-plan-org", "tofu-apply-org",
+    "tofu-plan-network", "tofu-apply-network",
+    "tofu-plan-platform", "tofu-apply-platform",
   ]
 
   # Each taken only by its kind's tags: a release signs once activated, and its promotion waits for you first
