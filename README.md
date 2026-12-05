@@ -128,9 +128,9 @@ A layer names its account by profile too, a different one to plan and to apply
 
 | Profile | Plans or applies | Is |
 | --- | --- | --- |
-| `homelab-<account>-plan` | every plan | `tofu-plan` in that account, read-only |
-| `homelab-management-plan` | management's plans | management's `tofu-plan` |
-| `homelab-<account>-apply` | a team-tier account's applies (Network, Artifact Distribution) | `tofu-apply`, which only CI may assume |
+| `homelab-<account>-plan` | every plan | `TofuPlan` in that account, read-only |
+| `homelab-management-plan` | management's plans | management's `TofuPlan` |
+| `homelab-<account>-apply` | a team-tier account's applies (Network, Artifact Distribution) | `TofuApply`, which only CI may assume |
 | `homelab-<account>-bootstrap` | an org-tier account's applies | bootstrap, from `deploy-org` in CI or `ManagementAdministrator` here |
 | `homelab-artifact-signing-bootstrap` | the release tier's applies | bootstrap, from `ManagementAdministrator` here alone: CI only plans it |
 | `homelab-management` | management's applies | `ManagementAdministrator` here, `deploy-org` in CI |
@@ -147,7 +147,7 @@ sso_account_id = <management>
 sso_role_name = ManagementAdministrator
 
 [profile homelab-management-plan]
-role_arn = arn:aws:iam::<management>:role/org/tofu-plan
+role_arn = arn:aws:iam::<management>:role/org/TofuPlan
 source_profile = homelab-management
 
 [profile homelab-network-bootstrap]

@@ -18,7 +18,7 @@ deny contains msg if {
 }
 
 # The roles CI runs as: CI changing them would change its own reach
-org_role_names := {"tofu-plan", "tofu-apply"}
+org_role_names := {"TofuPlan", "TofuApply"}
 
 deny contains msg if {
 	some change in input.resource_changes

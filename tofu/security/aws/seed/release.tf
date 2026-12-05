@@ -25,19 +25,19 @@ resource "aws_organizations_policy" "release" {
     Version = "2012-10-17"
     Statement = [
       {
-        # images-release signs once activated, and tofu-plan reads
+        # images-release signs once activated, and TofuPlan reads
         Sid       = "KeysArePeoples"
         Effect    = "Deny"
         Action    = "kms:*"
         Resource  = "*"
-        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = ["arn:aws:iam::*:role/images-release", "arn:aws:iam::*:role/org/tofu-plan"] } })
+        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = ["arn:aws:iam::*:role/images-release", "arn:aws:iam::*:role/org/TofuPlan"] } })
       },
       {
         Sid       = "EventsArePeoples"
         Effect    = "Deny"
         Action    = "events:*"
         Resource  = "*"
-        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/org/tofu-plan" } })
+        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/org/TofuPlan" } })
       },
       {
         Sid    = "RolesArePeoples"

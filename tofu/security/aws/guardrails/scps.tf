@@ -88,11 +88,11 @@ locals {
     ]
   }
 
-  # What a person may be in Deployments: a reader, the account's tofu-plan, their team's state role,
+  # What a person may be in Deployments: a reader, the account's TofuPlan, their team's state role,
   # or bootstrap, which a person reaches by hand
   deployment_sets = ["SecurityAudit"]
   deployment_roles = [
-    "arn:aws:iam::*:role/org/tofu-plan",
+    "arn:aws:iam::*:role/org/TofuPlan",
     "arn:aws:iam::*:role/tofu-state/*",
     local.bootstrap_role,
   ]
@@ -315,10 +315,10 @@ resource "aws_organizations_policy" "identity_providers" {
   })
 }
 
-# baseline deletes every region's default VPC through the bootstrap role, and plans it as tofu-plan,
+# baseline deletes every region's default VPC through the bootstrap role, and plans it as TofuPlan,
 # which reads alone, and only bootstrap can make
 locals {
-  everywhere = [local.bootstrap_role, "arn:aws:iam::*:role/org/tofu-plan"]
+  everywhere = [local.bootstrap_role, "arn:aws:iam::*:role/org/TofuPlan"]
 }
 
 resource "aws_organizations_policy" "regions" {

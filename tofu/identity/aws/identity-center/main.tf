@@ -135,7 +135,7 @@ module "account_access" {
   providers = { aws = aws.management }
 }
 
-# The roles CI plans and keeps state as, for the people who'd otherwise chain to them: tofu-plan to
+# The roles CI plans and keeps state as, for the people who'd otherwise chain to them: TofuPlan to
 # the owner and Administrators, and each team's state role to the team. And what a team asks for in
 # its file: a role it made in its own account, whose trust is its consent and the entitlement Identity's
 locals {
@@ -150,7 +150,7 @@ locals {
   entitlements = concat(
     flatten([
       for slug, groups in local.access : [
-        for group in groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/tofu-plan", account = slug, asked_by = null }
+        for group in groups : { group = group, role = "arn:aws:iam::${local.account_ids[slug]}:role/org/TofuPlan", account = slug, asked_by = null }
       ]
     ]),
     [

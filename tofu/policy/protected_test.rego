@@ -31,7 +31,7 @@ test_an_org_roles_attachment_is_denied if {
 	count(deny) == 1 with input as {"resource_changes": [{
 		"address": "aws_iam_role_policy_attachment.tofu_apply[\"network\"]",
 		"type": "aws_iam_role_policy_attachment",
-		"change": {"actions": ["create"], "before": null, "after": {"role": "tofu-apply"}},
+		"change": {"actions": ["create"], "before": null, "after": {"role": "TofuApply"}},
 	}]}
 }
 

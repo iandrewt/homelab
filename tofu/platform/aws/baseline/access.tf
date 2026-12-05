@@ -43,7 +43,7 @@ resource "aws_iam_role" "tofu_apply" {
   for_each = local.team_tier
   provider = aws.account[each.key]
 
-  name        = "tofu-apply"
+  name        = "TofuApply"
   path        = "/org/"
   description = "Applies the ${each.value.owner} team's layers, from CI"
 

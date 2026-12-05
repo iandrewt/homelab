@@ -37,7 +37,7 @@ locals {
 # contents too, as drift and ephemeral values need: what a plan sees is scoped by who may assume it.
 # The account's GitHub provider must exist first
 resource "aws_iam_role" "this" {
-  name        = "tofu-plan"
+  name        = "TofuPlan"
   path        = "/org/"
   description = "Reads what OpenTofu refreshes, for a plan"
 

@@ -31,7 +31,7 @@ CACHE = Path.home() / ".aws" / "cli" / "cache"
 # What each layer names, by the role it reaches: a plan profile per account, a state profile per team.
 # Any other, a team's own, is homelab-<account>-<role>
 PROFILE_NAMES = {
-    r"org/tofu-plan": "homelab-{account}-plan",
+    r"org/TofuPlan": "homelab-{account}-plan",
     r"tofu-state/tofu-state-(?P<team>[a-z-]+)": "homelab-state-{team}",
     r"(?:.*/)?(?P<role>[^/]+)": "homelab-{account}-{role}",
 }

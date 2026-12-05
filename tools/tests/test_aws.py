@@ -16,7 +16,7 @@ s3 =
 """
 
 ROLES = [
-    {"accountId": "222222222222", "accountName": "Network", "roleArn": "arn:aws:iam::222222222222:role/org/tofu-plan"},
+    {"accountId": "222222222222", "accountName": "Network", "roleArn": "arn:aws:iam::222222222222:role/org/TofuPlan"},
     {"accountId": "111111111111", "accountName": "Tofu State",
      "roleArn": "arn:aws:iam::111111111111:role/tofu-state/tofu-state-network"},
     {"accountId": "222222222222", "accountName": "Network", "roleArn": "arn:aws:iam::222222222222:role/octodns"},

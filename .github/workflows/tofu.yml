@@ -85,7 +85,7 @@ jobs:
                 >> ~/.aws/credentials
           }
           mkdir -p ~/.aws
-          profile homelab-management-plan "arn:aws:iam::$MANAGEMENT:role/org/tofu-plan"
+          profile homelab-management-plan "arn:aws:iam::$MANAGEMENT:role/org/TofuPlan"
           accounts=$(aws organizations list-accounts --profile homelab-management-plan --query 'Accounts[].[Name,Id]' --output json |
             jq -c --slurpfile names <(for f in tofu/platform/aws/accounts/*.yaml; do
                 jq -n --arg slug "$(basename "$f" .yaml)" --arg name "$(sed -n 's/^name: //p' "$f")" '{$slug, $name}'; done) '
@@ -93,7 +93,7 @@ jobs:
               | [$names[] | select($ids[.name]) | {key: .slug, value: $ids[.name]}] | from_entries')
           echo "accounts=$accounts" >> "$GITHUB_OUTPUT"
           for slug in $(jq -r 'keys[]' <<< "$accounts"); do
-            profile "homelab-$slug-plan" "arn:aws:iam::$(jq -r --arg s "$slug" '.[$s]' <<< "$accounts"):role/org/tofu-plan"
+            profile "homelab-$slug-plan" "arn:aws:iam::$(jq -r --arg s "$slug" '.[$s]' <<< "$accounts"):role/org/TofuPlan"
           done
           for team in tofu/identity/tenancy/teams/*.yaml; do
             team=$(basename "$team" .yaml)

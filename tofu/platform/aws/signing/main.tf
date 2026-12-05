@@ -57,7 +57,7 @@ resource "aws_kms_key" "signing" {
         Condition = { ArnNotEquals = { "aws:PrincipalArn" = aws_iam_role.release.arn } }
       },
       {
-        # tofu-plan's refresh, Access Analyzer's and SecurityAudit's, by IAM: the policy, never the key
+        # TofuPlan's refresh, Access Analyzer's and SecurityAudit's, by IAM: the policy, never the key
         Sid       = "Readers"
         Effect    = "Allow"
         Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }

@@ -36,15 +36,15 @@ catalogue, which every layer reads for its accounts; what every account runs und
 the trail, detection, the state bucket - is Security's (`security/aws/*`); Identity Center's sets
 and assignments and its delegated administration (the Identity account) are Identity's.
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
-bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `tofu-plan`, and
-`tofu-apply` in the team tier. What may federate is the `Identity providers` SCP's, so no team
+bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`, and
+`TofuApply` in the team tier. What may federate is the `Identity providers` SCP's, so no team
 but Platform's takes part in vending. **A new account is two applies**: `org` makes it,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
-creates. Until `baseline` applies there it has no `tofu-plan`, so that first `baseline` apply is
+creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
 by hand. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
-admits no person but as `SecurityAudit`, the account's `tofu-plan`, a state role or bootstrap,
+admits no person but as `SecurityAudit`, the account's `TofuPlan`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap makes an identity
 provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable by `tofu.yml` on
@@ -87,7 +87,7 @@ tag policies require. No one may set a tag key starting `dp:` (`NoDataPerimeterT
 data perimeter's exemptions exist.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
-Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `tofu-apply`, which
+Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which
 no person may assume. `org` (everything that sets or could loosen the bounds): bootstrap, from
 `deploy-org` once activated, or `ManagementAdministrator` by hand. `release` (Artifact Signing,
 what signs what machines boot): a person alone, as bootstrap; CI plans its layers
@@ -98,12 +98,12 @@ refuses every change to a key, to EventBridge, or to a role or managed policy bu
 or not, a service's, or one naming no one), and the key's own policy administers it only for a
 person. `deploy-org`'s boundary can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
-CI's, is `tofu-plan` in the account**, signed in to directly through account access manager, or
+CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
 by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's,
 for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
-approve activations) get `tofu-plan` everywhere, and Administrator only in the Sandbox OU's
+approve activations) get `TofuPlan` everywhere, and Administrator only in the Sandbox OU's
 accounts, by its membership: the lab. Anywhere else a person's change is code, a narrow role of
 the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
 blast radius**: within the SCPs and RCPs a team may do what it likes in its own, so what it holds
@@ -118,11 +118,11 @@ naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed.
 SCP lets only bootstrap change; a team owns
 every other path in its account. The Deployments SCP refuses Identity Center's sets but
 `SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
-`tofu-plan`, a state role or bootstrap: the second catches a role account access manager hands out,
+`TofuPlan`, a state role or bootstrap: the second catches a role account access manager hands out,
 the first holds without propagation.
 
 **Account access manager hands people the roles CI uses**: its application is management's
-(`org`), administered from Identity, and `identity-center` entitles `tofu-plan` in each member to
+(`org`), administered from Identity, and `identity-center` entitles `TofuPlan` in each member to
 its owner team and `Administrators`, each team's state role to the team, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
@@ -144,7 +144,7 @@ The three states apply in order, by blast radius: `directory`, `aws`, `apps`, ea
 others by name. **Nothing unattended applies them** (assignments need
 `AppRoleAssignment.ReadWrite.All`); they run under an admin's `az login`. **CI only plans them**,
 by `tofu/ci/private-by-hand.tm.hcl`, as `directory`'s `Homelab Tofu Plan`: federated from
-`tofu.yml` as `tofu-plan` is, but for `actor_id`, which Entra can't match, and holding Global
+`tofu.yml` as `TofuPlan` is, but for `actor_id`, which Entra can't match, and holding Global
 Reader, since an app reads a claims policy only with a write permission, and
 `Synchronization.Read.All`, for provisioning, which Global Reader doesn't reach. Their plans name
 people and logs are public, so CI shows only how much would change and which checks fail, and

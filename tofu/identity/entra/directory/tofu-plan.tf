@@ -13,7 +13,7 @@ module "github" {
   source = "../../../modules/github"
 }
 
-# As AWS's tofu-plan trusts it, but for actor_id, which Entra can't match
+# As AWS's TofuPlan trusts it, but for actor_id, which Entra can't match
 resource "azuread_application_flexible_federated_identity_credential" "tofu_plan" {
   application_id = azuread_application.tofu_plan.id
   display_name   = "tofu-plan-org"
