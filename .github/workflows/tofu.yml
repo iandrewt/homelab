@@ -79,10 +79,11 @@ jobs:
           token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           profile() {
-            aws sts assume-role-with-web-identity --role-arn "$2" --web-identity-token "$token" \
-              --role-session-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --query Credentials --output json |
-              jq -r --arg name "$1" '"[\($name)]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
-                >> ~/.aws/credentials
+            local credentials
+            credentials=$(aws sts assume-role-with-web-identity --role-arn "$2" --web-identity-token "$token" \
+              --role-session-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --query Credentials --output json) || return
+            jq -r --arg name "$1" '"[\($name)]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
+              <<< "$credentials" >> ~/.aws/credentials
           }
           mkdir -p ~/.aws
           profile homelab-management-plan "arn:aws:iam::$MANAGEMENT:role/org/TofuPlan"
@@ -92,8 +93,10 @@ jobs:
               map({key: .[0], value: .[1]}) | from_entries as $ids
               | [$names[] | select($ids[.name]) | {key: .slug, value: $ids[.name]}] | from_entries')
           echo "accounts=$accounts" >> "$GITHUB_OUTPUT"
+          # A new account has no TofuPlan until its first baseline, by hand
           for slug in $(jq -r 'keys[]' <<< "$accounts"); do
-            profile "homelab-$slug-plan" "arn:aws:iam::$(jq -r --arg s "$slug" '.[$s]' <<< "$accounts"):role/org/TofuPlan"
+            profile "homelab-$slug-plan" "arn:aws:iam::$(jq -r --arg s "$slug" '.[$s]' <<< "$accounts"):role/org/TofuPlan" ||
+              echo "::warning title=$slug::No TofuPlan to plan it as until baseline is applied there by hand"
           done
           for team in tofu/identity/tenancy/teams/*.yaml; do
             team=$(basename "$team" .yaml)
@@ -185,10 +188,11 @@ jobs:
           token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           profile() {
-            aws sts assume-role-with-web-identity --role-arn "$2" --web-identity-token "$token" \
-              --role-session-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --query Credentials --output json |
-              jq -r --arg name "$1" '"[\($name)]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
-                >> ~/.aws/credentials
+            local credentials
+            credentials=$(aws sts assume-role-with-web-identity --role-arn "$2" --web-identity-token "$token" \
+              --role-session-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --query Credentials --output json) || return
+            jq -r --arg name "$1" '"[\($name)]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
+              <<< "$credentials" >> ~/.aws/credentials
           }
           mkdir -p ~/.aws
           profile homelab-management "arn:aws:iam::$MANAGEMENT:role/deploy-org"

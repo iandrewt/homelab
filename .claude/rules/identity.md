@@ -41,7 +41,7 @@ bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `
 but Platform's takes part in vending. **A new account is two applies**: `org` makes it,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
-by hand. **OUs group accounts by their controls**,
+by hand; until then the plan job skips the account, and CI plans no `baseline`. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan`, a state role or bootstrap,

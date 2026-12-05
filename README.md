@@ -172,6 +172,15 @@ tofu -chdir=tofu/security/aws/seed apply                                     # c
 It opens the tier to that run alone, for sessions it starts in the next 15 minutes. CI writes the same profile names from its OIDC token, so the layers don't change. The
 1Password provider reads every other secret.
 
+**A new account** is a file in `tofu/platform/aws/accounts/`, then:
+
+1. Its PR's run makes it, once activated. `baseline` waits for it, with a warning, since there's
+   no `TofuPlan` in it to plan as.
+2. Add its `homelab-<slug>-bootstrap` profile, as above, and apply `baseline` by hand:
+   `tofu -chdir=tofu/platform/aws/baseline apply`. That makes its GitHub provider and `TofuPlan`.
+3. Run `tofu.yml` on `main` (`gh workflow run tofu.yml`): `identity-center` entitles its owner and
+   `Administrators` to `TofuPlan` there, once activated. Then `uv run homelab aws profiles`.
+
 octoDNS writes Route53 as `network/aws/dns`'s `octodns` role, which can't touch a cluster's
 names. Network asks for it in its team file, so `homelab aws profiles` writes it as
 `homelab-network-octodns`, as it does any team's role: `homelab-<account>-<role>`.
