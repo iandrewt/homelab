@@ -81,7 +81,10 @@ plan job checks every plan against `main`'s policy, and the apply job waits for 
 before it touches anything. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, no `/org/`
-role changed, both applied by hand). Tools are `mise.toml`'s.
+role changed, both applied by hand). Tools are `mise.toml`'s, and so is
+`TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
+tag policies require. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the
+data perimeter's exemptions exist.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
 Artifact Distribution): CI, in its owner's `tofu-<team>` environment, as `tofu-apply`, which

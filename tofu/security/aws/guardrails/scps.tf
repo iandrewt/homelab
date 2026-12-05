@@ -178,6 +178,14 @@ resource "aws_organizations_policy" "guardrails" {
         Resource = "*"
       },
       {
+        # The data perimeter's exemption keys, which mean nothing yet and so can't be granted until they do
+        Sid       = "NoDataPerimeterTags"
+        Effect    = "Deny"
+        Action    = "*"
+        Resource  = "*"
+        Condition = { "ForAnyValue:StringLike" = { "aws:TagKeys" = ["dp:*", "Dp:*", "dP:*", "DP:*"] } }
+      },
+      {
         # .au has no transfer lock
         Sid    = "DomainsStay"
         Effect = "Deny"

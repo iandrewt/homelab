@@ -3,3 +3,7 @@ opentofu = "1.13.10"
 aws-cli = "2.42.4"
 conftest = "0.71.1"
 terramate = "0.17.4"
+
+[env]
+# A plan fails on a resource missing a tag the organisation's tag policy requires
+TF_AWS_TAG_POLICY_COMPLIANCE = "error"

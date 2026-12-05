@@ -39,6 +39,7 @@ resource "aws_organizations_organization" "this" {
     "RESOURCE_CONTROL_POLICY",
     "S3_POLICY",
     "SERVICE_CONTROL_POLICY",
+    "TAG_POLICY",
   ]
 }
 
