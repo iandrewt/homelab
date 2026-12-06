@@ -14,7 +14,7 @@ variable "activate" {
 provider "aws" {
   alias   = "artifact_signing"
   region  = "ap-southeast-2"
-  profile = "homelab-artifact-signing-bootstrap"
+  profile = "homelab-artifact-signing-apply"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "security/aws/seed" }

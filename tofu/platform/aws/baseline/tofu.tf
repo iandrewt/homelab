@@ -48,17 +48,12 @@ locals {
   accounts      = toset(concat(["management"], keys(local.catalogue)))
 }
 
-locals {
-  # Management's own administrator, and bootstrap in every member: what local-exec runs as too
-  apply_profiles = { for slug in local.accounts : slug => slug == "management" ? "homelab-management" : "homelab-${slug}-bootstrap" }
-}
-
 provider "aws" {
   alias    = "account"
   for_each = local.accounts
 
   region  = "ap-southeast-2"
-  profile = terraform.applying ? local.apply_profiles[each.key] : "homelab-${each.key}-plan"
+  profile = terraform.applying ? "homelab-${each.key}-apply" : "homelab-${each.key}-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "platform/aws/baseline" }

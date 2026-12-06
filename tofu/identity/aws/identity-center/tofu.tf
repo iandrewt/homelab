@@ -44,7 +44,7 @@ terraform {
 provider "aws" {
   alias   = "management"
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-management" : "homelab-management-plan"
+  profile = terraform.applying ? "homelab-management-apply" : "homelab-management-plan"
 }
 
 module "accounts" {
@@ -55,7 +55,7 @@ module "accounts" {
 
 provider "aws" {
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-identity-bootstrap" : "homelab-identity-plan"
+  profile = terraform.applying ? "homelab-identity-apply" : "homelab-identity-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "identity/aws/identity-center" }

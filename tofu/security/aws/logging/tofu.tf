@@ -43,7 +43,7 @@ terraform {
 
 provider "aws" {
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-log-archive-bootstrap" : "homelab-log-archive-plan"
+  profile = terraform.applying ? "homelab-log-archive-apply" : "homelab-log-archive-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "security/aws/logging" }
@@ -53,7 +53,7 @@ provider "aws" {
 provider "aws" {
   alias   = "security"
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-security-tooling-bootstrap" : "homelab-security-tooling-plan"
+  profile = terraform.applying ? "homelab-security-tooling-apply" : "homelab-security-tooling-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "security/aws/logging" }

@@ -35,7 +35,7 @@ resource "terraform_data" "delete_default_vpcs" {
     command = "${path.module}/delete-default-vpcs.sh"
 
     environment = {
-      AWS_PROFILE = local.apply_profiles[each.value.account]
+      AWS_PROFILE = "homelab-${each.value.account}-apply"
       AWS_REGION  = each.value.region
     }
   }

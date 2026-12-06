@@ -54,11 +54,11 @@ management mailbox on any change to the organisation, management's IAM or Identi
 tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
 forwards to management's buses), on any person's use of bootstrap, which since CI applies is
 break-glass, and on any root session in a member (`AssumeRoot`), which only management may start. The trail is under Object Lock in `COMPLIANCE`, which no one
-shortens, root included. **An activation opens a tier for one run**: the seed's `activate`
-variable, applied by hand, writes an inline policy on `deploy-org` (org) or `images-release`
-(release, which signs only through IAM, so only then, and only as its boundary allows: the key,
-for your runs of `images.yml` at a tag) for sessions carrying that run's
-`run_id` by TIP, issued in the next 15 minutes. Applying without it closes the tier.
+shortens, root included. **An activation opens a tier for one run**: the org tier's is `OrgTofuApply`'s tags,
+below; a release's is the seed's `activate` variable, applied by hand, which writes an inline
+policy on `images-release` (which signs only through IAM, so only then, and only as its boundary
+allows: the key, for your runs of `images.yml` at a tag) for sessions carrying that run's `run_id`
+by TIP, issued in the next 15 minutes. Applying without it closes the tier.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 checks, only you push) and on release tags (never moved or deleted, only you create), Actions'
@@ -74,11 +74,13 @@ policy read from the base commit, only if every
 commit is signed by the operator's primary key (`.github/signing-key.asc`) or is Dependabot's
 signed by GitHub, and on `main` keeping each plan with changes; then an apply, on `main` and
 skipped when there are none, of exactly those plans once the run is activated. Each job exchanges its
-GitHub token, once, for every profile a layer names, straight to that account's role (bootstrap
-alone chains, from `deploy-org`), then runs each stack's `plan` or `apply` script (`terramate
+GitHub token, once, for every profile a layer names, straight to that account's role (nothing
+chains; `OrgTofuApply` for 90 minutes), then runs each stack's `plan` or `apply` script (`terramate
 script run`): `tofu/scripts.tm.hcl`'s, or a variant from `tofu/ci/` a subtree imports; the
-plan job checks every plan against `main`'s policy, and the apply job waits for the activation
-before it touches anything. A later stack's
+plan job checks every plan against `main`'s policy and lists the accounts its kept plans change
+(`baseline`'s plan script writes its own, `tfplan.accounts`, from the slug keying each resource;
+any other stack's are every `-apply` profile it names), and the apply job waits until
+`OrgTofuApply` answers in each, printing the activation, before it touches anything. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`
 unchanged, both applied by hand). Tools are `mise.toml`'s, and so is
@@ -88,8 +90,8 @@ data perimeter's exemptions exist.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
 Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which
-no person may assume. `org` (everything that sets or could loosen the bounds): bootstrap, from
-`deploy-org` once activated, or `ManagementAdministrator` by hand. `release` (Artifact Signing,
+no person may assume. `org` (everything that sets or could loosen the bounds): `OrgTofuApply`
+once activated, or bootstrap by hand, which is break-glass. `release` (Artifact Signing,
 what signs what machines boot): a person alone, as bootstrap; CI plans its layers
 (`tofu/ci/by-hand.tm.hcl`) and never applies them, though `baseline` is the org tier's there too.
 **The release tier is fenced by who, not by path**: the seed's `Release` SCP, on each such account,
@@ -111,7 +113,7 @@ there needs no boundary of ours. Its near-admin waits for the broker to elevate 
 factor and no second approver; bootstrap stays break-glass.
 It reads contents too, as drift and ephemeral values need: what a plan sees is scoped by who
 may assume it, never by action. A layer picks its profile by `terraform.applying`
-(`homelab-<account>-plan`, or `-apply`, or `-bootstrap`), which the backend can't, so a plan
+(`homelab-<account>-plan` or `-apply`, the tier's role in CI and bootstrap by hand), which the backend can't, so a plan
 shares its team's state role and the state bucket refuses a state write from a `tofu-plan-*`
 session, by trusted identity propagation, which also has the bucket and its key refuse any session
 naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role the organisation depends on is under `/org/`**, which an

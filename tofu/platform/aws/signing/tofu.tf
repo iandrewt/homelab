@@ -44,7 +44,7 @@ terraform {
 provider "aws" {
   alias   = "management"
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-management" : "homelab-management-plan"
+  profile = terraform.applying ? "homelab-management-apply" : "homelab-management-plan"
 }
 
 data "aws_organizations_organization" "this" {
@@ -57,7 +57,7 @@ data "aws_ssoadmin_instances" "this" {
 
 provider "aws" {
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-artifact-signing-bootstrap" : "homelab-artifact-signing-plan"
+  profile = terraform.applying ? "homelab-artifact-signing-apply" : "homelab-artifact-signing-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "platform/aws/signing" }

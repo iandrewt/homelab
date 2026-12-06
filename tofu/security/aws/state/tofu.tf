@@ -43,7 +43,7 @@ terraform {
 
 provider "aws" {
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-tofu-state-bootstrap" : "homelab-tofu-state-plan"
+  profile = terraform.applying ? "homelab-tofu-state-apply" : "homelab-tofu-state-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "security/aws/state" }
@@ -53,7 +53,7 @@ provider "aws" {
 provider "aws" {
   alias   = "management"
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-management" : "homelab-management-plan"
+  profile = terraform.applying ? "homelab-management-apply" : "homelab-management-plan"
 }
 
 module "account_access" {

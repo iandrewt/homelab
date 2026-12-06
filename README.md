@@ -128,16 +128,14 @@ A layer names its account by profile too, a different one to plan and to apply
 
 | Profile | Plans or applies | Is |
 | --- | --- | --- |
-| `homelab-<account>-plan` | every plan | `TofuPlan` in that account, read-only |
-| `homelab-management-plan` | management's plans | management's `TofuPlan` |
-| `homelab-<account>-apply` | a team-tier account's applies (Network, Artifact Distribution) | `TofuApply`, which only CI may assume |
-| `homelab-<account>-bootstrap` | an org-tier account's applies | bootstrap, from `deploy-org` in CI or `ManagementAdministrator` here |
-| `homelab-artifact-signing-bootstrap` | the release tier's applies | bootstrap, from `ManagementAdministrator` here alone: CI only plans it |
-| `homelab-management` | management's applies | `ManagementAdministrator` here, `deploy-org` in CI |
+| `homelab-<account>-plan` | every plan | `TofuPlan` in that account, read-only; management's too |
+| `homelab-<account>-apply` | every apply | in CI, `OrgTofuApply` (the org job) or `TofuApply` (a team's); here, bootstrap, or `ManagementAdministrator` in management |
+| `homelab-<account>-activate` | an activation | `Activate`, which tags `OrgTofuApply` with a run |
 
 Locally, account access manager hands you the roles CI uses: `uv run homelab aws profiles`
-writes a profile for each you're entitled to (every `-plan`, your teams' `homelab-state-<team>`),
-fetched from one `aws sso login`. Management's and bootstrap's are `ManagementAdministrator`'s:
+writes a profile for each you're entitled to (every `-plan` and `-activate`, your teams'
+`homelab-state-<team>`), fetched from one `aws sso login`. Management's and every `-apply` are
+`ManagementAdministrator`'s:
 
 ```ini
 # ~/.aws/config
@@ -150,7 +148,12 @@ sso_role_name = ManagementAdministrator
 role_arn = arn:aws:iam::<management>:role/org/TofuPlan
 source_profile = homelab-management
 
-[profile homelab-network-bootstrap]
+[profile homelab-management-apply]
+sso_session = homelab
+sso_account_id = <management>
+sso_role_name = ManagementAdministrator
+
+[profile homelab-network-apply]
 role_arn = arn:aws:iam::<network>:role/OrganizationAccountAccessRole
 source_profile = homelab-management
 ```
@@ -159,27 +162,32 @@ People read every account and change none by hand but Sandbox, the lab, where th
 `Administrators` hold Administrator. Anywhere else a change is code, or break-glass through
 bootstrap, which mails.
 
-Applies are CI's. You have no `-apply` profile in the ordinary case; to apply a team-tier
-layer by hand, which is break-glass, point its `-apply` profile at the `-bootstrap` one's
-role. An org-tier apply, or a release, waits for you to activate its run once you've read
-its plan, from the run's ID in its URL:
+Applies are CI's, but for the release tier, a new account's first `baseline`, and the seed: an
+`-apply` profile here is break-glass. An org-tier apply waits for you to activate its run once
+you've read its plan: the apply job's annotation names the accounts its plans change, and tags
+`OrgTofuApply` in each with the run and its attempt, as `Activate`, or `ManagementAdministrator`
+in management:
 
 ```
-tofu -chdir=tofu/security/aws/seed apply -var 'activate={org="<run id>"}'      # or release
-tofu -chdir=tofu/security/aws/seed apply                                     # closes it
+printf '%s\n' homelab-management homelab-network-activate | xargs -I{} aws iam tag-role --profile {} \
+  --role-name OrgTofuApply --tags Key=activation-run,Value=<run id> Key=activation-attempt,Value=<attempt>
 ```
 
-It opens the tier to that run alone, for sessions it starts in the next 15 minutes. CI writes the same profile names from its OIDC token, so the layers don't change. The
-1Password provider reads every other secret.
+A later run never matches, so nothing closes it. A release is still the seed's:
+`tofu -chdir=tofu/security/aws/seed apply -var 'activate={release="<run id>"}'`, and applying it
+without closes it. CI writes the same profile names from its OIDC token, so the layers don't
+change. The 1Password provider reads every other secret.
 
 **A new account** is a file in `tofu/platform/aws/accounts/`, then:
 
 1. Its PR's run makes it, once activated. `baseline` waits for it, with a warning, since there's
    no `TofuPlan` in it to plan as.
-2. Add its `homelab-<slug>-bootstrap` profile, as above, and apply `baseline` by hand:
-   `tofu -chdir=tofu/platform/aws/baseline apply`. That makes its GitHub provider and `TofuPlan`.
+2. Add its `homelab-<slug>-apply` profile, as above, and apply `baseline` by hand:
+   `tofu -chdir=tofu/platform/aws/baseline apply`. That makes its GitHub provider, `TofuPlan`,
+   `OrgTofuApply` and `Activate`.
 3. Run `tofu.yml` on `main` (`gh workflow run tofu.yml`): `identity-center` entitles its owner and
-   `Administrators` to `TofuPlan` there, once activated. Then `uv run homelab aws profiles`.
+   `Administrators` to `TofuPlan` there, and `Administrators` to `Activate`, once activated. Then
+   `uv run homelab aws profiles`.
 
 octoDNS writes Route53 as `network/aws/dns`'s `octodns` role, which can't touch a cluster's
 names. Network asks for it in its team file, so `homelab aws profiles` writes it as
