@@ -50,22 +50,36 @@ jobs:
           persist-credentials: false
 
       # A pull request's tofu runs against state that holds secrets, so only the operator's commits, or
-      # Dependabot's signed by GitHub, are planned. The operator's primary key, whichever subkey signs
+      # Dependabot's, are planned. The operator's primary key, whichever subkey signs. Anyone can author
+      # a commit as Dependabot and sign it themselves, so Dependabot's is one GitHub signed, in a pull
+      # request Dependabot itself opened here
       - name: every commit is the operator's
         if: github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
           OPERATOR: B657C0C18BB7049D0F29AD2502FEFD0A7B59B580
           DEPENDABOT: 49699333+dependabot[bot]@users.noreply.github.com
+          QUERY: >-
+            query($owner: String!, $name: String!, $oid: GitObjectID!) {
+              repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {
+                signature { isValid wasSignedByGitHub }
+                associatedPullRequests(first: 10) { nodes { author { __typename login } headRepository { nameWithOwner } } }
+              } } }
+            }
         run: |
           GNUPGHOME=$(mktemp -d) && export GNUPGHOME
           git show "$BASE:.github/signing-key.asc" | gpg -q --import
           refused=0
           while IFS='|' read -r sha status primary author; do
             [[ $status =~ ^[GU]$ && $primary == "$OPERATOR" ]] && continue
-            [[ $author == "$DEPENDABOT" &&
-              $(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" -q .commit.verification.verified) == true ]] && continue
-            echo "::error::$sha isn't signed by the operator's key"
+            [[ $author == "$DEPENDABOT" ]] &&
+              gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F oid="$sha" -f query="$QUERY" |
+              jq -e --arg repo "$GITHUB_REPOSITORY" '.data.repository.object
+                | .signature.isValid and .signature.wasSignedByGitHub
+                  and any(.associatedPullRequests.nodes[];
+                    .author.__typename == "Bot" and .author.login == "dependabot" and .headRepository.nameWithOwner == $repo)' >/dev/null &&
+              continue
+            echo "::error::$sha isn't signed by the operator's key, nor GitHub's in Dependabot's own pull request"
             refused=1
           done < <(git log --format='%H|%G?|%GP|%ae' "$BASE..HEAD")
           exit $refused
