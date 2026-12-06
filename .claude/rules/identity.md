@@ -37,7 +37,7 @@ the trail, detection, the state bucket - is Security's (`security/aws/*`); Ident
 and assignments and its delegated administration (the Identity account) are Identity's.
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
 bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`,
-`OrgTofuApply` and `Activate`, and `TofuApply` in the team tier. What may federate is the `Identity providers` SCP's, so no team
+`OrgTofuApply` and `Activate`, and `TofuApply` in the team tier. What may federate is the `Identity` SCP's, so no team
 but Platform's takes part in vending. **A new account is two applies**: `org` makes it,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
@@ -47,7 +47,7 @@ Deployments holds release machinery (Tofu State, Artifact Signing), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity; `Workloads/Prod` holds a team's workload
 accounts (Artifact Distribution). **An identity provider is the organisation's**:
-`Identity providers`' `ProvidersAreTheOrgs` lets only an activated run, or bootstrap for a new
+`Identity`'s `ProvidersAreTheOrgs` lets only an activated run, or bootstrap for a new
 account's first, make or change one, of an approved issuer (GitHub's), and `OnlyIAMFederation`
 refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until the private CA,
 an Identity Center account instance; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
@@ -146,7 +146,7 @@ its owner team and `Administrators`, `Activate` in each to `Administrators`, eac
 role to the team, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
-and the entitlement Identity's, since `Guardrails` lets only Identity's bootstrap or an activated run change who
+and the entitlement Identity's, since the `Identity` SCP lets only Identity's bootstrap or an activated run change who
 may be what, so no policy lists the roles; bootstrap's own trust, which no one changes, `/org/` and
 the Deployments SCP keep the organisation's own out of reach. A person reaches them through
 its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
