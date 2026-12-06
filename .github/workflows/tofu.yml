@@ -244,4 +244,7 @@ jobs:
             profile "homelab-state-$team" "arn:aws:iam::$(jq -r '.["tofu-state"]' <<< "$ACCOUNTS"):role/tofu-state/tofu-state-$team"
           done
 
+      # The plan job checked the tags; checking again calls every account a stack names, activated or not
       - run: terramate script run apply
+        env:
+          TF_AWS_TAG_POLICY_COMPLIANCE: disabled

@@ -88,7 +88,8 @@ plan is made before an earlier one applies, so what an upstream apply changes re
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`
 unchanged, both applied by hand). Tools are `mise.toml`'s, and so is
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
-tag policies require. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the
+tag policies require; the apply job turns it off, since checking calls every account a stack names,
+activated or not. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the
 data perimeter's exemptions exist.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
