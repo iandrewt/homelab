@@ -5,8 +5,9 @@ module "regions" {
 locals {
   regions = module.regions.names
 
-  # Paths, nested with a slash: an OU can't move once made, but an account can
-  organizational_units = ["Security", "Infrastructure", "Deployments", "Sandbox", "Suspended"]
+  # Paths, nested with a slash: an OU can't move once made, but an account can. A new top-level
+  # one stays empty until guardrails' next run gives it Fixed roles
+  organizational_units = ["Security", "Infrastructure", "Deployments", "Workloads", "Workloads/Prod", "Sandbox", "Suspended"]
 
   accounts_dir = "${path.module}/../accounts"
   accounts     = { for f in fileset(local.accounts_dir, "*.yaml") : trimsuffix(f, ".yaml") => yamldecode(file("${local.accounts_dir}/${f}")) }
