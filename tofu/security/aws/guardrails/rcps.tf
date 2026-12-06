@@ -79,29 +79,6 @@ module "github" {
   source = "../../../modules/github"
 }
 
-# The outer limit on GitHub's tokens, inside which each role's trust is its own: only this
-# repository's federate, however loose a trust is. A token without the claim is another issuer's,
-# which the Identity providers SCP already limits
-resource "aws_organizations_policy" "github" {
-  name = "GitHub"
-  type = "RESOURCE_CONTROL_POLICY"
-
-  content = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Sid       = "OnlyThisRepository"
-      Effect    = "Deny"
-      Principal = "*"
-      Action    = "sts:AssumeRoleWithWebIdentity"
-      Resource  = "*"
-      Condition = {
-        Null            = { "token.actions.githubusercontent.com:repository_id" = "false" }
-        StringNotEquals = { "token.actions.githubusercontent.com:repository_id" = module.github.repository_id }
-      }
-    }]
-  })
-}
-
 # Each approved issuer's outer limit, inside which a role's trust is its own: GitHub's tokens
 # federate only from this repository, however loose a trust is. A token without the claim is
 # another issuer's, which the Identity SCP limits; a cluster's will pin its subjects to its team's accounts
@@ -128,7 +105,6 @@ resource "aws_organizations_policy" "federation" {
 resource "aws_organizations_policy_attachment" "root_rcps" {
   for_each = {
     identity_perimeter = aws_organizations_policy.identity_perimeter.id
-    github             = aws_organizations_policy.github.id
     federation         = aws_organizations_policy.federation.id
   }
 
