@@ -14,7 +14,7 @@ locals {
 }
 
 # What signs, and what reports a change to it, is a person's to change, however a session reached it:
-# deploy-org through bootstrap holds the org tier, and must not hold the release tier too. baseline's
+# an activated run holds the org tier, and must not hold the release tier too. baseline's
 # roles, under /org/, stay the org tier's. On each account, so moving it keeps it
 resource "aws_organizations_policy" "release" {
   name        = "Release"

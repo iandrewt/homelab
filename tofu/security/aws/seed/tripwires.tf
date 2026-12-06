@@ -19,8 +19,8 @@ locals {
       regions = local.regions
       detail  = { eventSource = ["cloudtrail.amazonaws.com"], eventName = ["DeleteTrail", "PutEventSelectors", "StopLogging", "UpdateTrail"] }
     }
-    # Break-glass: a person's, since a run's is its activation already. AssumeRole is a read to CloudTrail,
-    # which EventBridge passes on only when asked
+    # Break-glass, whoever: nothing unattended assumes it. AssumeRole is a read to CloudTrail, which
+    # EventBridge passes on only when asked
     bootstrap = {
       regions = local.regions
       reads   = true
@@ -28,7 +28,6 @@ locals {
         eventSource       = ["sts.amazonaws.com"]
         eventName         = ["AssumeRole"]
         requestParameters = { roleArn = [{ wildcard = "arn:aws:iam::*:role/OrganizationAccountAccessRole" }] }
-        userIdentity      = { onBehalfOf = { issuer = [local.sso_instance_arn] } }
       }
     }
     # A root session in a member, which only management can start

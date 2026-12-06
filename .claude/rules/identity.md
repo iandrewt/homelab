@@ -47,13 +47,12 @@ Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Dist
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap and an activated run make an identity
 provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
-from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable by `tofu.yml` on
-`main` but holding nothing until an activation, under a boundary that leaves out IAM, Identity
-Center, EventBridge and SNS; `ManagementAdministrator`; and the tripwires, which mail the
+from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
+a boundary that leaves out IAM, Identity Center, EventBridge, SNS and every member;
+`ManagementAdministrator`; and the tripwires, which mail the
 management mailbox on any change to the organisation, management's IAM or Identity Center, the
 tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
-forwards to management's buses), on any person's use of bootstrap, which since CI applies is
-break-glass, and on any root session in a member (`AssumeRoot`), which only management may start. The trail is under Object Lock in `COMPLIANCE`, which no one
+forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is the seed's `activate` variable, applied by hand, which writes an inline
 policy on `images-release` (which signs only through IAM, so only then, and only as its boundary
@@ -98,7 +97,7 @@ what signs what machines boot): a person alone, as bootstrap; CI plans its layer
 refuses every change to a key, to EventBridge, or to a role or managed policy but `baseline`'s under
 `/org/`, to a session that doesn't name a person by trusted identity propagation (a run's, activated
 or not, a service's, or one naming no one), and the key's own policy administers it only for a
-person. `deploy-org`'s boundary can't update, detach or delete the seed's policies, nor turn a
+person. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
 by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's,
@@ -136,7 +135,7 @@ asks for under `roles` in its tenancy file: a role of its own, in an account it 
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
 and the entitlement Identity's, since `Guardrails` lets only Identity's bootstrap or an activated run change who
 may be what, so no policy lists the roles; bootstrap's own trust, which no one changes, `/org/` and
-the Deployments SCP keep the organisation's own out of reach (the bootstrap RCP spares services). A person reaches them through
+the Deployments SCP keep the organisation's own out of reach. A person reaches them through
 its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
 fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`
 serves every role, and no profile chains. The guardrails deny `aws login`, whose sessions refresh

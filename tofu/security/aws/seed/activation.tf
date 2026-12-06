@@ -1,11 +1,11 @@
 variable "activate" {
-  description = "The tiers to open, each for one GitHub Actions run, by its run ID: org (deploy-org), release (images-release). Apply without it to close them."
+  description = "The tiers to open, each for one GitHub Actions run, by its run ID: release (images-release), whose images.yml run signs once activated. Apply without it to close them."
   type        = map(string)
   default     = {}
 
   validation {
-    condition     = alltrue([for tier, run in var.activate : contains(["org", "release"], tier) && can(regex("^[0-9]+$", run))])
-    error_message = "activate takes org and release, each a run's numeric ID."
+    condition     = alltrue([for tier, run in var.activate : tier == "release" && can(regex("^[0-9]+$", run))])
+    error_message = "activate takes release, a run's numeric ID; the org tier's activation is OrgTofuApply's tags."
   }
 }
 
@@ -34,24 +34,6 @@ locals {
     StringEquals = { "aws:TransactionContext/IdentityProvider/run_id" = run }
     DateLessThan = { "aws:TokenIssueTime" = timeadd(plantimestamp(), "15m") }
   } }
-}
-
-# Capped by deploy-org's boundary, whatever it says
-resource "aws_iam_role_policy" "activate_org" {
-  count = contains(keys(var.activate), "org") ? 1 : 0
-
-  role = aws_iam_role.deploy_org.id
-  name = "activation"
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "*"
-      Resource  = "*"
-      Condition = local.activation["org"]
-    }]
-  })
 }
 
 resource "aws_iam_role_policy" "activate_release" {

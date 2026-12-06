@@ -150,11 +150,13 @@ resource "github_workflow_repository_permissions" "this" {
   can_approve_pull_request_reviews = true
 }
 
+# An admin's session can't take a deployment past its branch or its reviewers either
 resource "github_repository_environment" "tofu" {
   for_each = toset(local.environments)
 
-  repository  = local.repository
-  environment = each.key
+  repository        = local.repository
+  environment       = each.key
+  can_admins_bypass = false
 
   deployment_branch_policy {
     protected_branches     = false
@@ -173,8 +175,9 @@ resource "github_repository_environment_deployment_policy" "tofu" {
 resource "github_repository_environment" "release" {
   for_each = local.releases
 
-  repository  = local.repository
-  environment = each.key
+  repository        = local.repository
+  environment       = each.key
+  can_admins_bypass = false
 
   dynamic "reviewers" {
     for_each = each.value.reviewed ? [module.github.operator] : []
