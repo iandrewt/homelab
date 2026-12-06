@@ -93,7 +93,12 @@ or a security warning refuses it unless `accepted.json` accepts that finding the
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
 tag policies require; the apply job turns it off, since checking calls every account a stack names,
 activated or not. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the
-data perimeter's exemptions exist.
+data perimeter's exemptions exist. **The data perimeter** is the `Identity perimeter` RCP, over the
+services whose resource policies can grant outside (`perimeter_services`): only the organisation's
+principals, and services only acting for it. And the `Data perimeter` SCP: no share outside, by RAM
+or a service's own; a KMS grant only for an AWS resource; no unauthenticated function URL; no S3
+write to a bucket outside the organisation; peering, endpoint services and private zone
+associations only the platform's, as an activated run.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
 Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which

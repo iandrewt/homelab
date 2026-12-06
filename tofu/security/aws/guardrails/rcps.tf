@@ -1,3 +1,14 @@
+locals {
+  # Whose resource policies can grant outside the organisation, as AWS's identity perimeter example
+  # has them; Cognito's identity pools exist for outsiders. Not acm-pca, which Access Analyzer refuses
+  # in an RCP though Organizations takes it: the private CA is step-ca
+  perimeter_services = [
+    "aoss", "cloudtrail-data", "codeartifact", "cognito-identity", "cognito-idp", "dsql",
+    "dynamodb", "ecr", "elasticfilesystem", "events", "kms", "logs", "s3", "schemas",
+    "secretsmanager", "signer", "sns", "sqs", "ssm-incidents", "sts",
+  ]
+}
+
 resource "aws_organizations_policy" "identity_perimeter" {
   name = "Identity perimeter"
   type = "RESOURCE_CONTROL_POLICY"
@@ -9,16 +20,18 @@ resource "aws_organizations_policy" "identity_perimeter" {
         Sid       = "OnlyTheOrganisation"
         Effect    = "Deny"
         Principal = "*"
-        Action = [
-          "kms:*",
-          "s3:*",
-          "sts:AssumeRole",
-          "sts:DecodeAuthorizationMessage",
-          "sts:GetAccessKeyInfo",
-          "sts:GetFederationToken",
-          "sts:GetServiceBearerToken",
-          "sts:GetSessionToken",
-        ]
+        Action = concat(
+          [for service in local.perimeter_services : "${service}:*" if !contains(["cognito-identity", "sts"], service)],
+          [
+            "sts:AssumeRole",
+            "sts:DecodeAuthorizationMessage",
+            "sts:GetAccessKeyInfo",
+            "sts:GetFederationToken",
+            "sts:GetServiceBearerToken",
+            "sts:GetSessionToken",
+            "sts:SetContext",
+          ],
+        )
         Resource = "*"
         Condition = {
           StringNotEqualsIfExists = { "aws:PrincipalOrgID" = local.organization_id }
@@ -41,7 +54,7 @@ resource "aws_organizations_policy" "identity_perimeter" {
         Sid       = "OnlyServicesActingForTheOrganisation"
         Effect    = "Deny"
         Principal = "*"
-        Action    = ["kms:*", "s3:*", "sts:*"]
+        Action    = [for service in local.perimeter_services : "${service}:*"]
         Resource  = "*"
         Condition = {
           StringNotEqualsIfExists = { "aws:SourceOrgID" = local.organization_id }

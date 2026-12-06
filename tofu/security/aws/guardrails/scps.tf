@@ -432,6 +432,8 @@ resource "aws_organizations_policy" "identity" {
   })
 }
 
+# Nothing leaves the organisation by a share, a grant, a public URL or a write. Joining another
+# network to ours is the platform's, as an activated run
 resource "aws_organizations_policy" "data_perimeter" {
   name = "Data perimeter"
   type = "SERVICE_CONTROL_POLICY"
@@ -446,6 +448,105 @@ resource "aws_organizations_policy" "data_perimeter" {
         Action    = "*"
         Resource  = "*"
         Condition = { "ForAnyValue:StringLike" = { "aws:TagKeys" = ["dp:*", "Dp:*", "dP:*", "DP:*"] } }
+      },
+      {
+        Sid       = "NoExternalResourceShares"
+        Effect    = "Deny"
+        Action    = ["ram:CreateResourceShare", "ram:UpdateResourceShare"]
+        Resource  = "*"
+        Condition = { Bool = { "ram:RequestedAllowsExternalPrincipals" = "true" } }
+      },
+      {
+        Sid       = "NoPromotingToExternalShares"
+        Effect    = "Deny"
+        Action    = "ram:PromoteResourceShareCreatedFromPolicy"
+        Resource  = "*"
+        Condition = { Bool = { "ram:AllowsExternalPrincipals" = "true" } }
+      },
+      {
+        # What shares beyond a resource policy the identity perimeter sees
+        Sid    = "NoSharingOutside"
+        Effect = "Deny"
+        Action = [
+          "appstream:UpdateImagePermissions",
+          "auditmanager:StartAssessmentFrameworkShare",
+          "cloud9:CreateEnvironmentMembership",
+          "config:PutAggregationAuthorization",
+          "config:PutConfigurationAggregator",
+          "connect:BatchAssociateAnalyticsDataSet",
+          "detective:CreateMembers",
+          "directconnect:CreateDirectConnectGatewayAssociationProposal",
+          "ds:ShareDirectory",
+          "ec2:CreateNetworkInterfacePermission",
+          "ec2:EnableAddressTransfer",
+          "ec2:ModifyFpgaImageAttribute",
+          "ec2:ModifyImageAttribute",
+          "ec2:ModifySnapshotAttribute",
+          "ec2:ModifyVpcEndpointServicePermissions",
+          "fis:CreateTargetAccountConfiguration",
+          "globalaccelerator:CreateCrossAccountAttachment",
+          "guardduty:CreateMembers",
+          "guardduty:InviteMembers",
+          "lakeformation:BatchGrantPermissions",
+          "lakeformation:GrantPermissions",
+          "macie2:CreateInvitations",
+          "macie2:CreateMember",
+          "oam:CreateLink",
+          "rds:ModifyDBClusterSnapshotAttribute",
+          "rds:ModifyDBSnapshotAttribute",
+          "redshift-serverless:PutResourcePolicy",
+          "redshift:AuthorizeDataShare",
+          "redshift:AuthorizeEndpointAccess",
+          "redshift:AuthorizeSnapshotAccess",
+          "securityhub:CreateMembers",
+          "securityhub:InviteMembers",
+          "servicecatalog:CreatePortfolioShare",
+          "servicecatalog:UpdatePortfolioShare",
+          "ssm:ModifyDocumentPermission",
+          "workspaces:UpdateWorkspaceImagePermission",
+        ]
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+      },
+      {
+        Sid      = "KeyGrantsAreServices"
+        Effect   = "Deny"
+        Action   = "kms:CreateGrant"
+        Resource = "*"
+        Condition = {
+          BoolIfExists = { "kms:GrantIsForAWSResource" = "false", "aws:PrincipalIsAWSService" = "false" }
+        }
+      },
+      {
+        Sid       = "NoPublicFunctionUrls"
+        Effect    = "Deny"
+        Action    = ["lambda:AddPermission", "lambda:CreateFunctionUrlConfig", "lambda:UpdateFunctionUrlConfig"]
+        Resource  = "*"
+        Condition = { StringEquals = { "lambda:FunctionUrlAuthType" = "NONE" } }
+      },
+      {
+        Sid    = "JoiningIsThePlatforms"
+        Effect = "Deny"
+        Action = [
+          "ec2:AcceptTransitGatewayPeeringAttachment",
+          "ec2:AcceptVpcEndpointConnections",
+          "ec2:AcceptVpcPeeringConnection",
+          "ec2:CreateTransitGatewayPeeringAttachment",
+          "ec2:CreateVpcEndpointServiceConfiguration",
+          "ec2:CreateVpcPeeringConnection",
+          "route53:AssociateVPCWithHostedZone",
+          "route53:CreateVPCAssociationAuthorization",
+        ]
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+      },
+      {
+        # A write to a bucket outside the organisation, any account's or none's, is data leaving
+        Sid       = "WritesStayInside"
+        Effect    = "Deny"
+        Action    = ["s3:PutObject*", "s3:ReplicateObject", "s3:RestoreObject"]
+        Resource  = "*"
+        Condition = { StringNotEqualsIfExists = { "aws:ResourceOrgID" = local.organization_id } }
       },
     ]
   })
