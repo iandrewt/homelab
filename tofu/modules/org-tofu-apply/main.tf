@@ -68,6 +68,44 @@ resource "aws_iam_role_policy" "activated_run" {
   })
 }
 
+# Everything, but for the run its role's tags name. Two statements, since a Deny's keys must all
+# differ before it applies; an untagged role takes the default, which no run matches
+resource "aws_iam_policy" "activated_run" {
+  name        = "activated-run"
+  path        = "/org/"
+  description = "Denies all but the run its role's tags name"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "ThisRun"
+        Effect    = "Deny"
+        Action    = "*"
+        Resource  = "*"
+        Condition = { StringNotEquals = { "aws:TransactionContext/IdentityProvider/run_id" = "$${aws:PrincipalTag/activation-run, 'none'}" } }
+      },
+      {
+        Sid       = "ThisAttempt"
+        Effect    = "Deny"
+        Action    = "*"
+        Resource  = "*"
+        Condition = { StringNotEquals = { "aws:TransactionContext/IdentityProvider/run_attempt" = "$${aws:PrincipalTag/activation-attempt, 'none'}" } }
+      },
+    ]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "this" {
+  for_each = {
+    activated_run = aws_iam_policy.activated_run.arn
+    administrator = "arn:aws:iam::aws:policy/AdministratorAccess"
+  }
+
+  role       = aws_iam_role.this.name
+  policy_arn = each.value
+}
+
 output "arn" {
   description = "The role's ARN."
   value       = aws_iam_role.this.arn
