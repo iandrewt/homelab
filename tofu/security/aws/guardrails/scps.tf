@@ -112,6 +112,50 @@ locals {
   ]
 }
 
+locals {
+  # What a person may do by an Identity Center set outside Sandbox: NotAction takes no wildcard
+  # service, so each service is named, by its read verbs. LogReader decrypts the trail
+  identity_center_reads = {
+    "access-analyzer"       = ["Get*", "List*"]
+    "account"               = ["Get*", "List*"]
+    "account-access"        = ["Get*", "List*"]
+    "acm"                   = ["Describe*", "Get*", "List*", "Search*"]
+    "aws-portal"            = ["Get*", "View*"]
+    "billing"               = ["Get*", "List*"]
+    "budgets"               = ["Describe*", "List*", "View*"]
+    "ce"                    = ["Describe*", "Get*", "List*"]
+    "cloudfront"            = ["Describe*", "Get*", "List*"]
+    "cloudtrail"            = ["Describe*", "Get*", "List*", "Lookup*", "Search*"]
+    "cloudwatch"            = ["BatchGet*", "Describe*", "Get*", "List*", "Search*"]
+    "cost-optimization-hub" = ["Get*", "List*"]
+    "ec2"                   = ["Describe*", "Get*", "List*", "Search*"]
+    "events"                = ["Describe*", "Get*", "List*"]
+    "freetier"              = ["Get*", "List*"]
+    "guardduty"             = ["Describe*", "Get*", "List*"]
+    "health"                = ["Describe*"]
+    "iam"                   = ["Get*", "List*"]
+    "identitystore"         = ["Describe*", "Get*", "List*"]
+    "kms"                   = ["Decrypt", "Describe*", "Get*", "List*"]
+    "lambda"                = ["Get*", "List*"]
+    "logs"                  = ["Describe*", "Get*", "List*"]
+    "notifications"         = ["Get*", "List*"]
+    "organizations"         = ["Describe*", "List*"]
+    "pricingplanmanager"    = ["Get*", "List*"]
+    "resource-explorer-2"   = ["BatchGet*", "Get*", "List*", "Search*"]
+    "route53"               = ["Get*", "List*"]
+    "route53domains"        = ["Get*", "List*", "View*"]
+    "s3"                    = ["Describe*", "Get*", "List*"]
+    "servicequotas"         = ["Get*", "List*"]
+    "sns"                   = ["Get*", "List*"]
+    "sso"                   = ["Describe*", "Get*", "List*", "Search*"]
+    "sts"                   = ["Get*"]
+    "support"               = ["Describe*", "Get*", "List*", "Search*"]
+    "tag"                   = ["Describe*", "Get*", "List*"]
+    "trustedadvisor"        = ["Describe*", "Get*", "List*"]
+    "wafv2"                 = ["Describe*", "Get*", "List*"]
+  }
+}
+
 # The organisation's own: its accounts stay in it, its regions and domains are its, and what
 # detects and retains stays on
 resource "aws_organizations_policy" "organisation" {
@@ -230,6 +274,17 @@ resource "aws_organizations_policy" "identity" {
           "sso:UpdateInstanceAccessControlAttributeConfiguration",
         ]
         Resource = "*"
+      },
+      {
+        # A stolen session or a rogue set reads, and changes nothing: a change is Tofu's. Sandbox is the lab
+        Sid       = "IdentityCenterReads"
+        Effect    = "Deny"
+        NotAction = flatten([for service, verbs in local.identity_center_reads : [for verb in verbs : "${service}:${verb}"]])
+        Resource  = "*"
+        Condition = {
+          ArnLike                      = { "aws:PrincipalArn" = "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*" }
+          "ForAllValues:StringNotLike" = { "aws:PrincipalOrgPaths" = "${local.organization_id}/${local.root_id}/${local.ou_ids["Sandbox"]}/*" }
+        }
       },
       {
         # `aws login`'s sessions refresh without asking whoever granted the role, so outlive revoking

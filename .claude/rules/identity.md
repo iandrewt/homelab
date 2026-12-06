@@ -113,7 +113,9 @@ for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
 approve activations) get `TofuPlan` everywhere, and Administrator only in the Sandbox OU's
-accounts, by its membership: the lab. Anywhere else a person's change is code, a narrow role of
+accounts, by its membership: the lab. Whatever a set says, `Identity`'s `IdentityCenterReads` holds it to
+reading outside Sandbox: each service a person reads is named in `guardrails` by its read verbs,
+since `NotAction` takes no wildcard service, and anything else they read as `TofuPlan`. Anywhere else a person's change is code, a narrow role of
 the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
 blast radius**: within the SCPs and RCPs a team may do what it likes in its own. Its roles,
 `TofuApply` included, carry `/org/tenant-boundary`, which `baseline` makes in each team-tier account
