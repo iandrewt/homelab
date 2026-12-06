@@ -335,6 +335,149 @@ resource "aws_organizations_policy" "identity_providers" {
   })
 }
 
+# Who is whom: Entra's people, Identity's access, and the organisation's identity providers, which
+# platform/aws/baseline makes as an activated run, or bootstrap for a new account's first; a role's
+# trust in one is its own. The issuer statements are AWS's own, for trusted identity propagation,
+# and bind bootstrap too
+resource "aws_organizations_policy" "identity" {
+  name = "Identity"
+  type = "SERVICE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "EntraOwnsIdentities"
+        Effect = "Deny"
+        Action = [
+          "identitystore:Create*",
+          "identitystore:Delete*",
+          "identitystore:Update*",
+          "sso-directory:CreateBearerToken",
+          "sso:CreateInstanceAccessControlAttributeConfiguration",
+          "sso:DeleteInstanceAccessControlAttributeConfiguration",
+          "sso:UpdateInstanceAccessControlAttributeConfiguration",
+        ]
+        Resource = "*"
+      },
+      {
+        # `aws login`'s sessions refresh without asking whoever granted the role, so outlive revoking
+        # it; account access manager's own API serves the CLI instead
+        Sid      = "NoAwsLogin"
+        Effect   = "Deny"
+        Action   = ["signin:AuthorizeOAuth2Access", "signin:CreateOAuth2Token"]
+        Resource = "arn:aws:signin:*:*:oauth2/public-client/*"
+      },
+      {
+        # Who may be what: identity-center's, as Identity's bootstrap or an activated run. Enabling and
+        # deleting it are management's, which no SCP binds
+        Sid    = "AccessIsIdentitys"
+        Effect = "Deny"
+        Action = [
+          "account-access:CreateApplication",
+          "account-access:CreateEntitlement",
+          "account-access:DeleteApplication",
+          "account-access:DeleteEntitlement",
+          "account-access:TagResource",
+          "account-access:UntagResource",
+        ]
+        Resource = "*"
+        Condition = {
+          ArnNotLike = {
+            "aws:PrincipalArn" = [for role in ["OrganizationAccountAccessRole", "org/OrgTofuApply"] : "arn:aws:iam::${local.account_ids["identity"]}:role/${role}"]
+          }
+        }
+      },
+      {
+        Sid      = "NoLongLivedCredentials"
+        Effect   = "Deny"
+        Action   = ["iam:CreateAccessKey", "iam:CreateLoginProfile", "iam:CreateUser"]
+        Resource = "*"
+      },
+      {
+        Sid    = "ProvidersAreTheOrgs"
+        Effect = "Deny"
+        Action = concat(local.identity_provider_actions, [
+          "iam:AddClientIDToOpenIDConnectProvider",
+          "iam:DeleteOpenIDConnectProvider",
+          "iam:DeleteSAMLProvider",
+          "iam:RemoveClientIDFromOpenIDConnectProvider",
+          "iam:TagOpenIDConnectProvider",
+          "iam:TagSAMLProvider",
+          "iam:UntagOpenIDConnectProvider",
+          "iam:UntagSAMLProvider",
+          "iam:UpdateOpenIDConnectProviderThumbprint",
+        ])
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+      },
+      {
+        Sid      = "OnlyApprovedIssuers"
+        Effect   = "Deny"
+        Action   = ["iam:CreateOpenIDConnectProvider", "iam:UpdateSAMLProvider"]
+        Resource = "*"
+        Condition = {
+          Null                          = { "iam:RequestIdentityProviderIssuers" = "false" }
+          "ForAnyValue:StringNotEquals" = { "iam:RequestIdentityProviderIssuers" = local.identity_provider_issuers }
+        }
+      },
+      {
+        # Federation is IAM's OIDC alone: no SAML, no Cognito identity pool, no Roles Anywhere until
+        # the private CA, and no Identity Center but the organisation's
+        Sid    = "OnlyIAMFederation"
+        Effect = "Deny"
+        Action = [
+          "cognito-identity:CreateIdentityPool",
+          "iam:CreateSAMLProvider",
+          "rolesanywhere:CreateTrustAnchor",
+          "sso:CreateInstance",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid      = "PropagationOnlyFromApprovedIssuers"
+        Effect   = "Deny"
+        Action   = local.identity_provider_actions
+        Resource = "*"
+        Condition = {
+          Bool                          = { "iam:EnableIdentityPropagation" = "true" }
+          Null                          = { "iam:ResourceIdentityProviderIssuers" = "false" }
+          "ForAnyValue:StringNotEquals" = { "iam:ResourceIdentityProviderIssuers" = local.identity_provider_issuers }
+        }
+      },
+      {
+        Sid      = "PropagationOnlyFromKnownIssuers"
+        Effect   = "Deny"
+        Action   = local.identity_provider_actions
+        Resource = "*"
+        Condition = {
+          Bool = { "iam:EnableIdentityPropagation" = "true" }
+          Null = { "iam:ResourceIdentityProviderIssuers" = "true" }
+        }
+      },
+    ]
+  })
+}
+
+resource "aws_organizations_policy" "data_perimeter" {
+  name = "Data perimeter"
+  type = "SERVICE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        # The data perimeter's exemption keys, which mean nothing yet and so can't be granted until they do
+        Sid       = "NoDataPerimeterTags"
+        Effect    = "Deny"
+        Action    = "*"
+        Resource  = "*"
+        Condition = { "ForAnyValue:StringLike" = { "aws:TagKeys" = ["dp:*", "Dp:*", "dP:*", "DP:*"] } }
+      },
+    ]
+  })
+}
+
 # baseline deletes every region's default VPC through the bootstrap role or OrgTofuApply, and plans
 # it as TofuPlan, which reads alone; only bootstrap and an activated run can change them
 locals {
@@ -521,6 +664,8 @@ resource "aws_organizations_policy_attachment" "root_scps" {
     guardrails         = aws_organizations_policy.guardrails.id
     regions            = aws_organizations_policy.regions.id
     identity_providers = aws_organizations_policy.identity_providers.id
+    identity           = aws_organizations_policy.identity.id
+    data_perimeter     = aws_organizations_policy.data_perimeter.id
   }
 
   policy_id = each.value
