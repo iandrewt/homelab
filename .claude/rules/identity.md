@@ -43,10 +43,10 @@ then `baseline` and `identity-center`, since a provider can't name an account th
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
 by hand; until then the plan job skips the account, and CI plans no `baseline`. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
-Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
+Deployments holds release machinery (Tofu State, Artifact Signing), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity; `Workloads/Prod` holds a team's workload
-accounts. **An identity provider is the organisation's**:
+accounts (Artifact Distribution). **An identity provider is the organisation's**:
 `Identity providers`' `ProvidersAreTheOrgs` lets only an activated run, or bootstrap for a new
 account's first, make or change one, of an approved issuer (GitHub's), and `OnlyIAMFederation`
 refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until the private CA,

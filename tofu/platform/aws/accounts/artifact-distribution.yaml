@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=schema.json
 name: Artifact Distribution
-organizational_unit: Deployments
+organizational_unit: Workloads/Prod
 owner: platform
 tier: team
