@@ -45,8 +45,11 @@ by hand; until then the plan job skips the account, and CI plans no `baseline`. 
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
-and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap and an activated run make an identity
-provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
+and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. **An identity provider is the organisation's**:
+`Identity providers`' `ProvidersAreTheOrgs` lets only an activated run, or bootstrap for a new
+account's first, make or change one, of an approved issuer (GitHub's), and `OnlyIAMFederation`
+refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until the private CA,
+an Identity Center account instance; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
 a boundary that leaves out IAM, Identity Center, EventBridge, SNS and every member;
 `ManagementAdministrator`; and the tripwires, which mail the

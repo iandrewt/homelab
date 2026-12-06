@@ -260,8 +260,9 @@ locals {
   ]
 }
 
-# platform/aws/baseline makes them, as bootstrap or an activated run; a role's trust in one is its
-# own. The issuer statements are AWS's own, for trusted identity propagation, and bind bootstrap too
+# An identity provider is the organisation's: platform/aws/baseline makes them, as an activated run,
+# or bootstrap for a new account's first; a role's trust in one is its own. The issuer statements
+# are AWS's own, for trusted identity propagation, and bind bootstrap too
 resource "aws_organizations_policy" "identity_providers" {
   name = "Identity providers"
   type = "SERVICE_CONTROL_POLICY"
@@ -270,7 +271,7 @@ resource "aws_organizations_policy" "identity_providers" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "OnlyTheOrgTier"
+        Sid    = "ProvidersAreTheOrgs"
         Effect = "Deny"
         Action = concat(local.identity_provider_actions, [
           "iam:AddClientIDToOpenIDConnectProvider",
@@ -289,12 +290,25 @@ resource "aws_organizations_policy" "identity_providers" {
       {
         Sid      = "OnlyApprovedIssuers"
         Effect   = "Deny"
-        Action   = ["iam:CreateOpenIDConnectProvider", "iam:CreateSAMLProvider", "iam:UpdateSAMLProvider"]
+        Action   = ["iam:CreateOpenIDConnectProvider", "iam:UpdateSAMLProvider"]
         Resource = "*"
         Condition = {
           Null                          = { "iam:RequestIdentityProviderIssuers" = "false" }
           "ForAnyValue:StringNotEquals" = { "iam:RequestIdentityProviderIssuers" = local.identity_provider_issuers }
         }
+      },
+      {
+        # Federation is IAM's OIDC alone: no SAML, no Cognito identity pool, no Roles Anywhere until
+        # the private CA, and no Identity Center but the organisation's
+        Sid    = "OnlyIAMFederation"
+        Effect = "Deny"
+        Action = [
+          "cognito-identity:CreateIdentityPool",
+          "iam:CreateSAMLProvider",
+          "rolesanywhere:CreateTrustAnchor",
+          "sso:CreateInstance",
+        ]
+        Resource = "*"
       },
       {
         Sid      = "PropagationOnlyFromApprovedIssuers"
