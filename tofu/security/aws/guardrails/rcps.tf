@@ -17,6 +17,8 @@ resource "aws_organizations_policy" "identity_perimeter" {
     Version = "2012-10-17"
     Statement = [
       {
+        # Not sts:SetContext, as AWS's example has it: a GitHub run's propagated identity sets
+        # context on the role it federates to, as a principal outside the organisation
         Sid       = "OnlyTheOrganisation"
         Effect    = "Deny"
         Principal = "*"
@@ -29,7 +31,6 @@ resource "aws_organizations_policy" "identity_perimeter" {
             "sts:GetFederationToken",
             "sts:GetServiceBearerToken",
             "sts:GetSessionToken",
-            "sts:SetContext",
           ],
         )
         Resource = "*"
