@@ -125,6 +125,9 @@ jobs:
               else
                 grep -ohE '"homelab-[a-z0-9-]+-apply"' "$stack"/*.tf | sed -E 's/^"homelab-(.+)-apply"$/\1/'
               fi >> "$RUNNER_TEMP/activate"
+            else
+              # Applying it would still reach every account, where OrgTofuApply holds nothing unactivated
+              rm "$plan"
             fi
           done < <(find tofu -name tfplan -not -path '*/.terraform/*' -print0)
           if [[ -s $RUNNER_TEMP/activate ]]; then

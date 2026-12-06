@@ -10,11 +10,17 @@ script "plan" {
 }
 
 script "apply" {
-  description = "Applies the stack's tfplan"
+  description = "Applies the stack's tfplan, if the plan job kept it"
   job {
     commands = [
-      ["tofu", "init", "-input=false", "-no-color"],
-      ["tofu", "apply", "-input=false", "-no-color", "tfplan"],
+      ["bash", "-c", <<-EOT
+        set -eo pipefail
+        if [[ -f tfplan ]]; then
+          tofu init -input=false -no-color
+          tofu apply -input=false -no-color tfplan
+        fi
+      EOT
+      ],
     ]
   }
 }
