@@ -1,5 +1,6 @@
 locals {
   bootstrap_role = "arn:aws:iam::*:role/OrganizationAccountAccessRole"
+  org_tofu_apply = "arn:aws:iam::*:role/org/OrgTofuApply"
 
   # Allowed in every region: services with no regional resources of their own, and allow
   # inspecting resources in denied regions
@@ -157,8 +158,8 @@ resource "aws_organizations_policy" "guardrails" {
         Resource = "arn:aws:signin:*:*:oauth2/public-client/*"
       },
       {
-        # Who may be what: identity-center's, as Identity's bootstrap. Enabling and deleting it are
-        # management's, which no SCP binds
+        # Who may be what: identity-center's, as Identity's bootstrap or an activated run. Enabling and
+        # deleting it are management's, which no SCP binds
         Sid    = "AccessIsIdentitys"
         Effect = "Deny"
         Action = [
@@ -169,8 +170,12 @@ resource "aws_organizations_policy" "guardrails" {
           "account-access:TagResource",
           "account-access:UntagResource",
         ]
-        Resource  = "*"
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::${local.account_ids["identity"]}:role/OrganizationAccountAccessRole" } }
+        Resource = "*"
+        Condition = {
+          ArnNotLike = {
+            "aws:PrincipalArn" = [for role in ["OrganizationAccountAccessRole", "org/OrgTofuApply"] : "arn:aws:iam::${local.account_ids["identity"]}:role/${role}"]
+          }
+        }
       },
       {
         Sid      = "NoLongLivedCredentials"
@@ -237,7 +242,7 @@ resource "aws_organizations_policy" "guardrails" {
           "guardduty:UpdateFilter",
         ]
         Resource  = "*"
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
       },
     ]
   })
@@ -255,8 +260,8 @@ locals {
   ]
 }
 
-# platform/aws/baseline makes them, through bootstrap; a role's trust in one is its own. The issuer
-# statements are AWS's own, for trusted identity propagation, and bind bootstrap too
+# platform/aws/baseline makes them, as bootstrap or an activated run; a role's trust in one is its
+# own. The issuer statements are AWS's own, for trusted identity propagation, and bind bootstrap too
 resource "aws_organizations_policy" "identity_providers" {
   name = "Identity providers"
   type = "SERVICE_CONTROL_POLICY"
@@ -265,7 +270,7 @@ resource "aws_organizations_policy" "identity_providers" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "OnlyBootstrap"
+        Sid    = "OnlyTheOrgTier"
         Effect = "Deny"
         Action = concat(local.identity_provider_actions, [
           "iam:AddClientIDToOpenIDConnectProvider",
@@ -279,7 +284,7 @@ resource "aws_organizations_policy" "identity_providers" {
           "iam:UpdateOpenIDConnectProviderThumbprint",
         ])
         Resource  = "*"
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
       },
       {
         Sid      = "OnlyApprovedIssuers"
@@ -370,8 +375,7 @@ locals {
 }
 
 locals {
-  org_tofu_apply = "arn:aws:iam::*:role/org/OrgTofuApply"
-  activate       = "arn:aws:iam::*:role/org/Activate"
+  activate = "arn:aws:iam::*:role/org/Activate"
 }
 
 # Bootstrap's role, to everyone; what activates a run, to all but bootstrap; the organisation's own

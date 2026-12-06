@@ -45,7 +45,7 @@ by hand; until then the plan job skips the account, and CI plans no `baseline`. 
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
 Deployments holds release machinery (Tofu State, Artifact Signing, Artifact Distribution), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
-and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap makes an identity
+and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity. Only bootstrap and an activated run make an identity
 provider; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; `deploy-org`, assumable by `tofu.yml` on
 `main` but holding nothing until an activation, under a boundary that leaves out IAM, Identity
@@ -132,8 +132,8 @@ its owner team and `Administrators`, `Activate` in each to `Administrators`, eac
 role to the team, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
-and the entitlement Identity's, since `Guardrails` lets only Identity's bootstrap change who may
-be what, so no policy lists the roles; bootstrap's own trust, which no one changes, `/org/` and
+and the entitlement Identity's, since `Guardrails` lets only Identity's bootstrap or an activated run change who
+may be what, so no policy lists the roles; bootstrap's own trust, which no one changes, `/org/` and
 the Deployments SCP keep the organisation's own out of reach (the bootstrap RCP spares services). A person reaches them through
 its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
 fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`

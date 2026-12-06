@@ -119,8 +119,8 @@ cd ansible/network && uv run ansible-playbook ../full-upgrade.yml          # apt
 
 OpenTofu needs no wrapper. State and plans are encrypted with OpenTofu's own
 [`aws_kms` key provider](https://opentofu.org/docs/language/state/encryption/), under a
-key in the same account as the state bucket: Tofu State, which only the bootstrap role
-administers. Each team's state is reached as that team's role there, which a layer names by
+key in the same account as the state bucket: Tofu State, which only bootstrap and an
+activated run administer. Each team's state is reached as that team's role there, which a layer names by
 profile - `homelab-state-<team>`, the first directory of its path.
 
 A layer names its account by profile too, a different one to plan and to apply

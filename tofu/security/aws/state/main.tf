@@ -62,6 +62,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
 locals {
   account        = data.aws_caller_identity.current.account_id
   bootstrap_role = "arn:aws:iam::${local.account}:role/OrganizationAccountAccessRole"
+  org_tofu_apply = "arn:aws:iam::${local.account}:role/org/OrgTofuApply"
   state_roles    = "arn:aws:iam::${local.account}:role/tofu-state/*"
 }
 
@@ -103,19 +104,19 @@ resource "aws_s3_bucket_policy" "state" {
         Condition = { Null = { "aws:OriginIdentity/Issuer" = "true" } }
       },
       {
-        Sid       = "ConfigurationIsBootstrap"
+        Sid       = "ConfigurationIsTheOrgTiers"
         Effect    = "Deny"
         Principal = "*"
         NotAction = ["s3:Get*", "s3:List*"]
         Resource  = aws_s3_bucket.state.arn
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
       },
     ]
   })
 }
 
 # Encrypts every layer's state and plans. IAM decides which team decrypts what, by encryption
-# context, but only for a state role; the key itself is the bootstrap role's.
+# context, but only for a state role; the key itself is bootstrap's and an activated run's.
 resource "aws_kms_key" "state" {
   description             = "OpenTofu state and plan encryption"
   enable_key_rotation     = true
@@ -127,7 +128,7 @@ resource "aws_kms_key" "state" {
       {
         Sid       = "Administration"
         Effect    = "Allow"
-        Principal = { AWS = local.bootstrap_role }
+        Principal = { AWS = [local.bootstrap_role, local.org_tofu_apply] }
         Action    = "kms:*"
         Resource  = "*"
       },
