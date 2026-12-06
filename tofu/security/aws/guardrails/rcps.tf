@@ -61,6 +61,69 @@ resource "aws_organizations_policy" "perimeter" {
   })
 }
 
+resource "aws_organizations_policy" "identity_perimeter" {
+  name = "Identity perimeter"
+  type = "RESOURCE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "OnlyTheOrganisation"
+        Effect    = "Deny"
+        Principal = "*"
+        Action = [
+          "kms:*",
+          "s3:*",
+          "sts:AssumeRole",
+          "sts:DecodeAuthorizationMessage",
+          "sts:GetAccessKeyInfo",
+          "sts:GetFederationToken",
+          "sts:GetServiceBearerToken",
+          "sts:GetSessionToken",
+        ]
+        Resource = "*"
+        Condition = {
+          StringNotEqualsIfExists = { "aws:PrincipalOrgID" = local.organization_id }
+          StringNotEquals         = { "aws:PrincipalType" = "Anonymous" }
+          BoolIfExists            = { "aws:PrincipalIsAWSService" = "false" }
+        }
+      },
+      {
+        Sid       = "AnonymousOnlyThroughTheOrganisation"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource  = "*"
+        Condition = {
+          StringEquals            = { "aws:PrincipalType" = "Anonymous" }
+          StringNotEqualsIfExists = { "aws:VpceOrgID" = local.organization_id }
+        }
+      },
+      {
+        Sid       = "OnlyServicesActingForTheOrganisation"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["kms:*", "s3:*", "sts:*"]
+        Resource  = "*"
+        Condition = {
+          StringNotEqualsIfExists = { "aws:SourceOrgID" = local.organization_id }
+          Null                    = { "aws:SourceAccount" = "false" }
+          Bool                    = { "aws:PrincipalIsAWSService" = "true" }
+        }
+      },
+      {
+        Sid       = "OnlyTls"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource  = "*"
+        Condition = { BoolIfExists = { "aws:SecureTransport" = "false" } }
+      },
+    ]
+  })
+}
+
 module "github" {
   source = "../../../modules/github"
 }
@@ -90,8 +153,9 @@ resource "aws_organizations_policy" "github" {
 
 resource "aws_organizations_policy_attachment" "root_rcps" {
   for_each = {
-    perimeter = aws_organizations_policy.perimeter.id
-    github    = aws_organizations_policy.github.id
+    perimeter          = aws_organizations_policy.perimeter.id
+    identity_perimeter = aws_organizations_policy.identity_perimeter.id
+    github             = aws_organizations_policy.github.id
   }
 
   policy_id = each.value

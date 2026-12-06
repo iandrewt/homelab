@@ -335,6 +335,100 @@ resource "aws_organizations_policy" "identity_providers" {
   })
 }
 
+# The organisation's own: its accounts stay in it, its regions and domains are its, and what
+# detects and retains stays on
+resource "aws_organizations_policy" "organisation" {
+  name = "Organisation"
+  type = "SERVICE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "StayInTheOrganisation"
+        Effect   = "Deny"
+        Action   = "organizations:LeaveOrganization"
+        Resource = "*"
+      },
+      {
+        Sid      = "NoRootUser"
+        Effect   = "Deny"
+        Action   = "*"
+        Resource = "*"
+        Condition = {
+          ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::*:root" }
+          Null    = { "aws:AssumedRoot" = "true" }
+        }
+      },
+      {
+        Sid      = "RegionsFromManagement"
+        Effect   = "Deny"
+        Action   = ["account:EnableRegion", "account:DisableRegion"]
+        Resource = "*"
+      },
+      {
+        Sid      = "NoDefaultVpcs"
+        Effect   = "Deny"
+        Action   = ["ec2:CreateDefaultVpc", "ec2:CreateDefaultSubnet"]
+        Resource = "*"
+      },
+      {
+        # .au has no transfer lock
+        Sid    = "DomainsStay"
+        Effect = "Deny"
+        Action = [
+          "route53domains:DisableDomainAutoRenew",
+          "route53domains:RetrieveDomainAuthCode",
+          "route53domains:TransferDomainToAnotherAwsAccount",
+        ]
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+      },
+      {
+        Sid       = "RetentionIsBreakGlass"
+        Effect    = "Deny"
+        Action    = "s3:BypassGovernanceRetention"
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+      },
+      {
+        # CI never needs either, even activated; a person's session's SubjectType is `user`
+        Sid      = "NeverWorkloads"
+        Effect   = "Deny"
+        Action   = ["s3:BypassGovernanceRetention", "route53domains:RetrieveDomainAuthCode", "route53domains:TransferDomainToAnotherAwsAccount"]
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:OriginIdentity/SubjectType" = "workload" }
+        }
+      },
+      {
+        Sid    = "DetectionStaysOn"
+        Effect = "Deny"
+        Action = [
+          "access-analyzer:CreateArchiveRule",
+          "access-analyzer:DeleteAnalyzer",
+          "access-analyzer:UpdateArchiveRule",
+          "cloudtrail:DeleteTrail",
+          "cloudtrail:PutEventSelectors",
+          "cloudtrail:StopLogging",
+          "cloudtrail:UpdateTrail",
+          "guardduty:CreateFilter",
+          "guardduty:DeleteDetector",
+          "guardduty:DeleteMembers",
+          "guardduty:DisassociateFromAdministratorAccount",
+          "guardduty:DisassociateFromMasterAccount",
+          "guardduty:DisassociateMembers",
+          "guardduty:StopMonitoringMembers",
+          "guardduty:UpdateDetector",
+          "guardduty:UpdateFilter",
+        ]
+        Resource  = "*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+      },
+    ]
+  })
+}
+
 # Who is whom: Entra's people, Identity's access, and the organisation's identity providers, which
 # platform/aws/baseline makes as an activated run, or bootstrap for a new account's first; a role's
 # trust in one is its own. The issuer statements are AWS's own, for trusted identity propagation,
@@ -666,6 +760,7 @@ resource "aws_organizations_policy_attachment" "root_scps" {
     identity_providers = aws_organizations_policy.identity_providers.id
     identity           = aws_organizations_policy.identity.id
     data_perimeter     = aws_organizations_policy.data_perimeter.id
+    organisation       = aws_organizations_policy.organisation.id
   }
 
   policy_id = each.value
