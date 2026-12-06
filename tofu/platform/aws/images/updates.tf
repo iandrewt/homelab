@@ -124,6 +124,7 @@ resource "aws_iam_role" "publish" {
             "repo:${local.repository}:environment:${e}"
           ]
         }
+        StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = "iandrewt/homelab/.github/workflows/images.yml@*" }
       }
     }]
   })

@@ -86,7 +86,10 @@ any other stack's are every `-apply` profile it names), and the apply job waits 
 `OrgTofuApply` answers in each, printing the activation, before it touches anything. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`
-unchanged, both applied by hand). Tools are `mise.toml`'s, and so is
+and the gate unchanged, both applied by hand; nothing public; every GitHub trust pinning its
+audience, a subject in one of the repository's environments, and a workflow file), and each
+policy a plan writes by Access Analyzer's `validate-policy` (`tofu/policy/validate`): an error
+or a security warning refuses it unless `accepted.json` accepts that finding there, saying why. Tools are `mise.toml`'s, and so is
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
 tag policies require; the apply job turns it off, since checking calls every account a stack names,
 activated or not. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the

@@ -1,0 +1,12 @@
+{
+  "*": {
+    "SPECIFIC_GITHUB_REPO_AND_BRANCH_RECOMMENDED": "A GitHub trust pins an environment and a workflow on main, which trusts.rego checks, not a branch in its subject"
+  },
+  "aws_iam_policy.tenant_boundary": {
+    "PASS_ROLE_WITH_STAR_IN_ACTION_AND_RESOURCE": "Everything, until something is refused to every team",
+    "CREATE_SLR_WITH_STAR_IN_ACTION_AND_RESOURCE": "Everything, until something is refused to every team"
+  },
+  "aws_s3_bucket_policy.state": {
+    "UNSUPPORTED_ACTION_FOR_CONDITION_KEY": "Access Analyzer names no action S3 doesn't evaluate aws:TransactionContext for, and the bucket refuses a plan's state write by it"
+  }
+}

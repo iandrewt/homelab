@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Access Analyzer's validate-policy over each policy a plan writes, `tofu show -json` on stdin. An
+# error or a security warning refuses the plan unless accepted.json accepts that finding on that
+# resource, or on every one under "*", saying why; a warning is annotated
+set -euo pipefail
+
+here=$(dirname "$0")
+refused=0
+
+while IFS= read -r policy; do
+  address=$(jq -r .address <<< "$policy")
+  args=(--policy-type "$(jq -r .type <<< "$policy")" --policy-document "$(jq -r .document <<< "$policy")")
+  resource=$(jq -r '.resource // empty' <<< "$policy")
+  [[ -n $resource ]] && args+=(--validate-policy-resource-type "$resource")
+  findings=$(aws accessanalyzer validate-policy "${args[@]}" --query findings --output json |
+    jq -r --arg address "$address" --slurpfile accepted "$here/accepted.json" '
+      ($accepted[0]["*"] + ($accepted[0][$address | gsub("\\[[^]]*\\]"; "")] // {})) as $accepts
+      | .[] | select(.findingType != "SUGGESTION" and ($accepts[.issueCode] | not))
+      | "::\(if .findingType == "WARNING" then "warning" else "error" end) title=\($address)::\(.findingType) \(.issueCode): \(.findingDetails) \(.learnMoreLink)"')
+  [[ -n $findings ]] && echo "$findings"
+  grep -q '^::error' <<< "$findings" && refused=1
+done < <(jq -c '
+  def written: .change.actions | any(. == "create" or . == "update");
+  .resource_changes[]? | select(written) | .address as $address
+  | (if .type | IN("aws_iam_policy", "aws_iam_role_policy", "aws_iam_user_policy", "aws_iam_group_policy") then ["policy", "IDENTITY_POLICY", null]
+    elif .type == "aws_ssoadmin_permission_set_inline_policy" then ["inline_policy", "IDENTITY_POLICY", null]
+    elif .type == "aws_iam_role" then ["assume_role_policy", "RESOURCE_POLICY", "AWS::IAM::AssumeRolePolicyDocument"]
+    elif .type == "aws_s3_bucket_policy" then ["policy", "RESOURCE_POLICY", "AWS::S3::Bucket"]
+    elif .type | IN("aws_kms_key", "aws_sns_topic_policy", "aws_sqs_queue_policy", "aws_cloudwatch_event_bus_policy", "aws_ecr_repository_policy", "aws_secretsmanager_secret_policy") then ["policy", "RESOURCE_POLICY", null]
+    elif .type == "aws_organizations_policy" and (.change.after.type | IN("SERVICE_CONTROL_POLICY", "RESOURCE_CONTROL_POLICY")) then ["content", .change.after.type, null]
+    else empty end) as [$attribute, $type, $resource]
+  | .change.after[$attribute] | select(type == "string")
+  | {address: $address, $type, $resource, document: (fromjson | tojson)}')
+
+exit $refused

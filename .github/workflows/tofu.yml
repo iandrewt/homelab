@@ -111,7 +111,10 @@ jobs:
         id: check
         run: |
           git archive "$BASE" tofu/policy | tar -x -C "$RUNNER_TEMP"
-          jq -n --arg management "$MANAGEMENT" '{organization: {management: $management}}' > "$RUNNER_TEMP/organization.json"
+          jq -n --arg management "$MANAGEMENT" \
+            --arg subject "repo:$GITHUB_REPOSITORY_OWNER@$GITHUB_REPOSITORY_OWNER_ID/${GITHUB_REPOSITORY#*/}@$GITHUB_REPOSITORY_ID" \
+            --arg workflows "$GITHUB_REPOSITORY/.github/workflows/" \
+            '{organization: {$management}, github: {$subject, $workflows}}' > "$RUNNER_TEMP/data.json"
           refused=0
           while IFS= read -r -d '' plan; do
             stack=$(dirname "$plan")
@@ -125,7 +128,8 @@ jobs:
                 break
               fi
             done
-            conftest test --no-color --policy "$RUNNER_TEMP/tofu/policy" --data "$RUNNER_TEMP/organization.json" "${namespaces[@]}" - <<< "$json" || refused=1
+            conftest test --no-color --policy "$RUNNER_TEMP/tofu/policy" --data "$RUNNER_TEMP/data.json" "${namespaces[@]}" - <<< "$json" || refused=1
+            AWS_PROFILE=homelab-management-plan bash "$RUNNER_TEMP/tofu/policy/validate" <<< "$json" || refused=1
             if jq -e '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length > 0' <<< "$json" >/dev/null; then
               echo "changes=true" >> "$GITHUB_OUTPUT"
               { echo "### ${stack#tofu/}"; echo '```'; tofu -chdir="$stack" show -no-color tfplan; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
