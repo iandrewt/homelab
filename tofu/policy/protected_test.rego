@@ -35,6 +35,30 @@ test_activates_policy_is_denied if {
 	}]}
 }
 
+test_changing_the_gate_is_denied if {
+	count(deny) == 1 with input as {"resource_changes": [{
+		"address": "module.org_tofu_apply[\"network\"].aws_iam_policy.activated_run",
+		"type": "aws_iam_policy",
+		"change": {"actions": ["update"], "before": {"path": "/org/", "name": "activated-run"}, "after": {"path": "/org/", "name": "activated-run"}},
+	}]}
+}
+
+test_detaching_the_gate_is_denied if {
+	count(deny) == 1 with input as {"resource_changes": [{
+		"address": "module.org_tofu_apply[\"network\"].aws_iam_role_policy_attachment.this[\"activated_run\"]",
+		"type": "aws_iam_role_policy_attachment",
+		"change": {"actions": ["delete"], "before": {"role": "OrgTofuApply", "policy_arn": "arn:aws:iam::111111111111:policy/org/activated-run"}, "after": null},
+	}]}
+}
+
+test_another_org_policy_is_an_activated_runs if {
+	count(deny) == 0 with input as {"resource_changes": [{
+		"address": "aws_iam_policy.tenant_boundary[\"network\"]",
+		"type": "aws_iam_policy",
+		"change": {"actions": ["update"], "before": {"path": "/org/", "name": "tenant-boundary"}, "after": {"path": "/org/", "name": "tenant-boundary"}},
+	}]}
+}
+
 test_another_org_role_is_an_activated_runs if {
 	count(deny) == 0 with input as {"resource_changes": [{
 		"address": "module.tofu_plan.aws_iam_role.this",

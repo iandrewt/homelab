@@ -125,12 +125,14 @@ shares its team's state role and the state bucket refuses a state write from a `
 session, by trusted identity propagation, which also has the bucket and its key refuse any session
 naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role or policy the organisation depends on is under `/org/`**, which
 `Fixed roles` lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account.
-**`OrgTofuApply` holds nothing but for the run its role's tags name** (`activation-run`,
-`activation-attempt`, matched to the session's `run_id` and `run_attempt` by trusted identity
-propagation), and `Activate`, which account access manager hands `Administrators`, alone writes
-them: `Fixed roles` lets only bootstrap change `Activate` or tag `OrgTofuApply` otherwise, by any
-key, since a condition key's name ignores case. Management's is the seed's, under a boundary
-without `Bootstrap`, and `ManagementAdministrator` tags it. The Deployments SCP refuses Identity Center's sets but
+**`OrgTofuApply` holds nothing but for the run its role's tags name**: it is `AdministratorAccess`
+under `/org/activated-run`, which denies everything unless the tags (`activation-run`,
+`activation-attempt`) match the session's `run_id` and `run_attempt` by trusted identity
+propagation, and could gate any other role the same way. `Activate`, which account access manager
+hands `Administrators`, alone writes them: `Fixed roles` lets only bootstrap change `Activate` or
+the gate, detach it from `OrgTofuApply`, or tag `OrgTofuApply` otherwise, by any key, since a
+condition key's name ignores case, and the plan job refuses CI changing either. Management's is the
+seed's, under a boundary without `Bootstrap` or any IAM change, and `ManagementAdministrator` tags it. The Deployments SCP refuses Identity Center's sets but
 `SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
 `TofuPlan`, `Activate`, a state role or bootstrap: the second catches a role account access manager hands out,
 the first holds without propagation.

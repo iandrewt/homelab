@@ -386,14 +386,17 @@ locals {
     "iam:UpdateRole",
     "iam:UpdateRoleDescription",
   ]
+
+  policy_changes = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion"]
 }
 
 locals {
   activate = "arn:aws:iam::*:role/org/Activate"
+  run_gate = "arn:aws:iam::*:policy/org/activated-run"
 }
 
-# Bootstrap's role, to everyone; what activates a run, to all but bootstrap; the organisation's own
-# roles and policies, under /org/, to all but bootstrap and an activated run. A team's others are its own
+# Bootstrap's role, to everyone; what activates a run, and the gate it opens, to all but bootstrap; the
+# organisation's own roles and policies, under /org/, to all but bootstrap and an activated run. A team's others are its own
 resource "aws_organizations_policy" "bootstrap_role" {
   name = "Fixed roles"
   type = "SERVICE_CONTROL_POLICY"
@@ -426,6 +429,24 @@ resource "aws_organizations_policy" "bootstrap_role" {
         }
       },
       {
+        Sid       = "RunGateIsFixed"
+        Effect    = "Deny"
+        Action    = local.policy_changes
+        Resource  = local.run_gate
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+      },
+      {
+        # Without it, OrgTofuApply is AdministratorAccess to any run
+        Sid      = "RunGateStays"
+        Effect   = "Deny"
+        Action   = "iam:DetachRolePolicy"
+        Resource = local.org_tofu_apply
+        Condition = {
+          ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role }
+          ArnLike    = { "iam:PolicyARN" = local.run_gate }
+        }
+      },
+      {
         Sid       = "OrgRolesAreFixed"
         Effect    = "Deny"
         Action    = local.role_changes
@@ -435,7 +456,7 @@ resource "aws_organizations_policy" "bootstrap_role" {
       {
         Sid       = "OrgPoliciesAreFixed"
         Effect    = "Deny"
-        Action    = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion"]
+        Action    = local.policy_changes
         Resource  = "arn:aws:iam::*:policy/org/*"
         Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
       },

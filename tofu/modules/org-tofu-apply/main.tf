@@ -46,28 +46,6 @@ resource "aws_iam_role" "this" {
   })
 }
 
-# An untagged role matches no run, and a re-run is another attempt
-resource "aws_iam_role_policy" "activated_run" {
-  role = aws_iam_role.this.name
-  name = "activated-run"
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Sid      = "ActivatedRun"
-      Effect   = "Allow"
-      Action   = "*"
-      Resource = "*"
-      Condition = {
-        StringEquals = {
-          "aws:TransactionContext/IdentityProvider/run_id"      = "$${aws:PrincipalTag/activation-run}"
-          "aws:TransactionContext/IdentityProvider/run_attempt" = "$${aws:PrincipalTag/activation-attempt}"
-        }
-      }
-    }]
-  })
-}
-
 # Everything, but for the run its role's tags name. Two statements, since a Deny's keys must all
 # differ before it applies; an untagged role takes the default, which no run matches
 resource "aws_iam_policy" "activated_run" {
