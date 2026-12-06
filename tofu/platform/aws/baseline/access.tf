@@ -100,15 +100,31 @@ resource "aws_iam_role_policy" "activate" {
   })
 }
 
+# Everything, until something is refused to every team: then tightening it is one policy
+resource "aws_iam_policy" "tenant_boundary" {
+  for_each = local.team_tier
+  provider = aws.account[each.key]
+
+  name        = "tenant-boundary"
+  path        = "/org/"
+  description = "What a team's roles can never exceed"
+
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "*", Resource = "*" }]
+  })
+}
+
 # CI's alone: a person applies only by break-glass, through bootstrap. Anything a team-tier account
 # holds is inside the SCPs, so within them it administers the account
 resource "aws_iam_role" "tofu_apply" {
   for_each = local.team_tier
   provider = aws.account[each.key]
 
-  name        = "TofuApply"
-  path        = "/org/"
-  description = "Applies the ${each.value.owner} team's layers, from CI"
+  name                 = "TofuApply"
+  path                 = "/org/"
+  description          = "Applies the ${each.value.owner} team's layers, from CI"
+  permissions_boundary = aws_iam_policy.tenant_boundary[each.key].arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

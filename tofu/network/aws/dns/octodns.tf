@@ -57,10 +57,16 @@ data "aws_iam_policy_document" "octodns" {
 }
 
 # Network runs it by hand until CI reaches NetBox, entitled by its team file
+data "aws_iam_policy" "tenant_boundary" {
+  name        = "tenant-boundary"
+  path_prefix = "/org/"
+}
+
 resource "aws_iam_role" "octodns" {
-  name               = "octodns"
-  description        = "octoDNS, writing NetBox's public view"
-  assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [module.account_access.statement] })
+  name                 = "octodns"
+  description          = "octoDNS, writing NetBox's public view"
+  assume_role_policy   = jsonencode({ Version = "2012-10-17", Statement = [module.account_access.statement] })
+  permissions_boundary = data.aws_iam_policy.tenant_boundary.arn
 }
 
 resource "aws_iam_role_policy" "octodns" {

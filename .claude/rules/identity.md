@@ -111,16 +111,19 @@ owner team and `Administrators` (the platform's operators, across every team, wh
 approve activations) get `TofuPlan` everywhere, and Administrator only in the Sandbox OU's
 accounts, by its membership: the lab. Anywhere else a person's change is code, a narrow role of
 the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
-blast radius**: within the SCPs and RCPs a team may do what it likes in its own, so what it holds
-there needs no boundary of ours. Its near-admin waits for the broker to elevate it, by a fresh
+blast radius**: within the SCPs and RCPs a team may do what it likes in its own. Its roles,
+`TofuApply` included, carry `/org/tenant-boundary`, which `baseline` makes in each team-tier account
+and which allows everything until something is refused to every team; the plan job also checks a
+stack applying to one against `tofu/policy/tenant.rego`: each role bounded, nothing allowing
+everything or by `NotAction`, no trust in management. Its near-admin waits for the broker to elevate it, by a fresh
 factor and no second approver; bootstrap stays break-glass.
 It reads contents too, as drift and ephemeral values need: what a plan sees is scoped by who
 may assume it, never by action. A layer picks its profile by `terraform.applying`
 (`homelab-<account>-plan` or `-apply`, the tier's role in CI and bootstrap by hand), which the backend can't, so a plan
 shares its team's state role and the state bucket refuses a state write from a `tofu-plan-*`
 session, by trusted identity propagation, which also has the bucket and its key refuse any session
-naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role the organisation depends on is under `/org/`**, which an
-SCP lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account.
+naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role or policy the organisation depends on is under `/org/`**, which
+`Fixed roles` lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account.
 **`OrgTofuApply` holds nothing but for the run its role's tags name** (`activation-run`,
 `activation-attempt`, matched to the session's `run_id` and `run_attempt` by trusted identity
 propagation), and `Activate`, which account access manager hands `Administrators`, alone writes

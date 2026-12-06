@@ -100,9 +100,15 @@ resource "aws_s3_bucket_policy" "updates" {
   depends_on = [aws_s3_bucket_public_access_block.updates]
 }
 
+data "aws_iam_policy" "tenant_boundary" {
+  name        = "tenant-boundary"
+  path_prefix = "/org/"
+}
+
 # A release's, which platform/aws/signing's role signs: only a job in a release or promote environment
 resource "aws_iam_role" "publish" {
-  name = "images-publish"
+  name                 = "images-publish"
+  permissions_boundary = data.aws_iam_policy.tenant_boundary.arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"

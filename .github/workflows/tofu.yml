@@ -111,11 +111,21 @@ jobs:
         id: check
         run: |
           git archive "$BASE" tofu/policy | tar -x -C "$RUNNER_TEMP"
+          jq -n --arg management "$MANAGEMENT" '{organization: {management: $management}}' > "$RUNNER_TEMP/organization.json"
           refused=0
           while IFS= read -r -d '' plan; do
             stack=$(dirname "$plan")
             json=$(tofu -chdir="$stack" show -json tfplan)
-            conftest test --no-color --policy "$RUNNER_TEMP/tofu/policy" - <<< "$json" || refused=1
+            named=$(grep -ohE '"homelab-[a-z0-9-]+-apply"' "$stack"/*.tf | sed -E 's/^"homelab-(.+)-apply"$/\1/' | sort -u)
+            # A stack applying to a team-tier account is a team's, and writes under its boundary
+            namespaces=(--namespace main)
+            for slug in $named; do
+              if grep -qx 'tier: team' "tofu/platform/aws/accounts/$slug.yaml" 2>/dev/null; then
+                namespaces+=(--namespace tenant)
+                break
+              fi
+            done
+            conftest test --no-color --policy "$RUNNER_TEMP/tofu/policy" --data "$RUNNER_TEMP/organization.json" "${namespaces[@]}" - <<< "$json" || refused=1
             if jq -e '[.resource_changes[]? | select(.change.actions != ["no-op"])] | length > 0' <<< "$json" >/dev/null; then
               echo "changes=true" >> "$GITHUB_OUTPUT"
               { echo "### ${stack#tofu/}"; echo '```'; tofu -chdir="$stack" show -no-color tfplan; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -123,7 +133,7 @@ jobs:
               if [[ -f $stack/tfplan.accounts ]]; then
                 cat "$stack/tfplan.accounts"
               else
-                grep -ohE '"homelab-[a-z0-9-]+-apply"' "$stack"/*.tf | sed -E 's/^"homelab-(.+)-apply"$/\1/'
+                for slug in $named; do echo "$slug"; done
               fi >> "$RUNNER_TEMP/activate"
             else
               # Applying it would still reach every account, where OrgTofuApply holds nothing unactivated

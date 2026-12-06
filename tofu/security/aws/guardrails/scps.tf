@@ -393,7 +393,7 @@ locals {
 }
 
 # Bootstrap's role, to everyone; what activates a run, to all but bootstrap; the organisation's own
-# roles, under /org/, to all but bootstrap and an activated run. A team's other roles are its own
+# roles and policies, under /org/, to all but bootstrap and an activated run. A team's others are its own
 resource "aws_organizations_policy" "bootstrap_role" {
   name = "Fixed roles"
   type = "SERVICE_CONTROL_POLICY"
@@ -430,6 +430,13 @@ resource "aws_organizations_policy" "bootstrap_role" {
         Effect    = "Deny"
         Action    = local.role_changes
         Resource  = "arn:aws:iam::*:role/org/*"
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+      },
+      {
+        Sid       = "OrgPoliciesAreFixed"
+        Effect    = "Deny"
+        Action    = ["iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion"]
+        Resource  = "arn:aws:iam::*:policy/org/*"
         Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
       },
     ]
