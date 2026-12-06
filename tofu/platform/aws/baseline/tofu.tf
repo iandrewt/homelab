@@ -58,4 +58,9 @@ provider "aws" {
   default_tags {
     tags = { managed-by = "opentofu", layer = "platform/aws/baseline" }
   }
+
+  # Activate's, on OrgTofuApply, which only it may change
+  ignore_tags {
+    keys = ["activation-run", "activation-attempt"]
+  }
 }
