@@ -117,7 +117,12 @@ accounts, by its membership: the lab. Whatever a set says, `Identity`'s `Identit
 reading outside Sandbox: each service a person reads is named in `guardrails` by its read verbs,
 since `NotAction` takes no wildcard service, and anything else they read as `TofuPlan`. Anywhere else a person's change is code, a narrow role of
 the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
-blast radius**: within the SCPs and RCPs a team may do what it likes in its own. Its roles,
+blast radius**: within the SCPs and RCPs a team may do what it likes in its own. `Organisation` refuses
+every member a commitment (reservations, Savings Plans, capacity blocks, Marketplace, domain
+registration, support plans), which management buys for all of them, and a workload any instance
+but burstable or flex (`workload_instance_types`). A family beyond those, metal for CI, will be a
+role under `/org/` that `baseline` makes where an account's catalogue entry asks, exempted by its
+path, since only an activated run or bootstrap makes one there. Its roles,
 `TofuApply` included, carry `/org/tenant-boundary`, which `baseline` makes in each team-tier account
 and which allows everything until something is refused to every team; the plan job also checks a
 stack applying to one against `tofu/policy/tenant.rego`: each role bounded, nothing allowing

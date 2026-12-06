@@ -156,8 +156,14 @@ locals {
   }
 }
 
-# The organisation's own: its accounts stay in it, its regions and domains are its, and what
-# detects and retains stays on
+locals {
+  # What a workload may launch: every burstable family, which trn1 isn't, and flex. A family beyond
+  # these is a role's, under /org/, which only an activated run makes
+  workload_instance_types = ["t?.*", "t??.*", "*-flex.*"]
+}
+
+# The organisation's own: its accounts stay in it, its regions, domains and commitments are its, and
+# what detects and retains stays on
 resource "aws_organizations_policy" "organisation" {
   name = "Organisation"
   type = "SERVICE_CONTROL_POLICY"
@@ -220,6 +226,47 @@ resource "aws_organizations_policy" "organisation" {
         Resource = "*"
         Condition = {
           StringEquals = { "aws:OriginIdentity/SubjectType" = "workload" }
+        }
+      },
+      {
+        # Bought in management, where they cover every account
+        Sid    = "NoCommitments"
+        Effect = "Deny"
+        Action = [
+          "aws-marketplace:AcceptAgreementApprovalRequest",
+          "aws-marketplace:AcceptAgreementRequest",
+          "aws-marketplace:Subscribe",
+          "bedrock:CreateProvisionedModelThroughput",
+          "dynamodb:PurchaseReservedCapacityOfferings",
+          "ec2:AcceptReservedInstancesExchangeQuote",
+          "ec2:PurchaseCapacityBlock",
+          "ec2:PurchaseCapacityBlockExtension",
+          "ec2:PurchaseHostReservation",
+          "ec2:PurchaseReservedInstancesOffering",
+          "ec2:PurchaseScheduledInstances",
+          "elasticache:PurchaseReservedCacheNodesOffering",
+          "es:PurchaseReservedElasticsearchInstanceOffering",
+          "es:PurchaseReservedInstanceOffering",
+          "memorydb:PurchaseReservedNodesOffering",
+          "rds:PurchaseReservedDBInstancesOffering",
+          "redshift:PurchaseReservedNodeOffering",
+          "route53domains:RegisterDomain",
+          "route53domains:TransferDomain",
+          "sagemaker:CreateTrainingPlan",
+          "savingsplans:CreateSavingsPlan",
+          "shield:CreateSubscription",
+          "supportplans:CreateSupportPlanSchedule",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid      = "WorkloadsLaunchSmall"
+        Effect   = "Deny"
+        Action   = "ec2:RunInstances"
+        Resource = "arn:aws:ec2:*:*:instance/*"
+        Condition = {
+          StringEquals  = { "aws:OriginIdentity/SubjectType" = "workload" }
+          StringNotLike = { "ec2:InstanceType" = local.workload_instance_types }
         }
       },
       {
