@@ -15,7 +15,7 @@ locals {
 
 # What signs, and what reports a change to it, is a person's to change, however a session reached it:
 # an activated run holds the org tier, and must not hold the release tier too. baseline's
-# roles, under /org/, stay the org tier's. On each account, so moving it keeps it
+# roles and policies, under /org/, stay the org tier's. On each account, so moving it keeps it
 resource "aws_organizations_policy" "release" {
   name        = "Release"
   description = "What signs is changed by a person alone"
@@ -63,7 +63,7 @@ resource "aws_organizations_policy" "release" {
           "iam:UpdateAssumeRolePolicy",
           "iam:UpdateRole",
         ]
-        NotResource = "arn:aws:iam::*:role/org/*"
+        NotResource = ["arn:aws:iam::*:role/org/*", "arn:aws:iam::*:policy/org/*"]
         Condition   = local.not_a_person
       },
     ]
