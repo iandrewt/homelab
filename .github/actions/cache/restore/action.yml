@@ -57,13 +57,14 @@ runs:
           (cd "$dir" && sha256sum --check --strict --quiet "$name"); then
           # What the manifest doesn't name, the attestation doesn't vouch for
           (cd "$dir" && find . -type f ! -path "./$name" -printf '%P\n' |
-            grep -vxF -f <(awk '{print $2}' "$name") | xargs -r -d '\n' rm -f)
+            grep -vxF -f <(awk '{print $2}' "$name") | xargs -r -d '\n' rm -f) || :
           echo "cache-hit=$HIT" >> "$GITHUB_OUTPUT"
         else
           echo "::warning title=cache::$MATCHED isn't one images.yml or lock.yml attested on main or $GITHUB_REF: discarded"
           find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
           if [[ $DELETE == true ]]; then
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches?key=$MATCHED" >/dev/null
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches?key=$MATCHED" >/dev/null ||
+              echo "::warning title=cache::$MATCHED couldn't be deleted, so it can't be saved again"
           fi
           echo "cache-hit=false" >> "$GITHUB_OUTPUT"
         fi
