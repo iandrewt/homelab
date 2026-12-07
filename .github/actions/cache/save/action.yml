@@ -13,7 +13,7 @@ inputs:
     description: Where to write the entry's sha256sum
     required: true
   files:
-    description: What the manifest names, as globs in its directory
+    description: What the manifest names, as globs from its directory
     required: true
 runs:
   using: composite

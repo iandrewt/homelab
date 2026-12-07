@@ -92,10 +92,10 @@ jobs:
         with:
           path: &packages-path |
             ~/.cache/homelab/images/packages/cache/apt/archives/*.deb
-            ~/.cache/homelab/images/packages/cache/apt/archives/packages.sha256
+            ~/.cache/homelab/images/packages/packages.sha256
           key: &packages-key packages-${{ matrix.architecture }}-${{ hashFiles('images/mkosi.conf.d/debian/mkosi.conf') }}
           restore-keys: &packages-older packages-${{ matrix.architecture }}-
-          manifest: &packages-manifest ~/.cache/homelab/images/packages/cache/apt/archives/packages.sha256
+          manifest: &packages-manifest ~/.cache/homelab/images/packages/packages.sha256
           delete-unattested: true
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
@@ -116,7 +116,7 @@ jobs:
           path: *packages-path
           key: *packages-key
           manifest: *packages-manifest
-          files: "*.deb"
+          files: cache/apt/archives/*.deb
 
   lock:
     name: lock over ${{ matrix.image }}
