@@ -65,15 +65,15 @@ by TIP, issued in the next 15 minutes. Applying without it closes the tier.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 checks, only you push) and on release tags (never moved or deleted, only you create), Actions'
-permissions, and the environments, each limited to `main` but `tofu-plan-pr`, which the trusts fence. Its token administers this repository
+permissions, and the environments, each limited to `main`. Its token administers this repository
 alone, read ephemerally from `Break-glass`; nothing else holds Administration. A fork's pull
 request runs only once approved, whoever opens it: set by hand until
 integrations/terraform-provider-github#2108.
 **Every layer is a Terramate stack** (`stack.tm.hcl`: what it runs `after`), and CI runs the
 changed ones tagged `ci`, in Terramate's order (`terramate run --changed --tags ci`); a layer gets
 the tag once CI can reach its providers, and the seed and `security/github` never do. `tofu.yml`
-is two jobs: a plan, on a pull request from its own copy (`pull_request`) in `tofu-plan-pr`, which
-every role it reaches trusts only for the file at a pull request's merge ref, and, but in Entra, which
+is two jobs: a plan, on a pull request from its own copy (`pull_request`) in no environment, which
+every role it reaches trusts only by its `pull_request` subject and the file at a pull request's merge ref, and, but in Entra, which
 matches no `actor_id`, only for your runs and Dependabot's (a fork's run gets no token), its policy read
 from the base commit; and on `main` keeping each plan with changes; then an apply, on `main` and
 skipped when there are none, of exactly those plans once the run is activated. Each job exchanges its
@@ -87,7 +87,7 @@ any other stack's are every `-apply` profile it names), and the apply job waits 
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`
 and the gate unchanged, both applied by hand; nothing public; every GitHub trust pinning its
-audience, a subject in one of the repository's environments, and a workflow file), and each
+audience, a subject in one of the repository's environments or a pull request's, and a workflow file, at a merge ref for a pull request's), and each
 policy a plan writes by Access Analyzer's `validate-policy` (`tofu/policy/validate`): an error
 or a security warning refuses it unless `accepted.json` accepts that finding there, saying why. Tools are `mise.toml`'s, and so is
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
@@ -113,7 +113,7 @@ or not, a service's, or one naming no one), and the key's own policy administers
 person. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
-by the owner's `tofu-plan-<team>`, the org tier's `tofu-plan-org` or a pull request's `tofu-plan-pr`; management's is the seed's,
+by the owner's `tofu-plan-<team>`, the org tier's `tofu-plan-org` or a pull request's run; management's is the seed's,
 for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
@@ -136,8 +136,8 @@ factor and no second approver; bootstrap stays break-glass.
 It reads contents too, as drift and ephemeral values need: what a plan sees is scoped by who
 may assume it, never by action. A layer picks its profile by `terraform.applying`
 (`homelab-<account>-plan` or `-apply`, the tier's role in CI and bootstrap by hand), which the backend can't, so a plan
-shares its team's state role and the state bucket refuses a state write from a `tofu-plan-*`
-session, by trusted identity propagation, which also has the bucket and its key refuse any session
+shares its team's state role and the state bucket refuses a state write from any run but a `tofu-apply-*`
+environment's, by trusted identity propagation, which also has the bucket and its key refuse any session
 naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role or policy the organisation depends on is under `/org/`**, which
 `Fixed roles` lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account.
 **`OrgTofuApply` holds nothing but for the run its role's tags name**: it is `AdministratorAccess`

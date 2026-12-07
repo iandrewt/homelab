@@ -1,9 +1,9 @@
 name: tofu
 
 # Every changed Terramate stack tagged ci, in Terramate's order. A pull request is planned from its own copy of
-# this file, in tofu-plan-pr, which the roles trust only for your runs; a fork's run gets no token at all. On main,
-# one job plans and keeps the plans, and another applies exactly those once the run is activated, each pinned to
-# this file on main
+# this file, in no environment, which the roles trust only for your runs; a fork's run gets no token at all. On
+# main, one job plans and keeps the plans, and another applies exactly those once the run is activated, each
+# pinned to this file on main
 on:
   pull_request:
     paths: ["tofu/**"]
@@ -32,7 +32,7 @@ jobs:
   plan:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    environment: ${{ github.event_name == 'pull_request' && 'tofu-plan-pr' || 'tofu-plan-org' }}
+    environment: ${{ github.event_name != 'pull_request' && 'tofu-plan-org' || '' }}
     permissions:
       contents: read
       id-token: write

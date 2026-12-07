@@ -85,13 +85,16 @@ resource "aws_s3_bucket_policy" "state" {
         Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.state_roles, local.bootstrap_role] } }
       },
       {
-        # A plan job shares its team's state role, and runs a pull request's code
-        Sid       = "PlansDontWriteState"
+        # A plan shares its team's state role, so only an apply environment's run writes state
+        Sid       = "OnlyAppliesWriteState"
         Effect    = "Deny"
         Principal = "*"
         Action    = ["s3:DeleteObject", "s3:PutObject"]
         Resource  = "${aws_s3_bucket.state.arn}/*terraform.tfstate"
-        Condition = { StringLike = { "aws:TransactionContext/IdentityProvider/environment" = "tofu-plan-*" } }
+        Condition = {
+          StringEquals  = { "aws:OriginIdentity/SubjectType" = "workload" }
+          StringNotLike = { "aws:TransactionContext/IdentityProvider/environment" = "tofu-apply-*" }
+        }
       },
       {
         # Every person's session and every run's names its issuer, by trusted identity propagation,
@@ -237,7 +240,7 @@ resource "aws_iam_role" "state" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud"      = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub"      = "repo:${module.github.repository}:environment:${module.github.pull_requests.environment}"
+            "token.actions.githubusercontent.com:sub"      = module.github.pull_requests.subject
             "token.actions.githubusercontent.com:actor_id" = module.github.planners
           }
           StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = module.github.pull_requests.workflow }

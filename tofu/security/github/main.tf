@@ -172,14 +172,6 @@ resource "github_repository_environment_deployment_policy" "tofu" {
   branch_pattern = "main"
 }
 
-# A pull request's plan, at its merge ref: open to any, since what it may become is the trusts', by
-# the workflow file at a pull request's ref and who ran it
-resource "github_repository_environment" "pull_requests" {
-  repository        = local.repository
-  environment       = module.github.pull_requests.environment
-  can_admins_bypass = false
-}
-
 resource "github_repository_environment" "release" {
   for_each = local.releases
 

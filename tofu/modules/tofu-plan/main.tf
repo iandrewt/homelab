@@ -66,10 +66,9 @@ resource "aws_iam_role" "this" {
         Action    = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
-            "token.actions.githubusercontent.com:aud"         = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub"         = "repo:${module.github.repository}:environment:${module.github.pull_requests.environment}"
-            "token.actions.githubusercontent.com:environment" = module.github.pull_requests.environment
-            "token.actions.githubusercontent.com:actor_id"    = module.github.planners
+            "token.actions.githubusercontent.com:aud"      = "sts.amazonaws.com"
+            "token.actions.githubusercontent.com:sub"      = module.github.pull_requests.subject
+            "token.actions.githubusercontent.com:actor_id" = module.github.planners
           }
           StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = module.github.pull_requests.workflow }
         }

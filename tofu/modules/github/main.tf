@@ -16,8 +16,8 @@ output "workflow" {
 }
 
 output "pull_requests" {
-  description = "The same file at any pull request's merge ref, in its own environment: the pull request's copy, so only who ran it is pinned."
-  value       = { workflow = "iandrewt/homelab/.github/workflows/tofu.yml@refs/pull/*/merge", environment = "tofu-plan-pr" }
+  description = "The same file at any pull request's merge ref, and the subject a pull_request run carries: the pull request's copy, so only who ran it is pinned."
+  value       = { workflow = "iandrewt/homelab/.github/workflows/tofu.yml@refs/pull/*/merge", subject = "repo:iandrewt@12795256/homelab@1394808425:pull_request" }
 }
 
 output "release_workflow" {
