@@ -195,11 +195,6 @@ locals {
     )
   }
 
-  # Whose runs each stage is: anyone's who may plan, or yours
-  stages = {
-    plan  = { sid = "Plans", actors = module.github.planners }
-    apply = { sid = "Applies", actors = [module.github.operator] }
-  }
 }
 
 # One role per team, whose policy names the team: a tag would do, but a session tag outranks a
@@ -214,9 +209,10 @@ resource "aws_iam_role" "state" {
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = concat([
-      for stage, s in local.stages : {
-        Sid       = s.sid
+    Statement = concat(length(local.environments[each.key]) == 0 ? [] : [
+      {
+        # Only you push to main or dispatch, so its every run is yours, a plan's or an apply's
+        Sid       = "Main"
         Effect    = "Allow"
         Principal = { Federated = "arn:aws:iam::${local.account}:oidc-provider/token.actions.githubusercontent.com" }
         Action    = "sts:AssumeRoleWithWebIdentity"
@@ -224,13 +220,13 @@ resource "aws_iam_role" "state" {
           StringEquals = {
             "token.actions.githubusercontent.com:aud"              = "sts.amazonaws.com"
             "token.actions.githubusercontent.com:job_workflow_ref" = module.github.workflow
-            "token.actions.githubusercontent.com:actor_id"         = s.actors
+            "token.actions.githubusercontent.com:actor_id"         = module.github.operator
             "token.actions.githubusercontent.com:sub" = [
-              for environment in local.environments[each.key] : "repo:${module.github.repository}:environment:tofu-${stage}-${environment}"
+              for pair in setproduct(["plan", "apply"], local.environments[each.key]) : "repo:${module.github.repository}:environment:tofu-${pair[0]}-${pair[1]}"
             ]
           }
         }
-      } if length(local.environments[each.key]) > 0
+      },
       ], !contains(local.environments[each.key], "org") ? [] : [
       {
         Sid       = "PullRequests"
