@@ -1,0 +1,69 @@
+name: Restore an attested cache
+description: >-
+  actions/cache/restore, keeping what it restores only where images.yml or lock.yml attested its
+  manifest, on main or this run's ref, and every file matches it. Anything on main can write main's
+  cache, a pull request's plan among them, and apt and the bake take what they find
+inputs:
+  path:
+    description: What to restore, the manifest among it
+    required: true
+  key:
+    description: The entry's key
+    required: true
+  restore-keys:
+    description: Older keys to fall back to
+    default: ""
+  manifest:
+    description: The entry's sha256sum, naming each file in its directory the entry holds
+    required: true
+  delete-unattested:
+    description: Delete an entry that fails, so a save can take its key
+    default: "false"
+outputs:
+  cache-hit:
+    description: Whether the key matched exactly, and what it held was attested
+    value: ${{ steps.check.outputs.cache-hit || 'false' }}
+runs:
+  using: composite
+  steps:
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
+    - id: check
+      if: steps.restore.outputs.cache-matched-key
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        MANIFEST: ${{ inputs.manifest }}
+        MATCHED: ${{ steps.restore.outputs.cache-matched-key }}
+        HIT: ${{ steps.restore.outputs.cache-hit }}
+        DELETE: ${{ inputs.delete-unattested }}
+      run: |
+        set -uo pipefail
+        manifest=${MANIFEST/#\~/$HOME}
+        dir=$(dirname "$manifest") name=$(basename "$manifest")
+        if [[ -f $manifest ]] &&
+          gh attestation verify "$manifest" --repo "$GITHUB_REPOSITORY" --signer-repo "$GITHUB_REPOSITORY" \
+            --deny-self-hosted-runners --format json 2>/dev/null |
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg ref "$GITHUB_REF" '
+            any(.[].verificationResult.signature.certificate;
+              .sourceRepositoryRef as $source
+              | ($source == "refs/heads/main" or $source == $ref)
+                and (.buildSignerURI | IN(("images.yml", "lock.yml")
+                  | "https://github.com/\($repo)/.github/workflows/\(.)@\($source)")))' >/dev/null &&
+          (cd "$dir" && sha256sum --check --strict --quiet "$name"); then
+          # What the manifest doesn't name, the attestation doesn't vouch for
+          find "$dir" -mindepth 1 -maxdepth 1 ! -name "$name" -printf '%f\n' |
+            grep -vxF -f <(awk '{print $2}' "$manifest") | sed "s|^|$dir/|" | xargs -r rm -rf
+          echo "cache-hit=$HIT" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning title=cache::$MATCHED isn't one images.yml or lock.yml attested on main or $GITHUB_REF: discarded"
+          find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          if [[ $DELETE == true ]]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches?key=$MATCHED" >/dev/null
+          fi
+          echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+        fi

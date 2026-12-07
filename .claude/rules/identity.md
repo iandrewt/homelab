@@ -89,7 +89,7 @@ next run. Plans are printed and checked by conftest (`tofu/policy`: nothing last
 and the gate unchanged, both applied by hand; nothing public; every GitHub trust pinning its
 audience, a subject in one of the repository's environments, and a workflow file), and each
 policy a plan writes by Access Analyzer's `validate-policy` (`tofu/policy/validate`): an error
-or a security warning refuses it unless `accepted.json` accepts that finding there, saying why. Tools are `mise.toml`'s, and so is
+or a security warning refuses it unless `accepted.json` accepts that finding there, saying why. Tools are `mise.toml`'s, at `mise.lock`'s checksums (`mise lock` after changing one), and the cache holds only their downloads, which mise checks against it, since a pull request's plan job writes `main`'s cache too; and so is
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's
 tag policies require; the apply job turns it off, since checking calls every account a stack names,
 activated or not. No one may set a tag key starting `dp:` (`NoDataPerimeterTags`) until the

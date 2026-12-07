@@ -55,6 +55,9 @@ jobs:
     if: needs.bump.outputs.branch != ''
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      actions: write
     uses: ./.github/workflows/lock.yml
     with:
       ref: ${{ needs.bump.outputs.branch }}

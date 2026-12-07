@@ -26,6 +26,7 @@ env:
   TM_ARG_CHANGED: ${{ github.event_name != 'workflow_dispatch' }}
   TM_ARG_GIT_CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
   TF_IN_AUTOMATION: "1"
+  MISE_ALWAYS_KEEP_DOWNLOAD: "1"
 
 jobs:
   plan:
@@ -84,9 +85,18 @@ jobs:
           done < <(git log --format='%H|%G?|%GP|%ae' "$BASE..HEAD")
           exit $refused
 
+      # mise.lock's tools, each download checked against it: anything on main writes main's cache, a
+      # pull request's plan among them, so the cache holds downloads alone, never what's installed
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.local/share/mise/downloads
+          key: mise-downloads-${{ hashFiles('mise.lock') }}
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
         with:
-          version: 2026.11.14
+          version: 2026.12.3
+          cache: false
+          install: false
+      - run: mise install --locked || { rm -rf ~/.local/share/mise/downloads; mise install --locked; }
 
       - name: credentials
         id: credentials
@@ -202,9 +212,16 @@ jobs:
 
       - run: tar -xf "$RUNNER_TEMP/plans.tar"
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ~/.local/share/mise/downloads
+          key: mise-downloads-${{ hashFiles('mise.lock') }}
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
         with:
-          version: 2026.11.14
+          version: 2026.12.3
+          cache: false
+          install: false
+      - run: mise install --locked || { rm -rf ~/.local/share/mise/downloads; mise install --locked; }
 
       # OrgTofuApply holds nothing until its tags name this run and attempt: each account the plans
       # change answers a read once they do

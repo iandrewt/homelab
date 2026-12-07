@@ -22,7 +22,10 @@ the bake's apt while the baseline runs) is rewritten to the snapshot, or refused
 the live archive without a word. The snapshot workflow opens its weekly bump as a PR, the lock with it,
 whose images build when dispatched at its branch, and the kernel is the bake's, so it moves with the snapshot. **A distribution is baked once per architecture**: the `bake` profile,
 booted by `mkosi vm` with a login its credentials make, `baseline.yml` run against it with no
-NetBox or 1Password loaded, then sealed into a tar every image takes as `BaseTrees=`. A family and
+NetBox or 1Password loaded, then sealed into a tar every image takes as `BaseTrees=`. **A cache entry is kept only once checked**: the tar and the snapshot's
+packages are cached with a manifest `images.yml` or `lock.yml` attested, on `main` or the run's own ref, which
+`.github/actions/cache` checks before keeping anything, since anything on `main` writes its cache, a pull
+request's plan among them, and apt takes a cached package by its size. uv takes no cache: it checks none. A family and
 target lay themselves over it with mkosi alone, adding what CIS doesn't touch or taking away what
 they don't want, and run no Ansible of their own. A mutable image is a tree laid out on its
 target's disk; **ymir** is laid out as a signed image: a UKI, `/usr` on erofs under verity, its

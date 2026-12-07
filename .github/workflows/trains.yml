@@ -65,6 +65,9 @@ jobs:
     if: needs.check.outputs.moved == 'true'
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      actions: write
     uses: ./.github/workflows/lock.yml
     with:
       ref: ${{ github.sha }}

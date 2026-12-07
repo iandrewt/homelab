@@ -1,0 +1,39 @@
+name: Save an attested cache
+description: >-
+  actions/cache/save, with a manifest of what it holds that the workflow attests, which the restore
+  action checks before it keeps anything
+inputs:
+  path:
+    description: What to save, the manifest among it
+    required: true
+  key:
+    description: The entry's key
+    required: true
+  manifest:
+    description: Where to write the entry's sha256sum
+    required: true
+  files:
+    description: What the manifest names, as globs in its directory
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: manifest
+      shell: bash
+      env:
+        MANIFEST: ${{ inputs.manifest }}
+        FILES: ${{ inputs.files }}
+      run: |
+        set -euo pipefail
+        manifest=${MANIFEST/#\~/$HOME}
+        cd "$(dirname "$manifest")"
+        # shellcheck disable=SC2086 # globs, expanded here
+        sha256sum -- $FILES > "$(basename "$manifest")"
+        echo "path=$manifest" >> "$GITHUB_OUTPUT"
+    - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+      with:
+        subject-path: ${{ steps.manifest.outputs.path }}
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
