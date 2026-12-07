@@ -160,10 +160,13 @@ locals {
   # What a workload may launch: every burstable family, which trn1 isn't, and flex. A family beyond
   # these is a role's, under /org/, which only an activated run makes
   workload_instance_types = ["t?.*", "t??.*", "*-flex.*"]
+
+  # What the record is read with: the trail's objects and every state
+  record_keys = ["alias/cloudtrail", "alias/tofu-state"]
 }
 
 # The organisation's own: its accounts stay in it, its regions, domains and commitments are its, and
-# what detects and retains stays on
+# what detects and retains stays on, readable
 resource "aws_organizations_policy" "organisation" {
   name = "Organisation"
   type = "SERVICE_CONTROL_POLICY"
@@ -292,6 +295,36 @@ resource "aws_organizations_policy" "organisation" {
         ]
         Resource  = "*"
         Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+      },
+      {
+        # Object Lock keeps the objects, not the key they're unreadable without
+        Sid      = "RecordKeysStay"
+        Effect   = "Deny"
+        Action   = ["kms:DisableKey", "kms:ScheduleKeyDeletion"]
+        Resource = "*"
+        Condition = {
+          "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = local.record_keys }
+          ArnNotLike                 = { "aws:PrincipalArn" = local.bootstrap_role }
+        }
+      },
+      {
+        # Or an alias moved off its key no longer names it above
+        Sid       = "RecordAliasesStay"
+        Effect    = "Deny"
+        Action    = ["kms:DeleteAlias", "kms:UpdateAlias"]
+        Resource  = [for alias in local.record_keys : "arn:aws:kms:*:*:${alias}"]
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+      },
+      {
+        # A key policy its writer can't administer locks everyone out for good
+        Sid      = "NoKeyLockout"
+        Effect   = "Deny"
+        Action   = ["kms:CreateKey", "kms:PutKeyPolicy"]
+        Resource = "*"
+        Condition = {
+          Bool       = { "kms:BypassPolicyLockoutSafetyCheck" = "true" }
+          ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role }
+        }
       },
     ]
   })
