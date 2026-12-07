@@ -65,17 +65,17 @@ by TIP, issued in the next 15 minutes. Applying without it closes the tier.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 checks, only you push) and on release tags (never moved or deleted, only you create), Actions'
-permissions, and the environments, each limited to `main`. Its token administers this repository
+permissions, and the environments, each limited to `main` but `tofu-plan-pr`, which the trusts fence. Its token administers this repository
 alone, read ephemerally from `Break-glass`; nothing else holds Administration. A fork's pull
 request runs only once approved, whoever opens it: set by hand until
 integrations/terraform-provider-github#2108.
 **Every layer is a Terramate stack** (`stack.tm.hcl`: what it runs `after`), and CI runs the
 changed ones tagged `ci`, in Terramate's order (`terramate run --changed --tags ci`); a layer gets
 the tag once CI can reach its providers, and the seed and `security/github` never do. `tofu.yml`
-is two jobs: a plan, on a pull request from `main`'s copy (`pull_request_target`), its key and
-policy read from the base commit, only if every
-commit is signed by the operator's primary key (`.github/signing-key.asc`) or is Dependabot's
-signed by GitHub, and on `main` keeping each plan with changes; then an apply, on `main` and
+is two jobs: a plan, on a pull request from its own copy (`pull_request`) in `tofu-plan-pr`, which
+every role it reaches trusts only for the file at a pull request's merge ref, and, but in Entra, which
+matches no `actor_id`, only for your runs and Dependabot's (a fork's run gets no token), its policy read
+from the base commit; and on `main` keeping each plan with changes; then an apply, on `main` and
 skipped when there are none, of exactly those plans once the run is activated. Each job exchanges its
 GitHub token, once, for every profile a layer names, straight to that account's role (nothing
 chains; `OrgTofuApply` for 90 minutes), then runs each stack's `plan` or `apply` script (`terramate
@@ -113,7 +113,7 @@ or not, a service's, or one naming no one), and the key's own policy administers
 person. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
-by the owner's `tofu-plan-<team>` or the org tier's `tofu-plan-org`; management's is the seed's,
+by the owner's `tofu-plan-<team>`, the org tier's `tofu-plan-org` or a pull request's `tofu-plan-pr`; management's is the seed's,
 for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys

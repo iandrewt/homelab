@@ -59,6 +59,21 @@ resource "aws_iam_role" "this" {
           StringLike = { "token.actions.githubusercontent.com:sub" = "repo:${module.github.repository}:environment:tofu-plan-*" }
         }
       },
+      {
+        Sid       = "PullRequests"
+        Effect    = "Allow"
+        Principal = { Federated = "arn:aws:iam::${local.account}:oidc-provider/token.actions.githubusercontent.com" }
+        Action    = "sts:AssumeRoleWithWebIdentity"
+        Condition = {
+          StringEquals = {
+            "token.actions.githubusercontent.com:aud"         = "sts.amazonaws.com"
+            "token.actions.githubusercontent.com:sub"         = "repo:${module.github.repository}:environment:${module.github.pull_requests.environment}"
+            "token.actions.githubusercontent.com:environment" = module.github.pull_requests.environment
+            "token.actions.githubusercontent.com:actor_id"    = module.github.planners
+          }
+          StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = module.github.pull_requests.workflow }
+        }
+      },
       ], length(var.permission_sets) == 0 ? [] : [
       {
         Sid       = "People"

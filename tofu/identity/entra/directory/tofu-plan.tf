@@ -26,6 +26,19 @@ resource "azuread_application_flexible_federated_identity_credential" "tofu_plan
   ])
 }
 
+# A pull request's, from its own copy of the file, by whoever ran it: Entra matches no actor_id
+resource "azuread_application_flexible_federated_identity_credential" "tofu_plan_pull_requests" {
+  application_id = azuread_application.tofu_plan.id
+  display_name   = module.github.pull_requests.environment
+  issuer         = "https://token.actions.githubusercontent.com"
+  audience       = "api://AzureADTokenExchange"
+  claims_matching_expression = join(" and ", [
+    "claims['sub'] eq 'repo:${module.github.repository}:environment:${module.github.pull_requests.environment}'",
+    "claims['repository_id'] eq '${module.github.repository_id}'",
+    "claims['job_workflow_ref'] matches '${module.github.pull_requests.workflow}'",
+  ])
+}
+
 # Not Graph's read permissions: an app reads a claims policy only with Policy.ReadWrite.ApplicationConfiguration
 data "azuread_directory_role_templates" "this" {}
 

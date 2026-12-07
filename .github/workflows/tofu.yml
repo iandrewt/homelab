@@ -1,10 +1,11 @@
 name: tofu
 
-# Every changed Terramate stack tagged ci, in Terramate's order. A pull request is planned from main's copy of this
-# file, only if every commit is the operator's. On main, one job plans and keeps the plans, and another applies
-# exactly those once the run is activated. Every role pins this file on main
+# Every changed Terramate stack tagged ci, in Terramate's order. A pull request is planned from its own copy of
+# this file, in tofu-plan-pr, which the roles trust only for your runs; a fork's run gets no token at all. On main,
+# one job plans and keeps the plans, and another applies exactly those once the run is activated, each pinned to
+# this file on main
 on:
-  pull_request_target:
+  pull_request:
     paths: ["tofu/**"]
   push:
     branches: [main]
@@ -16,7 +17,7 @@ permissions: {}
 # One run on main at a time, never cancelled mid-apply; a pull request's newest push supersedes its plan
 concurrency:
   group: tofu-${{ github.event.pull_request.number || 'main' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   AWS_REGION: ap-southeast-2
@@ -31,11 +32,11 @@ jobs:
   plan:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    environment: tofu-plan-org
+    environment: ${{ github.event_name == 'pull_request' && 'tofu-plan-pr' || 'tofu-plan-org' }}
     permissions:
       contents: read
       id-token: write
-    # What a pull request's commits are checked against: main as the pull request found it
+    # What a pull request's plans are checked against: main as the pull request found it
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.sha }}
     outputs:
@@ -49,44 +50,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # A pull request's tofu runs against state that holds secrets, so only the operator's commits, or
-      # Dependabot's, are planned. The operator's primary key, whichever subkey signs. Anyone can author
-      # a commit as Dependabot and sign it themselves, so Dependabot's is one GitHub signed, in a pull
-      # request Dependabot itself opened here
-      - name: every commit is the operator's
-        if: github.event_name == 'pull_request_target'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          OPERATOR: B657C0C18BB7049D0F29AD2502FEFD0A7B59B580
-          DEPENDABOT: 49699333+dependabot[bot]@users.noreply.github.com
-          QUERY: >-
-            query($owner: String!, $name: String!, $oid: GitObjectID!) {
-              repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {
-                signature { isValid wasSignedByGitHub }
-                associatedPullRequests(first: 10) { nodes { author { __typename login } headRepository { nameWithOwner } } }
-              } } }
-            }
-        run: |
-          GNUPGHOME=$(mktemp -d) && export GNUPGHOME
-          git show "$BASE:.github/signing-key.asc" | gpg -q --import
-          refused=0
-          while IFS='|' read -r sha status primary author; do
-            [[ $status =~ ^[GU]$ && $primary == "$OPERATOR" ]] && continue
-            [[ $author == "$DEPENDABOT" ]] &&
-              gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F oid="$sha" -f query="$QUERY" |
-              jq -e --arg repo "$GITHUB_REPOSITORY" '.data.repository.object
-                | .signature.isValid and .signature.wasSignedByGitHub
-                  and any(.associatedPullRequests.nodes[];
-                    .author.__typename == "Bot" and .author.login == "dependabot" and .headRepository.nameWithOwner == $repo)' >/dev/null &&
-              continue
-            echo "::error::$sha isn't signed by the operator's key, nor GitHub's in Dependabot's own pull request"
-            refused=1
-          done < <(git log --format='%H|%G?|%GP|%ae' "$BASE..HEAD")
-          exit $refused
-
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
         with:
-          version: 2026.11.14
+          version: 2026.12.3
 
       - name: credentials
         id: credentials
@@ -166,10 +132,10 @@ jobs:
           exit $refused
 
       # Encrypted with the state key
-      - if: github.event_name != 'pull_request_target' && steps.check.outputs.changes
+      - if: github.event_name != 'pull_request' && steps.check.outputs.changes
         run: find tofu -name tfplan -not -path '*/.terraform/*' -print0 | tar --null -cf "$RUNNER_TEMP/plans.tar" -T -
 
-      - if: github.event_name != 'pull_request_target' && steps.check.outputs.changes
+      - if: github.event_name != 'pull_request' && steps.check.outputs.changes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: plans
@@ -179,7 +145,7 @@ jobs:
 
   apply:
     needs: plan
-    if: github.event_name != 'pull_request_target' && needs.plan.outputs.changes == 'true'
+    if: github.event_name != 'pull_request' && needs.plan.outputs.changes == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     environment: tofu-apply-org
@@ -204,7 +170,7 @@ jobs:
 
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
         with:
-          version: 2026.11.14
+          version: 2026.12.3
 
       # OrgTofuApply holds nothing until its tags name this run and attempt: each account the plans
       # change answers a read once they do

@@ -11,7 +11,7 @@ locals {
 
   release_tags = ["refs/tags/image/**", "refs/tags/extension/**", "refs/tags/fleet/**"]
 
-  # Each limited to main; pull_request_target runs on the base branch, so a plan is too
+  # Each limited to main
   environments = [
     "tofu-plan-org", "tofu-apply-org",
     "tofu-plan-network", "tofu-apply-network",
@@ -170,6 +170,14 @@ resource "github_repository_environment_deployment_policy" "tofu" {
   repository     = local.repository
   environment    = each.value.environment
   branch_pattern = "main"
+}
+
+# A pull request's plan, at its merge ref: open to any, since what it may become is the trusts', by
+# the workflow file at a pull request's ref and who ran it
+resource "github_repository_environment" "pull_requests" {
+  repository        = local.repository
+  environment       = module.github.pull_requests.environment
+  can_admins_bypass = false
 }
 
 resource "github_repository_environment" "release" {

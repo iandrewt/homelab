@@ -15,6 +15,11 @@ output "workflow" {
   value       = "iandrewt/homelab/.github/workflows/tofu.yml@refs/heads/main"
 }
 
+output "pull_requests" {
+  description = "The same file at any pull request's merge ref, in its own environment: the pull request's copy, so only who ran it is pinned."
+  value       = { workflow = "iandrewt/homelab/.github/workflows/tofu.yml@refs/pull/*/merge", environment = "tofu-plan-pr" }
+}
+
 output "release_workflow" {
   description = "The one workflow file that may sign, at a tag: the release environments say which."
   value       = "iandrewt/homelab/.github/workflows/images.yml@refs/tags/*"
