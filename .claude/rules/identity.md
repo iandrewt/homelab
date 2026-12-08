@@ -38,7 +38,8 @@ and assignments and its delegated administration (the Identity account) are Iden
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
 bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`,
 `OrgTofuApply` and `Activate`, and `TofuApply` in the team tier. What may federate is the `Identity` SCP's, so no team
-but Platform's takes part in vending. **A new account is two applies**: `org` makes it,
+but Platform's takes part in vending. **A new account is two applies**: `org` makes it, by
+hand, since making one moves it from the root,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
 by hand; until then the plan job skips the account, and CI plans no `baseline`. **What trusted identity
@@ -57,7 +58,9 @@ account's first, make or change one, of an approved issuer (GitHub's), and `Only
 refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until the private CA,
 an Identity Center account instance; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
-a boundary that leaves out IAM, Identity Center, EventBridge, SNS and every member;
+a boundary that leaves out IAM, Identity Center, EventBridge, SNS, every member, and anything that would
+outlast its run (`NothingStanding`): inviting or moving an account, or which services act across the
+organisation and which member administers each, which `org` applies by hand;
 `ManagementAdministrator`; and the tripwires, which mail the
 management mailbox on any change to the organisation, management's IAM or Identity Center, the
 tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it

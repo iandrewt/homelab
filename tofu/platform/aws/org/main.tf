@@ -13,6 +13,8 @@ locals {
   accounts     = { for f in fileset(local.accounts_dir, "*.yaml") : trimsuffix(f, ".yaml") => yamldecode(file("${local.accounts_dir}/${f}")) }
 }
 
+# Which services act across the organisation, and an account made or moved, are applied by hand:
+# management's run can't, by NothingStanding
 resource "aws_organizations_organization" "this" {
   feature_set = "ALL"
 

@@ -1,5 +1,5 @@
-# Identity Center's and account access manager's administrators can assign roles in any member, so
-# neither is Security Tooling. IAM has none, so AssumeRoot runs only from management, where its
+# Applied by hand, like the services they administer. Identity Center's and account access manager's
+# administrators can assign roles in any member, so neither is Security Tooling. IAM has none, so AssumeRoot runs only from management, where its
 # tripwire sees it
 resource "aws_organizations_delegated_administrator" "this" {
   for_each = {

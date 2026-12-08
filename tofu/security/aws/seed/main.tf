@@ -13,7 +13,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 # What the organisation's layers need in management, and nothing that could widen OrgTofuApply's own
 # reach: no IAM but reads and the account alias, no Identity Center, EventBridge or SNS, none of the
-# seed's own policies, and no member, which only a person enters, through bootstrap
+# seed's own policies, no member, which only a person enters, through bootstrap, and nothing standing
 resource "aws_iam_policy" "org_tofu_apply_boundary" {
   name = "org-tofu-apply-boundary"
 
@@ -24,23 +24,6 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
         Sid      = "Organisation"
         Effect   = "Allow"
         Action   = ["organizations:*", "account:*", "budgets:*", "ce:*"]
-        Resource = "*"
-      },
-      {
-        Sid    = "Delegation"
-        Effect = "Allow"
-        Action = [
-          "cloudtrail:DeregisterOrganizationDelegatedAdminAccount",
-          "cloudtrail:RegisterOrganizationDelegatedAdminAccount",
-          "guardduty:DisableOrganizationAdminAccount",
-          "guardduty:EnableOrganizationAdminAccount",
-          "guardduty:ListOrganizationAdminAccounts",
-          "iam:DisableOrganizationsRootCredentialsManagement",
-          "iam:DisableOrganizationsRootSessions",
-          "iam:EnableOrganizationsRootCredentialsManagement",
-          "iam:EnableOrganizationsRootSessions",
-          "iam:ListOrganizationsFeatures",
-        ]
         Resource = "*"
       },
       {
@@ -70,7 +53,7 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
       {
         Sid      = "Reads"
         Effect   = "Allow"
-        Action   = ["iam:Get*", "iam:List*", "sso:Describe*", "sso:Get*", "sso:List*", "tag:ListRequiredTags"]
+        Action   = ["guardduty:ListOrganizationAdminAccounts", "iam:Get*", "iam:List*", "sso:Describe*", "sso:Get*", "sso:List*", "tag:ListRequiredTags"]
         Resource = "*"
       },
       {
@@ -86,6 +69,21 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
           "organizations:LeaveOrganization",
           "organizations:PutResourcePolicy",
           "organizations:RemoveAccountFromOrganization",
+        ]
+        Resource = "*"
+      },
+      {
+        # Who joins, where an account sits, and which services, administered from which member, act
+        # across every account: each would outlast the run, outside an OU's SCPs or by a service's roles
+        Sid    = "NothingStanding"
+        Effect = "Deny"
+        Action = [
+          "organizations:DeregisterDelegatedAdministrator",
+          "organizations:DisableAWSServiceAccess",
+          "organizations:EnableAWSServiceAccess",
+          "organizations:InviteAccountToOrganization",
+          "organizations:MoveAccount",
+          "organizations:RegisterDelegatedAdministrator",
         ]
         Resource = "*"
       },
