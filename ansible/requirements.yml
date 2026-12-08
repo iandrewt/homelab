@@ -1,6 +1,11 @@
 ---
+# Each at its exact version, by hand: Galaxy never replaces a published one, and Dependabot reads none
 collections:
   - name: community.general
+    version: 14.1.0
   - name: ansible.posix
+    version: 2.2.2
   - name: community.crypto
+    version: 3.6.0
   - name: netbox.netbox
+    version: 3.24.0

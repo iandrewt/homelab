@@ -1,5 +1,6 @@
 ---
 roles:
+  # A tag can be moved: its commit can't
   - name: DEBIAN13-CIS
     src: https://github.com/ansible-lockdown/DEBIAN13-CIS
-    version: 1.0.3
+    version: f9d8dbf5ecdbe0b4955209b4f35d67a727d95052  # 1.0.3
