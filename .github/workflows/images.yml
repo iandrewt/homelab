@@ -208,7 +208,7 @@ jobs:
     needs: [plan, bake]
     if: needs.plan.outputs.builds != '[]'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.sign == 'kms' && 90 || 30 }}
     # Only a job in a release environment can assume the role that signs with the release key
     environment: ${{ matrix.sign == 'kms' && 'image-release' || '' }}
     permissions:
@@ -220,15 +220,18 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.builds) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # What signs takes nothing another run cached: apt checks a cached package by its size alone
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+          enable-cache: ${{ matrix.sign != 'kms' }}
+      - if: matrix.sign != 'kms'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: *bake-path
           key: *bake-key
           fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      - if: matrix.sign != 'kms'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: *packages-path
           key: *packages-key
@@ -240,6 +243,9 @@ jobs:
           uv run ansible-galaxy collection install -r ansible/requirements.yml
           uv run ansible-galaxy role install -p ansible/roles \
             -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
+      # Before it holds credentials
+      - if: matrix.sign == 'kms'
+        run: &bake uv run homelab image bake "${{ matrix.architecture }}"
       # The key signs only for a run the seed has activated, and only by credentials issued since
       - name: activation
         if: matrix.sign == 'kms'
@@ -410,7 +416,7 @@ jobs:
     needs: [plan, bake]
     if: needs.plan.outputs.extensions != '[]'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     environment: extension-release
     permissions:
       contents: read
@@ -426,17 +432,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          enable-cache: false
+      - run: |
+          uv run ansible-galaxy collection install -r ansible/requirements.yml
+          uv run ansible-galaxy role install -p ansible/roles \
+            -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
+      - run: *bake
       - name: activation
         run: *activation
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd  # v6.3.0
