@@ -77,7 +77,7 @@ resource "aws_iam_role_policy" "tripwires" {
       },
       {
         Effect   = "Allow"
-        Action   = ["sqs:DeleteMessage", "sqs:ReceiveMessage", "sqs:SendMessage"]
+        Action   = ["sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:SendMessage"]
         Resource = aws_sqs_queue.tripwires.arn
       },
       {
@@ -140,7 +140,7 @@ resource "aws_lambda_function" "digest" {
   handler       = "tripwires.digest"
   filename      = data.archive_file.tripwires.output_path
   code_sha256   = data.archive_file.tripwires.output_base64sha256
-  timeout       = 120
+  timeout       = 60
 
   environment {
     variables = local.environment
@@ -154,30 +154,6 @@ resource "aws_lambda_function" "digest" {
   depends_on = [aws_iam_role_policy.tripwires]
 }
 
-# One drain at a time, so what one origin did, and both accounts' copies of a call between them, meet
-# in one mail: it ends well within the schedule, and the next run is its retry
-resource "aws_cloudwatch_event_rule" "tripwires" {
-  name                = "tripwires"
-  description         = "Mails what the tripwires queued"
-  schedule_expression = "rate(5 minutes)"
-}
-
-resource "aws_cloudwatch_event_target" "tripwires" {
-  rule = aws_cloudwatch_event_rule.tripwires.name
-  arn  = aws_lambda_function.digest.arn
-}
-
-resource "aws_lambda_permission" "digest" {
-  function_name = aws_lambda_function.digest.function_name
-  action        = "lambda:InvokeFunction"
-  principal     = "events.amazonaws.com"
-  source_arn    = aws_cloudwatch_event_rule.tripwires.arn
-}
-
-resource "aws_lambda_function_event_invoke_config" "digest" {
-  function_name          = aws_lambda_function.digest.function_name
-  maximum_retry_attempts = 0
-}
 
 resource "aws_lambda_permission" "tripwires" {
   function_name = aws_lambda_function.tripwires.function_name
@@ -195,6 +171,7 @@ resource "aws_cloudwatch_log_subscription_filter" "tripwires" {
   depends_on = [aws_lambda_permission.tripwires]
 }
 
+# Five minutes of an origin's changes are one mail, or two where its pollers split them
 resource "aws_sqs_queue" "tripwires" {
   name                       = "tripwires"
   visibility_timeout_seconds = 360
@@ -208,6 +185,17 @@ resource "aws_sqs_queue" "undelivered" {
   name                      = "tripwires-undelivered"
   message_retention_seconds = 1209600
   sqs_managed_sse_enabled   = true
+}
+
+resource "aws_lambda_event_source_mapping" "tripwires" {
+  function_name                      = aws_lambda_function.digest.arn
+  event_source_arn                   = aws_sqs_queue.tripwires.arn
+  batch_size                         = 1000
+  maximum_batching_window_in_seconds = 300
+
+  scaling_config {
+    maximum_concurrency = 2
+  }
 }
 
 resource "aws_sns_topic" "tripwires" {
@@ -300,13 +288,6 @@ resource "aws_organizations_policy" "tripwires" {
         Action    = ["lambda:CreateEventSourceMapping", "lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"]
         Resource  = "*"
         Condition = merge(local.not_a_person, { ArnLike = { "lambda:FunctionArn" = local.tripwires_functions } })
-      },
-      {
-        Sid       = "ScheduleIsPeoples"
-        Effect    = "Deny"
-        Action    = ["events:DeleteRule", "events:DisableRule", "events:PutRule", "events:PutTargets", "events:RemoveTargets"]
-        Resource  = "arn:aws:events:*:*:rule/tripwires"
-        Condition = local.not_a_person
       },
       {
         Sid       = "QueuesArePeoples"

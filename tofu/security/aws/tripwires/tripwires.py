@@ -1,9 +1,9 @@
 """Mails the organisation trail's changes to what bounds it, one mail per person, run or alert.
 
-The trail's log group hands `ingest` every write, which it narrows to what's guarded and queues. Every
-five minutes `digest` drains the queue, alone, so a call logged in two accounts is listed once and each
-origin's changes since are one mail. Anything that is neither a person, a run nor an AWS service is an
-alert. Who's who is read from the organisation and its identity store as it's needed.
+The trail's log group hands `ingest` every write, which it narrows to what's guarded and queues; the
+queue hands `digest` five minutes of them at a time, so each origin's changes are one mail. Anything
+that is neither a person, a run nor an AWS service is an alert. Who's who is read from the organisation
+and its identity store as it's needed.
 """
 
 import base64
@@ -75,22 +75,9 @@ def ingest(event, context):
 
 
 def digest(event, context):
-    queue, url = boto3.client("sqs"), os.environ["QUEUE"]
-    messages = []
-    # A short poll can miss what's waiting; a long one finds nothing only once it's all taken
-    while context.get_remaining_time_in_millis() > 30_000:
-        got = queue.receive_message(QueueUrl=url, MaxNumberOfMessages=10, WaitTimeSeconds=1).get("Messages", [])
-        if not got:
-            break
-        messages += got
     topic = boto3.client("sns")
-    for subject, body in mails([json.loads(m["Body"]) for m in messages]):
+    for subject, body in mails([json.loads(r["body"]) for r in event["Records"]]):
         topic.publish(TopicArn=os.environ["TOPIC"], Subject=subject[:100], Message=body[:250_000])
-    for i in range(0, len(messages), 10):
-        queue.delete_message_batch(
-            QueueUrl=url,
-            Entries=[{"Id": str(n), "ReceiptHandle": m["ReceiptHandle"]} for n, m in enumerate(messages[i:i + 10])],
-        )
 
 
 def organisation(account: str | None = None) -> dict:

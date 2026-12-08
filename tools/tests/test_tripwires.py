@@ -98,27 +98,3 @@ def test_the_subscription_hands_over_compressed_batches(tripwires, monkeypatch):
     tripwires.ingest({"awslogs": {"data": base64.b64encode(gzip.compress(json.dumps(payload).encode())).decode()}}, None)
     assert [json.loads(e["MessageBody"])["eventName"] for batch in sent for e in batch["Entries"]] == ["UpdatePolicy"]
 
-
-def test_a_drain_mails_what_separate_deliveries_brought_then_deletes_it(tripwires, monkeypatch):
-    caller = event("DeleteAccountAssignment", "sso", IDENTITY, identity=person("AWSReservedSSO_Administrator_x", IDENTITY),
-                   eventID="a", sharedEventID="shared")
-    reached = event("DeleteAccountAssignment", "sso", identity={"type": "AWSAccount", "principalId": "AROAEXAMPLE:session"},
-                    eventID="b", sharedEventID="shared")
-    waiting = [[{"Body": json.dumps(reached), "ReceiptHandle": "b"}], [{"Body": json.dumps(caller), "ReceiptHandle": "a"}], []]
-    calls = []
-
-    class Client:
-        def receive_message(self, **_):
-            return {"Messages": waiting.pop(0)}
-
-        def publish(self, **kw):
-            calls.append(("mail", kw["Subject"]))
-
-        def delete_message_batch(self, **kw):
-            calls.append(("deleted", sorted(e["ReceiptHandle"] for e in kw["Entries"])))
-
-    monkeypatch.setenv("QUEUE", "queue")
-    monkeypatch.setenv("TOPIC", "topic")
-    monkeypatch.setattr(tripwires.boto3, "client", lambda _: Client())
-    tripwires.digest({}, type("Context", (), {"get_remaining_time_in_millis": lambda self: 100_000})())
-    assert calls == [("mail", "Tripwires: Someone: 1 changes in identity"), ("deleted", ["a", "b"])]
