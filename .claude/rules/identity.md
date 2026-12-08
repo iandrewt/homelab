@@ -73,11 +73,11 @@ by trusted identity propagation, headed by any run they activated; a run, as its
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
 person, as `Release` does its account's. Once they've run beside the tripwires above and `detection`'s
 Lambda, those go. The trail is under Object Lock in `COMPLIANCE`, which no one
-shortens, root included. **An activation opens a tier for one run**: the org tier's is `OrgTofuApply`'s tags,
+shortens, root included. **An activation opens a tier for one run attempt**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is the seed's `activate` variable, applied by hand, which writes an inline
 policy on `images-release` (which signs only through IAM, so only then, and only as its boundary
-allows: the key, for your runs of `images.yml` at a tag) for sessions carrying that run's `run_id`
-by TIP, issued in the next 15 minutes. Applying without it closes the tier.
+allows: the key, for your runs of `images.yml` at a tag) for sessions carrying that attempt's
+`run_id` and `run_attempt` by TIP, issued in the next 15 minutes. Applying without it closes the tier.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 checks, only you push) and on release tags (never moved or deleted, only you create), Actions'

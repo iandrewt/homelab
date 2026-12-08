@@ -1,11 +1,11 @@
 variable "activate" {
-  description = "The tiers to open, each for one GitHub Actions run, by its run ID: release (images-release), whose images.yml run signs once activated. Apply without it to close them."
-  type        = map(string)
+  description = "The tiers to open, each for one attempt of a GitHub Actions run, by its run ID and attempt: release (images-release), whose images.yml run signs once activated. Apply without it to close them."
+  type        = map(object({ run = string, attempt = string }))
   default     = {}
 
   validation {
-    condition     = alltrue([for tier, run in var.activate : tier == "release" && can(regex("^[0-9]+$", run))])
-    error_message = "activate takes release, a run's numeric ID; the org tier's activation is OrgTofuApply's tags."
+    condition     = alltrue([for tier, run in var.activate : tier == "release" && can(regex("^[0-9]+$", run.run)) && can(regex("^[1-9][0-9]*$", run.attempt))])
+    error_message = "activate takes release, a run's numeric ID and attempt; the org tier's activation is OrgTofuApply's tags."
   }
 }
 
@@ -27,11 +27,14 @@ data "aws_kms_alias" "release" {
   name = "alias/images"
 }
 
-# For one run, by its ID from trusted identity propagation, so it holds nothing until the GitHub
-# providers carry it; and only sessions issued in the next 15 minutes
+# For one attempt of one run, by trusted identity propagation, so a re-run needs its own; and only
+# sessions issued in the next 15 minutes
 locals {
   activation = { for tier, run in var.activate : tier => {
-    StringEquals = { "aws:TransactionContext/IdentityProvider/run_id" = run }
+    StringEquals = {
+      "aws:TransactionContext/IdentityProvider/run_id"      = run.run
+      "aws:TransactionContext/IdentityProvider/run_attempt" = run.attempt
+    }
     DateLessThan = { "aws:TokenIssueTime" = timeadd(plantimestamp(), "15m") }
   } }
 }

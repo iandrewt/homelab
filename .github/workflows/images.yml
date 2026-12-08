@@ -244,7 +244,7 @@ jobs:
       - name: activation
         if: matrix.sign == 'kms'
         run: &activation |
-          echo "::notice::Activate this run to sign: tofu -chdir=tofu/security/aws/seed apply -var 'activate={release=\"$GITHUB_RUN_ID\"}'"
+          echo "::notice::Activate this run to sign: tofu -chdir=tofu/security/aws/seed apply -var 'activate={release={run=\"$GITHUB_RUN_ID\",attempt=\"$GITHUB_RUN_ATTEMPT\"}}'"
           digest=$(head -c 32 /dev/zero | base64)
           for _ in $(seq 60); do
             token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \

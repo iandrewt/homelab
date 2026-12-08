@@ -69,7 +69,7 @@ networkd's own unit, a resolver's gateways its resolvers.
 checks first: it builds and tests it at that commit, and publishes it with its package manifest and `SHA256SUMS`,
 every file it names carrying the workflow's build provenance (`actions/attest`; `docs/images.md` says how to check one). An image-based one is signed by the release key,
 `alias/images` in KMS, which only `images-release` may sign with (`--sign kms`): from `image-release`, or
-`extension-release` for an extension, once the seed activates the run (`activate={release=...}`), each
+`extension-release` for an extension, once the seed activates the run's attempt (`activate={release={run=...,attempt=...}}`), each
 signing job waiting for it before it takes credentials. Both are in the Artifact Signing account (`platform/aws/signing`), the release tier, which only a
 person changes, as bootstrap: no one who administers Platform, and no run, can make themselves the signer; it only signs, and
 `images-publish` writes the update bucket, in Artifact Distribution (`platform/aws/images`), as the
