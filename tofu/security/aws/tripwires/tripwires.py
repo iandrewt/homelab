@@ -317,7 +317,7 @@ def mails(records: list[dict]):
         listed = [line(r) for r in rs[:LINES]]
         if len(rs) > LINES:
             listed.append(f"...and {len(rs) - LINES} more")
-        parts.append("Events, each a link to it in Security Tooling:\n" + "\n".join(listed))
+        parts.append("Events:\n" + "\n".join(listed))
         yield subject + refusals, "\n\n".join(parts)
 
 
