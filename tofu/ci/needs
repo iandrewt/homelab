@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# What the stacks given need credentials for: each account a profile of theirs names, every one where they
+# name them by key, and the team whose state role their backend uses. ACCOUNTS maps every slug to its ID
+set -euo pipefail
+for stack in "$@"; do
+  grep -sohE '"homelab-[a-z0-9-]+-(plan|apply)"|"homelab-state-[a-z0-9-]+"' "$stack"/*.tf |
+    sed -E 's/^"homelab-state-(.+)"$/state \1/; s/^"homelab-(.+)-(plan|apply)"$/account \1/'
+  if grep -sq 'homelab-\${' "$stack"/*.tf; then
+    jq -r 'keys[] | "account \(.)"' <<< "$ACCOUNTS"
+  fi
+done | sort -u

@@ -93,7 +93,8 @@ every role it reaches trusts only by its `pull_request` subject and the file at 
 matches no `actor_id`, only for your runs and Dependabot's (a fork's run gets no token), its policy read
 from the base commit; and on `main` keeping each plan with changes; then an apply, on `main` and
 skipped when there are none, of exactly those plans once the run is activated. Each job exchanges its
-GitHub token, once, for every profile a layer names, straight to that account's role (nothing
+GitHub token, once, for every profile the stacks it runs name (`tofu/ci/needs`; every account for
+`baseline`, which names them by key), straight to that account's role, and the plan job management's `TofuPlan` too (nothing
 chains; `OrgTofuApply` for 90 minutes), then runs each stack's `plan` or `apply` script (`terramate
 script run`): `tofu/scripts.tm.hcl`'s, or a variant from `tofu/ci/` a subtree imports; the
 plan job checks every plan against `main`'s policy and lists the accounts its kept plans change
