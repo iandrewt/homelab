@@ -12,6 +12,8 @@ locals {
   account_ids = module.accounts.ids
 
   trail_bucket = "arn:aws:s3:::cloudtrail-${local.account_ids["log-archive"]}-ap-southeast-2-an"
+  # The tripwires' copy, which each of their mails links to
+  trail_logs = "arn:aws:logs:ap-southeast-2:${local.account_ids["security-tooling"]}:log-group:/aws/cloudtrail/management-events"
 
   permission_sets = {
     Administrator = { description = "Administers an account", managed = ["AdministratorAccess"] }
@@ -33,6 +35,18 @@ locals {
             Action    = "kms:Decrypt"
             Resource  = "arn:aws:kms:ap-southeast-2:${local.account_ids["log-archive"]}:key/*"
             Condition = { "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = "alias/cloudtrail" } }
+          },
+          {
+            Sid      = "TrailLogs"
+            Effect   = "Allow"
+            Action   = ["logs:DescribeLogStreams", "logs:FilterLogEvents", "logs:GetLogEvents", "logs:StartQuery"]
+            Resource = [local.trail_logs, "${local.trail_logs}:*"]
+          },
+          {
+            Sid      = "Queries"
+            Effect   = "Allow"
+            Action   = ["logs:DescribeLogGroups", "logs:DescribeQueries", "logs:GetQueryResults", "logs:StopQuery"]
+            Resource = "*"
           },
         ]
       })
@@ -56,7 +70,7 @@ locals {
       ] if contains(local.sandbox, local.account_ids[slug])
     ]),
     [for slug in local.members : { set = "SecurityAudit", group = "Security", account = slug }],
-    [{ set = "LogReader", group = "Security", account = "log-archive" }],
+    [for slug in ["log-archive", "security-tooling"] : { set = "LogReader", group = "Security", account = slug }],
   )
 }
 

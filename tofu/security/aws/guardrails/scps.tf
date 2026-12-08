@@ -137,7 +137,7 @@ locals {
     "identitystore"         = ["Describe*", "Get*", "List*"]
     "kms"                   = ["Decrypt", "Describe*", "Get*", "List*"]
     "lambda"                = ["Get*", "List*"]
-    "logs"                  = ["Describe*", "Get*", "List*"]
+    "logs"                  = ["Describe*", "FilterLogEvents", "Get*", "List*", "StartQuery", "StopQuery"]
     "notifications"         = ["Get*", "List*"]
     "organizations"         = ["Describe*", "List*"]
     "pricingplanmanager"    = ["Get*", "List*"]
