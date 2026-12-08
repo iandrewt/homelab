@@ -61,9 +61,25 @@ test_another_org_policy_is_an_activated_runs if {
 
 test_another_org_role_is_an_activated_runs if {
 	count(deny) == 0 with input as {"resource_changes": [{
-		"address": "module.tofu_plan.aws_iam_role.this",
+		"address": "aws_iam_role.tofu_apply[\"network\"]",
 		"type": "aws_iam_role",
-		"change": {"actions": ["update"], "before": {"path": "/org/", "name": "TofuPlan"}, "after": {"path": "/org/", "name": "TofuPlan"}},
+		"change": {"actions": ["update"], "before": {"path": "/org/", "name": "TofuApply"}, "after": {"path": "/org/", "name": "TofuApply"}},
+	}]}
+}
+
+test_creating_tofu_plan_is_denied if {
+	count(deny) == 1 with input as {"resource_changes": [{
+		"address": "module.tofu_plan[\"network\"].aws_iam_role.this",
+		"type": "aws_iam_role",
+		"change": {"actions": ["create"], "before": null, "after": {"path": "/org/", "name": "TofuPlan"}},
+	}]}
+}
+
+test_a_state_roles_policy_is_denied if {
+	count(deny) == 1 with input as {"resource_changes": [{
+		"address": "aws_iam_role_policy.state[\"platform\"]",
+		"type": "aws_iam_role_policy",
+		"change": {"actions": ["update"], "before": {"role": "tofu-state-platform"}, "after": {"role": "tofu-state-platform"}},
 	}]}
 }
 

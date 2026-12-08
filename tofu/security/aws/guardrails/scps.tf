@@ -643,10 +643,12 @@ locals {
 locals {
   activate = "arn:aws:iam::*:role/org/Activate"
   run_gate = "arn:aws:iam::*:policy/org/activated-run"
+  readers  = ["arn:aws:iam::*:role/org/TofuPlan", "arn:aws:iam::*:role/tofu-state/*"]
 }
 
-# Bootstrap's role, to everyone; what activates a run, and the gate it opens, to all but bootstrap; the
-# organisation's own roles and policies, under /org/, to all but bootstrap and an activated run. A team's others are its own
+# Bootstrap's role, to everyone; what activates a run, the gate it opens, and what a pull request's run
+# reaches, to all but bootstrap; the organisation's other roles and policies, under /org/, to all but
+# bootstrap and an activated run. A team's others are its own
 resource "aws_organizations_policy" "bootstrap_role" {
   name = "Fixed roles"
   type = "SERVICE_CONTROL_POLICY"
@@ -665,6 +667,14 @@ resource "aws_organizations_policy" "bootstrap_role" {
         Effect    = "Deny"
         Action    = local.role_changes
         Resource  = local.activate
+        Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
+      },
+      {
+        # Changed by a run, they'd hand its access to every pull request after it
+        Sid       = "ReadersAreFixed"
+        Effect    = "Deny"
+        Action    = local.role_changes
+        Resource  = local.readers
         Condition = { ArnNotLike = { "aws:PrincipalArn" = local.bootstrap_role } }
       },
       {

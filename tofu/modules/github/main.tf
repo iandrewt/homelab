@@ -10,6 +10,11 @@ output "repository_id" {
   value       = "1394808425"
 }
 
+output "workflows" {
+  description = "Where the repository's workflows are, as a job_workflow_ref names them."
+  value       = "iandrewt/homelab/.github/workflows"
+}
+
 output "workflow" {
   description = "The one workflow file that may plan or apply, on main."
   value       = "iandrewt/homelab/.github/workflows/tofu.yml@refs/heads/main"

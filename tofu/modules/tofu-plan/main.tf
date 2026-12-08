@@ -35,7 +35,7 @@ locals {
 
 # One role for every plan, a person's or CI's, so a plan that works locally works in a PR. It reads
 # contents too, as drift and ephemeral values need: what a plan sees is scoped by who may assume it.
-# The account's GitHub provider must exist first
+# Only bootstrap changes it, by ReadersAreFixed. The account's GitHub provider must exist first
 resource "aws_iam_role" "this" {
   name        = "TofuPlan"
   path        = "/org/"

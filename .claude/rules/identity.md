@@ -90,8 +90,8 @@ plan job checks every plan against `main`'s policy and lists the accounts its ke
 any other stack's are every `-apply` profile it names), and the apply job waits until
 `OrgTofuApply` answers in each, printing the activation, before it touches anything. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
-next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`
-and the gate unchanged, both applied by hand; nothing public; every GitHub trust pinning its
+next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`,
+the gate, `TofuPlan` and the state roles unchanged, all applied by hand; nothing public; every GitHub trust pinning its
 audience, a subject in one of the repository's environments or a pull request's, and a workflow file, at a merge ref for a pull request's), and each
 policy a plan writes by Access Analyzer's `validate-policy` (`tofu/policy/validate`): an error
 or a security warning refuses it unless `accepted.json` accepts that finding there, saying why. Tools are `mise.toml`'s, and so is
@@ -146,7 +146,10 @@ may assume it, never by action. A layer picks its profile by `terraform.applying
 shares its team's state role and the state bucket refuses a state write from any run but a `tofu-apply-*`
 environment's, by trusted identity propagation, which also has the bucket and its key refuse any session
 naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role or policy the organisation depends on is under `/org/`**, which
-`Fixed roles` lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account.
+`Fixed roles` lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account. **What a pull request's run reaches only bootstrap changes**: `TofuPlan` and the state roles, or one
+activated run could hand its access to every pull request after it. The `Federation` RCP lets GitHub's
+tokens federate only from this repository's workflows at `main` or a tag, or at a pull request's merge
+ref to assume those alone, whatever environment a job names, since naming one makes it.
 **`OrgTofuApply` holds nothing but for the run its role's tags name**: it is `AdministratorAccess`
 under `/org/activated-run`, which denies everything unless the tags (`activation-run`,
 `activation-attempt`) match the session's `run_id` and `run_attempt` by trusted identity

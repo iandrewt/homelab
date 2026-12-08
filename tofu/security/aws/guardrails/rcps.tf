@@ -80,25 +80,53 @@ module "github" {
 }
 
 # Each approved issuer's outer limit, inside which a role's trust is its own: GitHub's tokens
-# federate only from this repository, however loose a trust is. A token without the claim is
-# another issuer's, which the Identity SCP limits; a cluster's will pin its subjects to its team's accounts
+# federate only from this repository's own workflows, at main or a tag, which only you push, or at a
+# pull request's merge ref to read. A subject's environment proves nothing: naming one makes it. A
+# token without the claims is another issuer's, which the Identity SCP limits; a cluster's will pin
+# its subjects to its team's accounts
 resource "aws_organizations_policy" "federation" {
   name = "Federation"
   type = "RESOURCE_CONTROL_POLICY"
 
   content = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "OnlyThisRepository"
-      Effect    = "Deny"
-      Principal = "*"
-      Action    = "sts:AssumeRoleWithWebIdentity"
-      Resource  = "*"
-      Condition = {
-        Null            = { "token.actions.githubusercontent.com:repository_id" = "false" }
-        StringNotEquals = { "token.actions.githubusercontent.com:repository_id" = module.github.repository_id }
-      }
-    }]
+    Statement = [
+      {
+        Sid       = "OnlyThisRepository"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "sts:AssumeRoleWithWebIdentity"
+        Resource  = "*"
+        Condition = {
+          Null            = { "token.actions.githubusercontent.com:repository_id" = "false" }
+          StringNotEquals = { "token.actions.githubusercontent.com:repository_id" = module.github.repository_id }
+        }
+      },
+      {
+        Sid       = "OnlyItsWorkflows"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "sts:AssumeRoleWithWebIdentity"
+        Resource  = "*"
+        Condition = {
+          Null = { "token.actions.githubusercontent.com:repository_id" = "false" }
+          StringNotLike = {
+            "token.actions.githubusercontent.com:job_workflow_ref" = [
+              for ref in ["refs/heads/main", "refs/tags/*", "refs/pull/*/merge"] : "${module.github.workflows}/*@${ref}"
+            ]
+          }
+        }
+      },
+      {
+        # Fixed roles keeps them reading
+        Sid         = "PullRequestsOnlyRead"
+        Effect      = "Deny"
+        Principal   = "*"
+        Action      = "sts:AssumeRoleWithWebIdentity"
+        NotResource = local.readers
+        Condition   = { StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = "*@refs/pull/*" } }
+      },
+    ]
   })
 }
 

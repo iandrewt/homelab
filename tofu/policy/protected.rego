@@ -17,9 +17,10 @@ deny contains msg if {
 	msg := sprintf("%s would be destroyed, which only a person does", [change.address])
 }
 
-# What activates a run, and the gate it opens: CI changing either would activate its own. Every
-# other /org/ role and policy is an activated run's to change
-activation_role := "Activate"
+# What activates a run, the gate it opens, and what a pull request's run reaches: CI changing the
+# first two would activate its own, and the rest would outlast the run. Every other /org/ role and
+# policy is an activated run's to change
+fixed_roles := {"/org/Activate", "/org/TofuPlan"}
 
 run_gate := "activated-run"
 
@@ -27,16 +28,18 @@ deny contains msg if {
 	some change in input.resource_changes
 	change.type == "aws_iam_role"
 	changes(change)
-	activation(change.change)
-	msg := sprintf("%s is /org/Activate, which only a person changes", [change.address])
+	some side in [change.change.before, change.change.after]
+	fixed_role(side)
+	msg := sprintf("%s is %s%s, which only a person changes", [change.address, side.path, side.name])
 }
 
 deny contains msg if {
 	some change in input.resource_changes
 	change.type in {"aws_iam_role_policy", "aws_iam_role_policy_attachment"}
 	changes(change)
-	activations_policy(change.change)
-	msg := sprintf("%s is /org/Activate's policy, which only a person changes", [change.address])
+	some side in [change.change.before, change.change.after]
+	fixed_roles_policy(side.role)
+	msg := sprintf("%s is %s's policy, which only a person changes", [change.address, side.role])
 }
 
 deny contains msg if {
@@ -57,19 +60,13 @@ deny contains msg if {
 
 changes(change) if not change.change.actions in {["no-op"], ["read"]}
 
-activation(c) if {
-	c.before.path == "/org/"
-	c.before.name == activation_role
-}
+fixed_role(side) if concat("", [side.path, side.name]) in fixed_roles
 
-activation(c) if {
-	c.after.path == "/org/"
-	c.after.name == activation_role
-}
+fixed_role(side) if side.path == "/tofu-state/"
 
-activations_policy(c) if c.before.role == activation_role
+fixed_roles_policy(role) if concat("", ["/org/", role]) in fixed_roles
 
-activations_policy(c) if c.after.role == activation_role
+fixed_roles_policy(role) if startswith(role, "tofu-state-")
 
 gate(c) if {
 	c.before.path == "/org/"

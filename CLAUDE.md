@@ -297,7 +297,7 @@ as a subinterface in the ifupdown2 renderer.
 `<path>/terraform.tfstate` or `<path>/<workspace>/terraform.tfstate`, and the same path is its
 KMS encryption context (`alias/tofu-state`). Both are in the Tofu State account, which only
 bootstrap and an activated run administer, and the bucket keeps every version under Object Lock for 90 days.
-A team's role, `tofu-state-<team>`, may touch only
+A team's role, `tofu-state-<team>`, which only bootstrap changes, may touch only
 `<team>/*`, and a layer reaches it as profile `homelab-state-<team>`, which `homelab aws profiles`
 writes with every other role account access manager gives you (`aws sso login` first). Moving a layer: change its `key`
 and `encryption_context` together, then `tofu init -migrate-state`.
