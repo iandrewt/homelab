@@ -99,7 +99,7 @@ resource "aws_iam_role_policy" "tripwires" {
       {
         Effect   = "Allow"
         Action   = "sns:Publish"
-        Resource = aws_sns_topic.trail.arn
+        Resource = aws_sns_topic.tripwires.arn
       },
     ]
   })
@@ -129,7 +129,7 @@ resource "aws_lambda_function" "tripwires" {
       QUEUE      = aws_sqs_queue.tripwires.url
       RELEASE    = jsonencode(local.release_accounts)
       RUNS       = "https://github.com/iandrewt/homelab/actions/runs/"
-      TOPIC      = aws_sns_topic.trail.arn
+      TOPIC      = aws_sns_topic.tripwires.arn
     }
   }
 
@@ -184,20 +184,20 @@ resource "aws_lambda_event_source_mapping" "tripwires" {
   }
 }
 
-resource "aws_sns_topic" "trail" {
+resource "aws_sns_topic" "tripwires" {
   name = "tripwires"
 }
 
-resource "aws_sns_topic_subscription" "trail" {
-  topic_arn = aws_sns_topic.trail.arn
+resource "aws_sns_topic_subscription" "tripwires" {
+  topic_arn = aws_sns_topic.tripwires.arn
   protocol  = "email"
   endpoint  = data.aws_organizations_organization.this.master_account_email
 }
 
-check "trail_tripwires_confirmed" {
+check "tripwires_confirmed" {
   assert {
-    condition     = !aws_sns_topic_subscription.trail.pending_confirmation
-    error_message = "Unconfirmed: the trail's tripwires in Security Tooling. Confirm its email."
+    condition     = !aws_sns_topic_subscription.tripwires.pending_confirmation
+    error_message = "Unconfirmed: the tripwires in Security Tooling. Confirm its email."
   }
 }
 
@@ -221,11 +221,11 @@ resource "aws_cloudwatch_metric_alarm" "tripwires" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
 
-  alarm_actions = [aws_sns_topic.trail.arn]
+  alarm_actions = [aws_sns_topic.tripwires.arn]
 }
 
-resource "aws_sns_topic_policy" "trail" {
-  arn = aws_sns_topic.trail.arn
+resource "aws_sns_topic_policy" "tripwires" {
+  arn = aws_sns_topic.tripwires.arn
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -234,7 +234,7 @@ resource "aws_sns_topic_policy" "trail" {
       Effect    = "Allow"
       Principal = { Service = "cloudwatch.amazonaws.com" }
       Action    = "sns:Publish"
-      Resource  = aws_sns_topic.trail.arn
+      Resource  = aws_sns_topic.tripwires.arn
       Condition = { ArnEquals = { "aws:SourceArn" = [for alarm in aws_cloudwatch_metric_alarm.tripwires : alarm.arn] } }
     }]
   })
