@@ -1,24 +1,29 @@
 """Mails the organisation trail's changes to what bounds it, one mail per person, run or alert.
 
-The trail's log group invokes it with what the subscription matched, which it narrows to what's
-guarded and queues; the queue hands it back every five minutes, so each origin's changes in that
-time are one mail. Anything that is neither a person, a run nor an AWS service mails at once.
+The trail's log group hands `ingest` every write, which it narrows to what's guarded and queues. Every
+five minutes `digest` drains the queue, alone, so a call logged in two accounts is listed once and each
+origin's changes since are one mail. Anything that is neither a person, a run nor an AWS service is an
+alert. Who's who is read from the organisation and its identity store as it's needed.
 """
 
 import base64
 import collections
 import gzip
 import json
+import logging
 import os
 import re
+import time
+from urllib.parse import quote
 
 import boto3
+from botocore.exceptions import ClientError
 
-ACCOUNTS = json.loads(os.environ.get("ACCOUNTS", "{}"))
-RELEASE = set(json.loads(os.environ.get("RELEASE", "[]")))
-MANAGEMENT = os.environ.get("MANAGEMENT", "")
-PEOPLE = json.loads(os.environ.get("PEOPLE", "{}"))
 RUNS = os.environ.get("RUNS", "")
+TRAIL = os.environ.get("TRAIL", "")
+# The seed's, on each release-tier account
+RELEASE_POLICY = "Release"
+STALE = 900
 REQUEST_LIMIT = 2000
 LINES = 300
 
@@ -47,19 +52,20 @@ WHOLE = {
     "organizations.amazonaws.com", "sso-directory.amazonaws.com",
 }
 
-
-def handler(event, context):
-    if "awslogs" in event:
-        ingest(event)
-    else:
-        digest([json.loads(r["body"]) for r in event["Records"]])
+_organisation: dict = {"read": float("-inf"), "names": {}}
+_people: dict[str, str] = {}
 
 
-def ingest(event):
+def ingest(event, context):
     batch = json.loads(gzip.decompress(base64.b64decode(event["awslogs"]["data"])))
     if batch["messageType"] != "DATA_MESSAGE":
         return
-    records = [compact(r) for r in (json.loads(e["message"]) for e in batch["logEvents"]) if guarded(r)]
+    if batch["logGroup"] != TRAIL:
+        raise ValueError(f"Not the trail's log group: {batch['logGroup']}")
+    records = [
+        compact(record) | {"log": {"stream": batch["logStream"], "time": e["timestamp"]}}
+        for e in batch["logEvents"] if guarded(record := json.loads(e["message"]))
+    ]
     queue = boto3.client("sqs")
     for i in range(0, len(records), 10):
         queue.send_message_batch(
@@ -68,10 +74,41 @@ def ingest(event):
         )
 
 
-def digest(records):
+def digest(event, context):
+    queue, url = boto3.client("sqs"), os.environ["QUEUE"]
+    messages = []
+    # A short poll can miss what's waiting; a long one finds nothing only once it's all taken
+    while context.get_remaining_time_in_millis() > 30_000:
+        got = queue.receive_message(QueueUrl=url, MaxNumberOfMessages=10, WaitTimeSeconds=1).get("Messages", [])
+        if not got:
+            break
+        messages += got
     topic = boto3.client("sns")
-    for subject, body in mails(records):
+    for subject, body in mails([json.loads(m["Body"]) for m in messages]):
         topic.publish(TopicArn=os.environ["TOPIC"], Subject=subject[:100], Message=body[:250_000])
+    for i in range(0, len(messages), 10):
+        queue.delete_message_batch(
+            QueueUrl=url,
+            Entries=[{"Id": str(n), "ReceiptHandle": m["ReceiptHandle"]} for n, m in enumerate(messages[i:i + 10])],
+        )
+
+
+def organisation(account: str | None = None) -> dict:
+    """Its accounts' names, management and the release tier, read again once stale or asked for an account it lacks."""
+    since = time.monotonic() - _organisation["read"]
+    if since >= STALE or (account and account not in _organisation["names"] and since >= 60):
+        org = boto3.client("organizations")
+        policies = [p["Id"] for page in org.get_paginator("list_policies").paginate(Filter="SERVICE_CONTROL_POLICY")
+                    for p in page["Policies"] if p["Name"] == RELEASE_POLICY]
+        _organisation.update(
+            read=time.monotonic(),
+            names={a["Id"]: a["Name"] for page in org.get_paginator("list_accounts").paginate() for a in page["Accounts"]},
+            management=org.describe_organization()["Organization"]["MasterAccountId"],
+            release={t["TargetId"] for p in policies
+                     for page in org.get_paginator("list_targets_for_policy").paginate(PolicyId=p)
+                     for t in page["Targets"] if t["Type"] == "ACCOUNT"},
+        )
+    return _organisation
 
 
 def is_change(record: dict) -> bool:
@@ -91,12 +128,13 @@ def guarded(record: dict) -> bool:
         return False
     request = json.dumps(record.get("requestParameters") or {})
     account = record.get("recipientAccountId")
-    if account in RELEASE or source in WHOLE:
+    org = organisation(account)
+    if account in org["release"] or source in WHOLE:
         return True
     if source == "sso.amazonaws.com":
         return name.startswith(CHANGES) and name != "CreateToken"
     if source == "iam.amazonaws.com":
-        return account == MANAGEMENT or fixed_iam(name, record.get("requestParameters") or {})
+        return account == org["management"] or fixed_iam(name, record.get("requestParameters") or {})
     if source == "kms.amazonaws.com":
         return name in KEYS or (name == "CreateKey" and '"bypassPolicyLockoutSafetyCheck": true' in request)
     if source == "s3.amazonaws.com":
@@ -104,7 +142,7 @@ def guarded(record: dict) -> bool:
     if source == "logs.amazonaws.com":
         return name.endswith("SubscriptionFilter") or (name == "DeleteLogGroup" and "cloudtrail" in request)
     if source == "events.amazonaws.com":
-        return account == MANAGEMENT or any(own in request for own in OWN)
+        return account == org["management"] or any(own in request for own in OWN)
     if source in {"lambda.amazonaws.com", "sqs.amazonaws.com", "sns.amazonaws.com", "monitoring.amazonaws.com"}:
         return any(own in request for own in OWN)
     return False
@@ -177,18 +215,38 @@ def activation(record: dict) -> str | None:
 
 def account(record: dict) -> str:
     number = record.get("recipientAccountId", "?")
-    return ACCOUNTS.get(number, number)
+    return organisation(number)["names"].get(number, number)
 
 
 def person_name(records: list[dict], person: str) -> str:
-    if person in PEOPLE:
-        return PEOPLE[person]
-    # An Identity Center session is named for its user, and bootstrap's isn't
-    for r in records:
-        arn = r.get("userIdentity", {}).get("arn", "")
-        if "/AWSReservedSSO_" in arn:
-            return arn.rsplit("/", 1)[-1]
-    return f"a person ({person})"
+    if person not in _people:
+        try:
+            user = boto3.client("identitystore").describe_user(IdentityStoreId=os.environ["IDENTITY_STORE"], UserId=person)
+            _people[person] = user.get("DisplayName") or user["UserName"]
+        except ClientError:
+            logging.exception("Couldn't name %s", person)
+            # An Identity Center session is named for its user, and bootstrap's isn't
+            sessions = [r.get("userIdentity", {}).get("arn", "") for r in records]
+            return next((arn.rsplit("/", 1)[-1] for arn in sessions if "/AWSReservedSSO_" in arn), f"a person ({person})")
+    return _people[person]
+
+
+def twice(part) -> str:
+    """A part of a CloudWatch console path, which it encodes twice, % as $."""
+    return quote(quote(str(part), safe=""), safe="").replace("%", "$")
+
+
+def console(record: dict) -> str:
+    """The record in the trail's log group, in Security Tooling."""
+    log = record.get("log")
+    if not log:
+        return ""
+    region = os.environ["AWS_REGION"]
+    query = "$26".join(f"{k}$3D{twice(v)}" for k, v in {
+        "filterPattern": f'{{ $.eventID = "{record["eventID"]}" }}', "start": log["time"] - 60_000, "end": log["time"] + 60_000,
+    }.items())
+    return (f"https://{region}.console.aws.amazon.com/cloudwatch/home?region={region}#logsV2:log-groups/log-group/"
+            f"{twice(TRAIL)}/log-events/{twice(log['stream'])}$3F{query}")
 
 
 def target(record: dict) -> str:
@@ -204,8 +262,10 @@ def target(record: dict) -> str:
 
 def line(record: dict) -> str:
     refused = f"  REFUSED {record['errorCode']}" if record.get("errorCode") else ""
+    link = console(record)
     return (f"{record['eventTime']}  {account(record)} {record.get('awsRegion', '?')}  "
-            f"{record['eventSource'].split('.')[0]} {record['eventName']} {target(record)}{refused}")
+            f"{record['eventSource'].split('.')[0]} {record['eventName']} {target(record)}{refused}"
+            + (f"\n    {link}" if link else ""))
 
 
 def summary(records: list[dict]) -> str:
@@ -257,7 +317,7 @@ def mails(records: list[dict]):
         listed = [line(r) for r in rs[:LINES]]
         if len(rs) > LINES:
             listed.append(f"...and {len(rs) - LINES} more")
-        parts.append("Events:\n" + "\n".join(listed))
+        parts.append("Events, each a link to it in Security Tooling:\n" + "\n".join(listed))
         yield subject + refusals, "\n\n".join(parts)
 
 
@@ -279,5 +339,5 @@ def detail(record: dict) -> str:
         f"From:    {record.get('sourceIPAddress', '?')}, {record.get('userAgent', '?')}",
         f"Result:  {f'{failed}: ' + record.get('errorMessage', '') if failed else 'succeeded'}",
         f"Request: {request if isinstance(request, str) else json.dumps(request, separators=(',', ':'))}",
-        f"Event:   {record['eventID']}",
+        f"Event:   {record['eventID']} {console(record)}",
     ])

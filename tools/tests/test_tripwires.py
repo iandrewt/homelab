@@ -16,9 +16,10 @@ def tripwires():
     spec = importlib.util.spec_from_file_location("tripwires", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.MANAGEMENT = MANAGEMENT
-    module.ACCOUNTS = {MANAGEMENT: "management", IDENTITY: "identity"}
-    module.PEOPLE = {PERSON: "Someone"}
+    module.TRAIL = "/aws/cloudtrail/management-events"
+    module._organisation.update(read=float("inf"), names={MANAGEMENT: "management", IDENTITY: "identity"},
+                                management=MANAGEMENT, release=set())
+    module._people[PERSON] = "Someone"
     return module
 
 
@@ -92,6 +93,32 @@ def test_the_subscription_hands_over_compressed_batches(tripwires, monkeypatch):
     monkeypatch.setenv("QUEUE", "queue")
     monkeypatch.setattr(tripwires.boto3, "client", lambda _: type("SQS", (), {"send_message_batch": lambda self, **kw: sent.append(kw)})())
     trail = [event("UpdatePolicy", "organizations", identity=run("OrgTofuApply")), event("ListOrganizationsFeatures", "iam")]
-    payload = {"messageType": "DATA_MESSAGE", "logEvents": [{"message": json.dumps(r)} for r in trail]}
-    tripwires.handler({"awslogs": {"data": base64.b64encode(gzip.compress(json.dumps(payload).encode())).decode()}}, None)
+    payload = {"messageType": "DATA_MESSAGE", "logGroup": tripwires.TRAIL, "logStream": "stream",
+               "logEvents": [{"message": json.dumps(r), "timestamp": 0} for r in trail]}
+    tripwires.ingest({"awslogs": {"data": base64.b64encode(gzip.compress(json.dumps(payload).encode())).decode()}}, None)
     assert [json.loads(e["MessageBody"])["eventName"] for batch in sent for e in batch["Entries"]] == ["UpdatePolicy"]
+
+
+def test_a_drain_mails_what_separate_deliveries_brought_then_deletes_it(tripwires, monkeypatch):
+    caller = event("DeleteAccountAssignment", "sso", IDENTITY, identity=person("AWSReservedSSO_Administrator_x", IDENTITY),
+                   eventID="a", sharedEventID="shared")
+    reached = event("DeleteAccountAssignment", "sso", identity={"type": "AWSAccount", "principalId": "AROAEXAMPLE:session"},
+                    eventID="b", sharedEventID="shared")
+    waiting = [[{"Body": json.dumps(reached), "ReceiptHandle": "b"}], [{"Body": json.dumps(caller), "ReceiptHandle": "a"}], []]
+    calls = []
+
+    class Client:
+        def receive_message(self, **_):
+            return {"Messages": waiting.pop(0)}
+
+        def publish(self, **kw):
+            calls.append(("mail", kw["Subject"]))
+
+        def delete_message_batch(self, **kw):
+            calls.append(("deleted", sorted(e["ReceiptHandle"] for e in kw["Entries"])))
+
+    monkeypatch.setenv("QUEUE", "queue")
+    monkeypatch.setenv("TOPIC", "topic")
+    monkeypatch.setattr(tripwires.boto3, "client", lambda _: Client())
+    tripwires.digest({}, type("Context", (), {"get_remaining_time_in_millis": lambda self: 100_000})())
+    assert calls == [("mail", "Tripwires: Someone: 1 changes in identity"), ("deleted", ["a", "b"])]

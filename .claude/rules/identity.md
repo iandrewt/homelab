@@ -66,8 +66,9 @@ management mailbox on any change to the organisation, management's IAM or Identi
 tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
 forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. **The trail's tripwires**
 (`security/aws/tripwires`, applied by hand after `logging`, since the seed comes before any member),
-in Security Tooling beside the trail's log group, see every account at once: a change to what
-bounds the organisation or watches it waits five minutes on a queue, then mails once per origin - a person,
+in Security Tooling beside the trail's log group, see every account at once, and read who's who
+from the organisation as they run: a change to what bounds the organisation or watches it waits on a
+queue, which one drain every five minutes empties, so it mails once per origin - a person,
 by trusted identity propagation, headed by any run they activated; a run, as its receipt; AWS services -
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
 person, as `Release` does its account's. Once they've run beside the tripwires above and `detection`'s

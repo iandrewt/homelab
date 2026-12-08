@@ -1,9 +1,3 @@
-module "accounts" {
-  source = "../../../modules/accounts"
-
-  providers = { aws = aws.management }
-}
-
 data "aws_organizations_organization" "this" {
   provider = aws.management
 }
@@ -13,17 +7,11 @@ data "aws_ssoadmin_instances" "this" {
 }
 
 locals {
-  management_id = data.aws_organizations_organization.this.master_account_id
+  identity_store = one(data.aws_ssoadmin_instances.this.identity_store_ids)
 
   # A person's session names Identity Center as its issuer, by trusted identity propagation, through
   # every role it chains to; a run's names GitHub, and a service's names nothing
   not_a_person = { StringNotEqualsIfExists = { "aws:OriginIdentity/Issuer" = one(data.aws_ssoadmin_instances.this.arns) } }
-
-  # Every change in a release account is guarded, as the seed's Release SCP makes it a person's
-  release_accounts = [
-    for slug, account in module.accounts.accounts : module.accounts.ids[slug]
-    if account.tier == "release" && contains(keys(module.accounts.ids), slug)
-  ]
 }
 
 data "aws_caller_identity" "security_tooling" {}
@@ -35,28 +23,24 @@ data "aws_cloudwatch_log_group" "trail" {
 
 locals {
   security_tooling_id = data.aws_caller_identity.security_tooling.account_id
-  tripwires_function  = "arn:aws:lambda:ap-southeast-2:${local.security_tooling_id}:function:tripwires"
+  tripwires_functions = "arn:aws:lambda:ap-southeast-2:${local.security_tooling_id}:function:tripwires*"
 
-  # What the function narrows: changes in the services it guards, bootstrap and root sessions, and
-  # anything in a release account. Within the subscription's 1024 characters
-  watched_sources = [
-    "access-analyzer", "account", "account-access", "cloudtrail", "events", "guardduty", "iam", "identitystore",
-    "kms", "lambda", "monitoring", "organizations", "s3", "sns", "sqs", "sso", "sso-directory",
-  ]
-  watched = join(" || ", concat(
-    ["($.readOnly IS FALSE && (${join(" || ", [for s in local.watched_sources : "$.eventSource = \"${s}.*\""])}))"],
-    ["($.eventSource = \"logs.*\" && ($.eventName = \"*SubscriptionFilter\" || $.eventName = \"DeleteLogGroup\"))"],
-    ["$.eventName = \"AssumeRoot\"", "($.eventName = \"AssumeRole\" && $.requestParameters.roleArn = \"*:role/OrganizationAccountAccessRole\")"],
-    ["$.userIdentity.type = \"Root\""],
-    [for id in local.release_accounts : "$.recipientAccountId = \"${id}\""],
-  ))
-}
+  # Every write, and bootstrap and root sessions: the function narrows them by what the organisation
+  # says as it runs, so a new account changes nothing here
+  watched = join(" || ", [
+    "$.readOnly IS FALSE",
+    "$.eventName = \"AssumeRoot\"",
+    "($.eventName = \"AssumeRole\" && $.requestParameters.roleArn = \"*:role/OrganizationAccountAccessRole\")",
+    "$.userIdentity.type = \"Root\"",
+  ])
 
-# Who a session's trusted identity propagation names, by name rather than ID
-data "aws_identitystore_users" "people" {
-  provider = aws.management
-
-  identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
+  environment = {
+    IDENTITY_STORE = local.identity_store
+    QUEUE          = aws_sqs_queue.tripwires.url
+    RUNS           = "https://github.com/iandrewt/homelab/actions/runs/"
+    TOPIC          = aws_sns_topic.tripwires.arn
+    TRAIL          = data.aws_cloudwatch_log_group.trail.name
+  }
 }
 
 data "archive_file" "tripwires" {
@@ -93,13 +77,27 @@ resource "aws_iam_role_policy" "tripwires" {
       },
       {
         Effect   = "Allow"
-        Action   = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:SendMessage"]
+        Action   = ["sqs:DeleteMessage", "sqs:ReceiveMessage", "sqs:SendMessage"]
         Resource = aws_sqs_queue.tripwires.arn
       },
       {
         Effect   = "Allow"
         Action   = "sns:Publish"
         Resource = aws_sns_topic.tripwires.arn
+      },
+      {
+        # Security Tooling reads them as a delegated administrator
+        Effect   = "Allow"
+        Action   = ["organizations:DescribeOrganization", "organizations:ListAccounts", "organizations:ListPolicies", "organizations:ListTargetsForPolicy"]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = "identitystore:DescribeUser"
+        Resource = [
+          "arn:aws:identitystore::${data.aws_organizations_organization.this.master_account_id}:identitystore/${local.identity_store}",
+          "arn:aws:identitystore:::user/*",
+        ]
       },
     ]
   })
@@ -112,25 +110,17 @@ resource "aws_cloudwatch_log_group" "tripwires" {
 
 resource "aws_lambda_function" "tripwires" {
   function_name = "tripwires"
-  description   = "Mails the organisation trail's changes to what bounds it, one mail per person, run or alert"
+  description   = "Queues what the organisation trail logs that changes what bounds it"
   role          = aws_iam_role.tripwires.arn
   runtime       = "python3.15"
   architectures = ["arm64"]
-  handler       = "tripwires.handler"
+  handler       = "tripwires.ingest"
   filename      = data.archive_file.tripwires.output_path
   code_sha256   = data.archive_file.tripwires.output_base64sha256
   timeout       = 60
 
   environment {
-    variables = {
-      ACCOUNTS   = jsonencode({ for slug, id in module.accounts.ids : id => slug })
-      MANAGEMENT = local.management_id
-      PEOPLE     = jsonencode({ for user in data.aws_identitystore_users.people.users : user.user_id => user.display_name })
-      QUEUE      = aws_sqs_queue.tripwires.url
-      RELEASE    = jsonencode(local.release_accounts)
-      RUNS       = "https://github.com/iandrewt/homelab/actions/runs/"
-      TOPIC      = aws_sns_topic.tripwires.arn
-    }
+    variables = local.environment
   }
 
   logging_config {
@@ -139,6 +129,54 @@ resource "aws_lambda_function" "tripwires" {
   }
 
   depends_on = [aws_iam_role_policy.tripwires]
+}
+
+resource "aws_lambda_function" "digest" {
+  function_name = "tripwires-digest"
+  description   = "Mails what the tripwires queued, one mail per person, run or alert"
+  role          = aws_iam_role.tripwires.arn
+  runtime       = "python3.15"
+  architectures = ["arm64"]
+  handler       = "tripwires.digest"
+  filename      = data.archive_file.tripwires.output_path
+  code_sha256   = data.archive_file.tripwires.output_base64sha256
+  timeout       = 120
+
+  environment {
+    variables = local.environment
+  }
+
+  logging_config {
+    log_format = "Text"
+    log_group  = aws_cloudwatch_log_group.tripwires.name
+  }
+
+  depends_on = [aws_iam_role_policy.tripwires]
+}
+
+# One drain at a time, so what one origin did, and both accounts' copies of a call between them, meet
+# in one mail: it ends well within the schedule, and the next run is its retry
+resource "aws_cloudwatch_event_rule" "tripwires" {
+  name                = "tripwires"
+  description         = "Mails what the tripwires queued"
+  schedule_expression = "rate(5 minutes)"
+}
+
+resource "aws_cloudwatch_event_target" "tripwires" {
+  rule = aws_cloudwatch_event_rule.tripwires.name
+  arn  = aws_lambda_function.digest.arn
+}
+
+resource "aws_lambda_permission" "digest" {
+  function_name = aws_lambda_function.digest.function_name
+  action        = "lambda:InvokeFunction"
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.tripwires.arn
+}
+
+resource "aws_lambda_function_event_invoke_config" "digest" {
+  function_name          = aws_lambda_function.digest.function_name
+  maximum_retry_attempts = 0
 }
 
 resource "aws_lambda_permission" "tripwires" {
@@ -157,7 +195,6 @@ resource "aws_cloudwatch_log_subscription_filter" "tripwires" {
   depends_on = [aws_lambda_permission.tripwires]
 }
 
-# Five minutes of an origin's changes are one mail
 resource "aws_sqs_queue" "tripwires" {
   name                       = "tripwires"
   visibility_timeout_seconds = 360
@@ -171,17 +208,6 @@ resource "aws_sqs_queue" "undelivered" {
   name                      = "tripwires-undelivered"
   message_retention_seconds = 1209600
   sqs_managed_sse_enabled   = true
-}
-
-resource "aws_lambda_event_source_mapping" "tripwires" {
-  function_name                      = aws_lambda_function.tripwires.arn
-  event_source_arn                   = aws_sqs_queue.tripwires.arn
-  batch_size                         = 1000
-  maximum_batching_window_in_seconds = 300
-
-  scaling_config {
-    maximum_concurrency = 2
-  }
 }
 
 resource "aws_sns_topic" "tripwires" {
@@ -204,8 +230,9 @@ check "tripwires_confirmed" {
 # The mail itself says nothing when it fails
 resource "aws_cloudwatch_metric_alarm" "tripwires" {
   for_each = {
-    failing     = { namespace = "AWS/Lambda", metric = "Errors", dimensions = { FunctionName = aws_lambda_function.tripwires.function_name } }
-    undelivered = { namespace = "AWS/SQS", metric = "ApproximateNumberOfMessagesVisible", dimensions = { QueueName = aws_sqs_queue.undelivered.name } }
+    failing     = { namespace = "AWS/Lambda", metric = "Errors", statistic = "Sum", threshold = 1, dimensions = { FunctionName = aws_lambda_function.tripwires.function_name } }
+    stalled     = { namespace = "AWS/SQS", metric = "ApproximateAgeOfOldestMessage", statistic = "Maximum", threshold = 900, dimensions = { QueueName = aws_sqs_queue.tripwires.name } }
+    undelivered = { namespace = "AWS/SQS", metric = "ApproximateNumberOfMessagesVisible", statistic = "Maximum", threshold = 1, dimensions = { QueueName = aws_sqs_queue.undelivered.name } }
   }
 
   alarm_name        = "tripwires-${each.key}"
@@ -214,10 +241,10 @@ resource "aws_cloudwatch_metric_alarm" "tripwires" {
   namespace           = each.value.namespace
   metric_name         = each.value.metric
   dimensions          = each.value.dimensions
-  statistic           = each.key == "failing" ? "Sum" : "Maximum"
+  statistic           = each.value.statistic
   period              = 300
   evaluation_periods  = 1
-  threshold           = 1
+  threshold           = each.value.threshold
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
 
@@ -264,7 +291,7 @@ resource "aws_organizations_policy" "tripwires" {
         Sid       = "FunctionIsPeoples"
         Effect    = "Deny"
         NotAction = ["lambda:Get*", "lambda:List*"]
-        Resource  = [local.tripwires_function, "${local.tripwires_function}:*"]
+        Resource  = local.tripwires_functions
         Condition = local.not_a_person
       },
       {
@@ -272,7 +299,14 @@ resource "aws_organizations_policy" "tripwires" {
         Effect    = "Deny"
         Action    = ["lambda:CreateEventSourceMapping", "lambda:DeleteEventSourceMapping", "lambda:UpdateEventSourceMapping"]
         Resource  = "*"
-        Condition = merge(local.not_a_person, { ArnLike = { "lambda:FunctionArn" = local.tripwires_function } })
+        Condition = merge(local.not_a_person, { ArnLike = { "lambda:FunctionArn" = local.tripwires_functions } })
+      },
+      {
+        Sid       = "ScheduleIsPeoples"
+        Effect    = "Deny"
+        Action    = ["events:DeleteRule", "events:DisableRule", "events:PutRule", "events:PutTargets", "events:RemoveTargets"]
+        Resource  = "arn:aws:events:*:*:rule/tripwires"
+        Condition = local.not_a_person
       },
       {
         Sid       = "QueuesArePeoples"
@@ -282,10 +316,10 @@ resource "aws_organizations_policy" "tripwires" {
         Condition = local.not_a_person
       },
       {
-        # Or a run could take its own changes off the queue before they're mailed
-        Sid       = "OnlyTheyReadTheQueue"
+        # Or a run could take its own changes off the queue before they're mailed, or forge others
+        Sid       = "OnlyTheyUseTheQueue"
         Effect    = "Deny"
-        Action    = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:ReceiveMessage"]
+        Action    = ["sqs:ChangeMessageVisibility", "sqs:DeleteMessage", "sqs:ReceiveMessage", "sqs:SendMessage"]
         Resource  = "arn:aws:sqs:*:*:tripwires*"
         Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/tripwires" } })
       },
