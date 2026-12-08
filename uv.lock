@@ -572,12 +572,12 @@ wheels = [
 
 [[package]]
 name = "onepassword-sdk"
-version = "0.4.2"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/e7/cb26b13a2ce863719d5d48993e8929fe28c450ce04044367cf45f5694d8f/onepassword_sdk-0.4.2.tar.gz", hash = "sha256:fbe98d7e16e16952d1e34d75f2674899cec91d3b26de975168a60b07dc5e6a84", size = 34545111, upload-time = "2026-10-22T20:40:27.478Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8c/71/55b441e391776ca2b9f13b6cfb7aa9bf3786ac5125a498b601efca41a2e5/onepassword_sdk-0.5.0.tar.gz", hash = "sha256:ab99aedc58fba422b4538859f9bffb19a0bb63901f615d7fa5be840860e4feb1", size = 48377647, upload-time = "2026-12-01T21:28:28.824Z" }
 
 [[package]]
 name = "packaging"
