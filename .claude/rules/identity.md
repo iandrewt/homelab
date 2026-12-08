@@ -64,8 +64,9 @@ organisation and which member administers each, which `org` applies by hand;
 `ManagementAdministrator`; and the tripwires, which mail the
 management mailbox on any change to the organisation, management's IAM or Identity Center, the
 tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
-forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. **The trail's tripwires**,
-the seed's in Security Tooling beside the trail's log group, see every account at once: a change to what
+forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. **The trail's tripwires**
+(`security/aws/tripwires`, applied by hand after `logging`, since the seed comes before any member),
+in Security Tooling beside the trail's log group, see every account at once: a change to what
 bounds the organisation or watches it waits five minutes on a queue, then mails once per origin - a person,
 by trusted identity propagation, headed by any run they activated; a run, as its receipt; AWS services -
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
@@ -85,7 +86,7 @@ request runs only once approved, whoever opens it: set by hand until
 integrations/terraform-provider-github#2108.
 **Every layer is a Terramate stack** (`stack.tm.hcl`: what it runs `after`), and CI runs the
 changed ones tagged `ci`, in Terramate's order (`terramate run --changed --tags ci`); a layer gets
-the tag once CI can reach its providers, and the seed and `security/github` never do. `tofu.yml`
+the tag once CI can reach its providers, and the seed, the tripwires and `security/github` never do. `tofu.yml`
 is two jobs: a plan, on a pull request from its own copy (`pull_request`) in no environment, which
 every role it reaches trusts only by its `pull_request` subject and the file at a pull request's merge ref, and, but in Entra, which
 matches no `actor_id`, only for your runs and Dependabot's (a fork's run gets no token), its policy read

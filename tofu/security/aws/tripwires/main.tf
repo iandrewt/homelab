@@ -1,23 +1,35 @@
-# The tripwires read the organisation trail where it lands, in Security Tooling, so they see every account
-# and region at once. The seed makes them, as bootstrap, and the Tripwires SCP keeps them a person's
-provider "aws" {
-  alias   = "security_tooling"
-  region  = "ap-southeast-2"
-  profile = "homelab-security-tooling-apply"
+module "accounts" {
+  source = "../../../modules/accounts"
 
-  default_tags {
-    tags = { managed-by = "opentofu", layer = "security/aws/seed" }
-  }
+  providers = { aws = aws.management }
 }
 
-data "aws_caller_identity" "security_tooling" {
-  provider = aws.security_tooling
+data "aws_organizations_organization" "this" {
+  provider = aws.management
 }
 
-# logging's
+data "aws_ssoadmin_instances" "this" {
+  provider = aws.management
+}
+
+locals {
+  management_id = data.aws_organizations_organization.this.master_account_id
+
+  # A person's session names Identity Center as its issuer, by trusted identity propagation, through
+  # every role it chains to; a run's names GitHub, and a service's names nothing
+  not_a_person = { StringNotEqualsIfExists = { "aws:OriginIdentity/Issuer" = one(data.aws_ssoadmin_instances.this.arns) } }
+
+  # Every change in a release account is guarded, as the seed's Release SCP makes it a person's
+  release_accounts = [
+    for slug, account in module.accounts.accounts : module.accounts.ids[slug]
+    if account.tier == "release" && contains(keys(module.accounts.ids), slug)
+  ]
+}
+
+data "aws_caller_identity" "security_tooling" {}
+
+# logging's, which this layer runs after
 data "aws_cloudwatch_log_group" "trail" {
-  provider = aws.security_tooling
-
   name = "/aws/cloudtrail/management-events"
 }
 
@@ -36,12 +48,14 @@ locals {
     ["($.eventSource = \"logs.*\" && ($.eventName = \"*SubscriptionFilter\" || $.eventName = \"DeleteLogGroup\"))"],
     ["$.eventName = \"AssumeRoot\"", "($.eventName = \"AssumeRole\" && $.requestParameters.roleArn = \"*:role/OrganizationAccountAccessRole\")"],
     ["$.userIdentity.type = \"Root\""],
-    [for id in values(local.release_accounts) : "$.recipientAccountId = \"${id}\""],
+    [for id in local.release_accounts : "$.recipientAccountId = \"${id}\""],
   ))
 }
 
 # Who a session's trusted identity propagation names, by name rather than ID
 data "aws_identitystore_users" "people" {
+  provider = aws.management
+
   identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
 }
 
@@ -52,8 +66,6 @@ data "archive_file" "tripwires" {
 }
 
 resource "aws_iam_role" "tripwires" {
-  provider = aws.security_tooling
-
   name = "tripwires"
 
   assume_role_policy = jsonencode({
@@ -68,8 +80,6 @@ resource "aws_iam_role" "tripwires" {
 }
 
 resource "aws_iam_role_policy" "tripwires" {
-  provider = aws.security_tooling
-
   role = aws_iam_role.tripwires.id
   name = "tripwires"
 
@@ -96,19 +106,15 @@ resource "aws_iam_role_policy" "tripwires" {
 }
 
 resource "aws_cloudwatch_log_group" "tripwires" {
-  provider = aws.security_tooling
-
   name              = "/aws/lambda/tripwires"
   retention_in_days = 14
 }
 
 resource "aws_lambda_function" "tripwires" {
-  provider = aws.security_tooling
-
   function_name = "tripwires"
   description   = "Mails the organisation trail's changes to what bounds it, one mail per person, run or alert"
   role          = aws_iam_role.tripwires.arn
-  runtime       = "python3.14"
+  runtime       = "python3.15"
   architectures = ["arm64"]
   handler       = "tripwires.handler"
   filename      = data.archive_file.tripwires.output_path
@@ -121,7 +127,7 @@ resource "aws_lambda_function" "tripwires" {
       MANAGEMENT = local.management_id
       PEOPLE     = jsonencode({ for user in data.aws_identitystore_users.people.users : user.user_id => user.display_name })
       QUEUE      = aws_sqs_queue.tripwires.url
-      RELEASE    = jsonencode(values(local.release_accounts))
+      RELEASE    = jsonencode(local.release_accounts)
       RUNS       = "https://github.com/iandrewt/homelab/actions/runs/"
       TOPIC      = aws_sns_topic.trail.arn
     }
@@ -136,8 +142,6 @@ resource "aws_lambda_function" "tripwires" {
 }
 
 resource "aws_lambda_permission" "tripwires" {
-  provider = aws.security_tooling
-
   function_name = aws_lambda_function.tripwires.function_name
   action        = "lambda:InvokeFunction"
   principal     = "logs.amazonaws.com"
@@ -145,8 +149,6 @@ resource "aws_lambda_permission" "tripwires" {
 }
 
 resource "aws_cloudwatch_log_subscription_filter" "tripwires" {
-  provider = aws.security_tooling
-
   name            = "tripwires"
   log_group_name  = data.aws_cloudwatch_log_group.trail.name
   filter_pattern  = "{ ${local.watched} }"
@@ -157,8 +159,6 @@ resource "aws_cloudwatch_log_subscription_filter" "tripwires" {
 
 # Five minutes of an origin's changes are one mail
 resource "aws_sqs_queue" "tripwires" {
-  provider = aws.security_tooling
-
   name                       = "tripwires"
   visibility_timeout_seconds = 360
   message_retention_seconds  = 345600
@@ -168,16 +168,12 @@ resource "aws_sqs_queue" "tripwires" {
 }
 
 resource "aws_sqs_queue" "undelivered" {
-  provider = aws.security_tooling
-
   name                      = "tripwires-undelivered"
   message_retention_seconds = 1209600
   sqs_managed_sse_enabled   = true
 }
 
 resource "aws_lambda_event_source_mapping" "tripwires" {
-  provider = aws.security_tooling
-
   function_name                      = aws_lambda_function.tripwires.arn
   event_source_arn                   = aws_sqs_queue.tripwires.arn
   batch_size                         = 1000
@@ -189,14 +185,10 @@ resource "aws_lambda_event_source_mapping" "tripwires" {
 }
 
 resource "aws_sns_topic" "trail" {
-  provider = aws.security_tooling
-
   name = "tripwires"
 }
 
 resource "aws_sns_topic_subscription" "trail" {
-  provider = aws.security_tooling
-
   topic_arn = aws_sns_topic.trail.arn
   protocol  = "email"
   endpoint  = data.aws_organizations_organization.this.master_account_email
@@ -211,7 +203,6 @@ check "trail_tripwires_confirmed" {
 
 # The mail itself says nothing when it fails
 resource "aws_cloudwatch_metric_alarm" "tripwires" {
-  provider = aws.security_tooling
   for_each = {
     failing     = { namespace = "AWS/Lambda", metric = "Errors", dimensions = { FunctionName = aws_lambda_function.tripwires.function_name } }
     undelivered = { namespace = "AWS/SQS", metric = "ApproximateNumberOfMessagesVisible", dimensions = { QueueName = aws_sqs_queue.undelivered.name } }
@@ -234,8 +225,6 @@ resource "aws_cloudwatch_metric_alarm" "tripwires" {
 }
 
 resource "aws_sns_topic_policy" "trail" {
-  provider = aws.security_tooling
-
   arn = aws_sns_topic.trail.arn
 
   policy = jsonencode({
@@ -254,6 +243,8 @@ resource "aws_sns_topic_policy" "trail" {
 # An activated run holds Security Tooling, and would silence the tripwires before anything else. What
 # they read, the trail itself, is logging's
 resource "aws_organizations_policy" "tripwires" {
+  provider = aws.management
+
   name        = "Tripwires"
   description = "What mails a change is changed by a person alone"
   type        = "SERVICE_CONTROL_POLICY"
@@ -328,6 +319,8 @@ resource "aws_organizations_policy" "tripwires" {
 }
 
 resource "aws_organizations_policy_attachment" "tripwires" {
+  provider = aws.management
+
   policy_id = aws_organizations_policy.tripwires.id
   target_id = local.security_tooling_id
 }

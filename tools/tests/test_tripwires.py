@@ -12,7 +12,7 @@ PERSON = "499e64f8-0000-0000-0000-000000000000"
 
 @pytest.fixture(scope="module")
 def tripwires():
-    path = Path(__file__).parents[2] / "tofu/security/aws/seed/tripwires.py"
+    path = Path(__file__).parents[2] / "tofu/security/aws/tripwires/tripwires.py"
     spec = importlib.util.spec_from_file_location("tripwires", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
