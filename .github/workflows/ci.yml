@@ -44,6 +44,9 @@ jobs:
       - name: validate every layer
         run: |
           set -euo pipefail
+          # One download per provider, not per layer: a slim runner's job ends at 15 minutes
+          export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/plugins"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
           for layer in $(find tofu -name tofu.tf -not -path '*/.terraform/*' -printf '%h\n' | sort); do
             echo "::group::$layer"
             if grep -q workspace_key_prefix "$layer/tofu.tf"; then
