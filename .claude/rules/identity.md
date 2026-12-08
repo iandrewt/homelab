@@ -85,6 +85,12 @@ permissions, and the environments, each limited to `main`. Its token administers
 alone, read ephemerally from `Break-glass`; nothing else holds Administration. A fork's pull
 request runs only once approved, whoever opens it: set by hand until
 integrations/terraform-provider-github#2108.
+**What a run executes is yours**: before any job takes credentials, `verify.yml` checks every commit since its
+anchor is signed by your primary key, or is Dependabot's own (signed by GitHub, and pushed by Dependabot to its
+pull request's branch, as the repository's activity says), and a tag is signed by you, wherever a token may
+federate: `main`, a tag, and `tofu.yml`'s pull requests. It and its callers are workflows, which no token
+without the `workflow` scope can change, so the `gh` token you use every day has none, and workflows reach
+`main` over SSH. Nothing lands or updates a branch through GitHub's buttons, whose commits GitHub signs.
 **Every layer is a Terramate stack** (`stack.tm.hcl`: what it runs `after`), and CI runs the
 changed ones tagged `ci`, in Terramate's order (`terramate run --changed --tags ci`); a layer gets
 the tag once CI can reach its providers, and the seed, the tripwires and `security/github` never do. `tofu.yml`

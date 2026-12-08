@@ -29,7 +29,15 @@ env:
   TF_IN_AUTOMATION: "1"
 
 jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+    permissions:
+      contents: read
+    with:
+      pull-requests: true
+
   plan:
+    needs: verify
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     environment: ${{ github.event_name != 'pull_request' && 'tofu-plan-org' || '' }}

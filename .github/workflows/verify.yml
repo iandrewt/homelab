@@ -1,0 +1,85 @@
+name: verify
+
+# What a run executes is yours: every commit since the anchor is signed by your primary key, whichever
+# subkey signs, or is Dependabot's own, which GitHub signed and Dependabot itself pushed to its pull
+# request's branch; a tag is signed by you too. A token can write anything but a workflow without the
+# workflow scope, so this and its callers are workflows, and a caller's jobs that take credentials need it.
+# It checks where GitHub's tokens may federate: main, a tag, and a pull request where its caller's may
+on:
+  workflow_call:
+    inputs:
+      pull-requests:
+        description: Whether a pull request's run takes credentials
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      # What it reaches was on main when this began; anything it doesn't is checked
+      ANCHOR: c0afa1b734ac0fcce1b024207cf9aabb40cf5bd6
+      OPERATOR: B657C0C18BB7049D0F29AD2502FEFD0A7B59B580
+      DEPENDABOT: 49699333+dependabot[bot]@users.noreply.github.com
+      # A pull request's run is of GitHub's merge, so of its head and its base
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      GH_TOKEN: ${{ github.token }}
+      QUERY: >-
+        query($owner: String!, $name: String!, $oid: GitObjectID!) {
+          repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {
+            signature { isValid wasSignedByGitHub }
+            associatedPullRequests(first: 10) { nodes { headRefName author { __typename login } headRepository { nameWithOwner } } }
+          } } }
+        }
+    steps:
+      - id: federates
+        if: >-
+          github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') ||
+          (github.event_name == 'pull_request' && inputs.pull-requests)
+        run: true
+
+      - if: steps.federates.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: every commit is yours or Dependabot's
+        if: steps.federates.outcome == 'success'
+        run: |
+          set -euo pipefail
+          GNUPGHOME=$(mktemp -d) && export GNUPGHOME
+          gpg -q --import .github/signing-key.asc
+          # Anyone can author as Dependabot, and push to its branch: only its own push of a commit counts
+          dependabots() {
+            local branch
+            branch=$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F oid="$1" -f query="$QUERY" |
+              jq -er --arg repo "$GITHUB_REPOSITORY" '.data.repository.object
+                | select(.signature.isValid and .signature.wasSignedByGitHub)
+                | first(.associatedPullRequests.nodes[]
+                    | select(.author.__typename == "Bot" and .author.login == "dependabot" and .headRepository.nameWithOwner == $repo))
+                | .headRefName') || return
+            gh api "repos/$GITHUB_REPOSITORY/activity?ref=refs/heads/$branch&per_page=100" |
+              jq -e --arg sha "$1" 'any(.[]; .after == $sha and .actor.login == "dependabot[bot]")' >/dev/null
+          }
+          refused=0
+          while IFS='|' read -r sha status primary author; do
+            [[ $status =~ ^[GU]$ && $primary == "$OPERATOR" ]] && continue
+            [[ $author == "$DEPENDABOT" ]] && dependabots "$sha" && continue
+            echo "::error::$sha is neither signed by your key nor Dependabot's own"
+            refused=1
+          done < <(git log --format='%H|%G?|%GP|%ae' "^$ANCHOR" "$HEAD_SHA" ${BASE_SHA:+"$BASE_SHA"})
+          if [[ $GITHUB_REF == refs/tags/* ]]; then
+            signer=$(git verify-tag --raw "$GITHUB_REF" 2>&1 >/dev/null | awk '$2 == "VALIDSIG" { print $NF }') || true
+            if [[ $signer != "$OPERATOR" || $(git rev-parse "$GITHUB_REF^{commit}") != "$GITHUB_SHA" ]]; then
+              echo "::error::$GITHUB_REF_NAME isn't a tag you signed of $GITHUB_SHA"
+              refused=1
+            fi
+          fi
+          exit $refused

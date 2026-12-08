@@ -47,7 +47,11 @@ jobs:
   # extension, at the version its lock holds. Anything else builds every image in images.toml, unless all it
   # changes is extensions', and checks each extension's lock still resolves over the images as it lays them
   # out, each on a runner of its image's architecture, over the one bake its architecture shares
+  verify:
+    uses: ./.github/workflows/verify.yml
+
   plan:
+    needs: verify
     runs-on: ubuntu-slim
     outputs:
       bakes: ${{ steps.plan.outputs.bakes }}
