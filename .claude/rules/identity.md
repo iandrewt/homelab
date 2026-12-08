@@ -64,7 +64,13 @@ organisation and which member administers each, which `org` applies by hand;
 `ManagementAdministrator`; and the tripwires, which mail the
 management mailbox on any change to the organisation, management's IAM or Identity Center, the
 tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
-forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. The trail is under Object Lock in `COMPLIANCE`, which no one
+forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. **The trail's tripwires**,
+the seed's in Security Tooling beside the trail's log group, see every account at once: a change to what
+bounds the organisation or watches it waits five minutes on a queue, then mails once per origin - a person,
+by trusted identity propagation, headed by any run they activated; a run, as its receipt; AWS services -
+and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
+person, as `Release` does its account's. Once they've run beside the tripwires above and `detection`'s
+Lambda, those go. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is the seed's `activate` variable, applied by hand, which writes an inline
 policy on `images-release` (which signs only through IAM, so only then, and only as its boundary
