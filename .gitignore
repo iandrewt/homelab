@@ -69,3 +69,6 @@ unifi/generated/
 
 # Claude Code, per user
 .claude/settings.local.json
+
+# 1Password's shell plugins, per directory: which of your items each reads
+.op/
