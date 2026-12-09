@@ -170,8 +170,11 @@ under `/org/activated-run`, which denies everything unless the tags (`activation
 propagation, and could gate any other role the same way. `Activate`, which account access manager
 hands `Administrators`, alone writes them: `Fixed roles` lets only bootstrap change `Activate` or
 the gate, detach it from `OrgTofuApply`, or tag `OrgTofuApply` otherwise, by any key, since a
-condition key's name ignores case, and the plan job refuses CI changing either. Management's is the
-seed's, under a boundary without `Bootstrap` or any IAM change, and `ManagementAdministrator` tags it. The Deployments SCP refuses Identity Center's sets but
+condition key's name ignores case, and the plan job refuses CI changing either. **An activation
+lasts its run**: the apply job removes the tags as it ends, however it ended, since `Fixed roles` lets
+`OrgTofuApply` untag itself, which only disarms it. Nothing can check that a run an activation names
+exists, so the tripwires' mail shows it; and any Administrator can untag a run mid-apply, which one operator accepts. Management's is the
+seed's, under a boundary without `Bootstrap` or any IAM change but clearing its own activation, and `ManagementAdministrator` tags it. The Deployments SCP refuses Identity Center's sets but
 `SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
 `TofuPlan`, `Activate`, a state role or bootstrap: the second catches a role account access manager hands out,
 the first holds without propagation.

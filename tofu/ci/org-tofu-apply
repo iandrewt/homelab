@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Runs a command as OrgTofuApply in the account a slug names, by the job's GitHub token. ACCOUNTS maps
+# every member's slug to its ID, and MANAGEMENT is management's
+set -euo pipefail
+slug=$1 session=$2
+shift 2
+token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+account=$(jq -r --arg slug "$slug" --arg management "$MANAGEMENT" '.management = $management | .[$slug]' <<< "$ACCOUNTS")
+credentials=$(aws sts assume-role-with-web-identity --role-arn "arn:aws:iam::$account:role/org/OrgTofuApply" \
+  --web-identity-token "$token" --role-session-name "$session" --query Credentials --output json)
+AWS_ACCESS_KEY_ID=$(jq -r .AccessKeyId <<< "$credentials")
+AWS_SECRET_ACCESS_KEY=$(jq -r .SecretAccessKey <<< "$credentials")
+AWS_SESSION_TOKEN=$(jq -r .SessionToken <<< "$credentials")
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+exec "$@"

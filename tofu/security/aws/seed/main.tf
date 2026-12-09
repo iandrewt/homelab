@@ -12,7 +12,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 # What the organisation's layers need in management, and nothing that could widen OrgTofuApply's own
-# reach: no IAM but reads and the account alias, no Identity Center, EventBridge or SNS, none of the
+# reach: no IAM but reads, the account alias and clearing its own activation, no Identity Center, EventBridge or SNS, none of the
 # seed's own policies, no member, which only a person enters, through bootstrap, and nothing standing
 resource "aws_iam_policy" "org_tofu_apply_boundary" {
   name = "org-tofu-apply-boundary"
@@ -49,6 +49,13 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
           "iam:DeleteAccountAlias",
         ]
         Resource = "*"
+      },
+      {
+        # A run clears its own activation once it's done: removing a tag only disarms it
+        Sid      = "Deactivation"
+        Effect   = "Allow"
+        Action   = "iam:UntagRole"
+        Resource = "arn:aws:iam::${local.management_id}:role/org/OrgTofuApply"
       },
       {
         Sid      = "Reads"

@@ -684,11 +684,21 @@ resource "aws_organizations_policy" "bootstrap_role" {
         # Any key: a condition key's name ignores case, so Activation-Run would activate a run too
         Sid      = "OnlyActivateActivates"
         Effect   = "Deny"
-        Action   = ["iam:CreateRole", "iam:TagRole", "iam:UntagRole"]
+        Action   = ["iam:CreateRole", "iam:TagRole"]
         Resource = local.org_tofu_apply
         Condition = {
           ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.activate] }
           Null       = { "aws:TagKeys" = "false" }
+        }
+      },
+      {
+        # Removing a tag only disarms it, so a run clears its own once it's done
+        Sid      = "OnlyActivateOrTheRunClears"
+        Effect   = "Deny"
+        Action   = "iam:UntagRole"
+        Resource = local.org_tofu_apply
+        Condition = {
+          ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.activate, local.org_tofu_apply] }
         }
       },
       {
