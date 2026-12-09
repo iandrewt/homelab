@@ -45,9 +45,33 @@ test_changing_the_gate_is_denied if {
 
 test_detaching_the_gate_is_denied if {
 	count(deny) == 1 with input as {"resource_changes": [{
-		"address": "module.org_tofu_apply[\"network\"].aws_iam_role_policy_attachment.this[\"activated_run\"]",
+		"address": "aws_iam_role_policy_attachment.gated",
 		"type": "aws_iam_role_policy_attachment",
-		"change": {"actions": ["delete"], "before": {"role": "OrgTofuApply", "policy_arn": "arn:aws:iam::111111111111:policy/org/activated-run"}, "after": null},
+		"change": {"actions": ["delete"], "before": {"role": "TofuApply", "policy_arn": "arn:aws:iam::111111111111:policy/org/activated-run"}, "after": null},
+	}]}
+}
+
+test_changing_who_may_assume_org_tofu_apply_is_denied if {
+	deny == {"module.org_tofu_apply[\"network\"].aws_iam_role.this changes OrgTofuApply's assume_role_policy, which only a person changes"} with input as {"resource_changes": [{
+		"address": "module.org_tofu_apply[\"network\"].aws_iam_role.this",
+		"type": "aws_iam_role",
+		"change": {
+			"actions": ["update"],
+			"before": {"path": "/org/", "name": "OrgTofuApply", "assume_role_policy": "{}", "tags": {}},
+			"after": {"path": "/org/", "name": "OrgTofuApply", "assume_role_policy": "{\"Statement\":[]}", "tags": {"a": "b"}},
+		},
+	}]}
+}
+
+test_retagging_org_tofu_apply_is_allowed if {
+	count(deny) == 0 with input as {"resource_changes": [{
+		"address": "module.org_tofu_apply[\"network\"].aws_iam_role.this",
+		"type": "aws_iam_role",
+		"change": {
+			"actions": ["update"],
+			"before": {"path": "/org/", "name": "OrgTofuApply", "assume_role_policy": "{}", "tags": {}},
+			"after": {"path": "/org/", "name": "OrgTofuApply", "assume_role_policy": "{}", "tags": {"a": "b"}},
+		},
 	}]}
 }
 

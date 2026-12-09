@@ -103,8 +103,10 @@ any other stack's are every `-apply` profile it names), and the apply job waits 
 `OrgTofuApply` answers in each, printing the activation, before it touches anything. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`,
-the gate, `TofuPlan` and the state roles unchanged, all applied by hand; nothing public; every GitHub trust pinning its
-audience, a subject in one of the repository's environments or a pull request's, and a workflow file, at a merge ref for a pull request's), and each
+the gate, `TofuPlan`, the state roles, and who may assume `OrgTofuApply`, what bounds it and what it holds unchanged,
+all applied by hand; nothing public; every GitHub trust known at plan time, pinning its audience, who ran it, a subject
+in one of the repository's environments, each by name, or a pull request's, and one workflow file at `main`, a tag, or
+a pull request's merge ref for a pull request's), and each
 policy a plan writes by Access Analyzer's `validate-policy` (`tofu/policy/validate`): an error
 or a security warning refuses it unless `accepted.json` accepts that finding there, saying why. Tools are `mise.toml`'s, and so is
 `TF_AWS_TAG_POLICY_COMPLIANCE`, so a plan fails on a resource missing a tag the organisation's

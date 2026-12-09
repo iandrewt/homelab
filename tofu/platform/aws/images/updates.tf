@@ -121,10 +121,11 @@ resource "aws_iam_role" "publish" {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           "token.actions.githubusercontent.com:sub" = [
             for e in ["image-release", "image-promote", "extension-release", "extension-promote"] :
-            "repo:${local.repository}:environment:${e}"
+            "repo:${module.github.repository}:environment:${e}"
           ]
+          "token.actions.githubusercontent.com:actor_id" = module.github.operator
         }
-        StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = "iandrewt/homelab/.github/workflows/images.yml@*" }
+        StringLike = { "token.actions.githubusercontent.com:job_workflow_ref" = module.github.release_workflow }
       }
     }]
   })
