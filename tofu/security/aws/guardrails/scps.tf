@@ -157,9 +157,10 @@ locals {
 }
 
 locals {
-  # What a workload may launch: every burstable family, which trn1 isn't, and flex. A family beyond
-  # these is a role's, under /org/, which only an activated run makes
-  workload_instance_types = ["t?.*", "t??.*", "*-flex.*"]
+  # What anyone may launch: every burstable family, which trn1 isn't, and flex. A family beyond these
+  # is a launcher's, a role under /org/, which only an activated run or bootstrap makes
+  instance_types = ["t?.*", "t??.*", "*-flex.*"]
+  launchers      = "arn:aws:iam::*:role/org/launchers/*"
 
   # What the record is read with: the trail's objects and every state
   record_keys = ["alias/cloudtrail", "alias/tofu-state"]
@@ -263,13 +264,15 @@ resource "aws_organizations_policy" "organisation" {
         Resource = "*"
       },
       {
-        Sid      = "WorkloadsLaunchSmall"
+        # Whoever asks: a person, a run, an instance or a function. Starting one covers a resize, which
+        # needs it stopped
+        Sid      = "LaunchSmall"
         Effect   = "Deny"
-        Action   = "ec2:RunInstances"
+        Action   = ["ec2:CreateFleet", "ec2:RunInstances", "ec2:StartInstances"]
         Resource = "arn:aws:ec2:*:*:instance/*"
         Condition = {
-          StringEquals  = { "aws:OriginIdentity/SubjectType" = "workload" }
-          StringNotLike = { "ec2:InstanceType" = local.workload_instance_types }
+          StringNotLike = { "ec2:InstanceType" = local.instance_types }
+          ArnNotLike    = { "aws:PrincipalArn" = local.launchers }
         }
       },
       {

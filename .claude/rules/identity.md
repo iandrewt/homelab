@@ -143,11 +143,11 @@ since `NotAction` takes no wildcard service, and anything else they read as `Tof
 the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
 blast radius**: within the SCPs and RCPs a team may do what it likes in its own. `Organisation` refuses
 every member a commitment (reservations, Savings Plans, capacity blocks, Marketplace, domain
-registration, support plans), which management buys for all of them, and a workload any instance
-but burstable or flex (`workload_instance_types`); and anyone but bootstrap disabling or deleting
+registration, support plans), which management buys for all of them, and anyone, a person or not,
+launching or starting any instance but burstable or flex (`instance_types`); and anyone but bootstrap disabling or deleting
 the trail's or state's key, moving their aliases, or writing any key policy past KMS's lockout check,
 since Object Lock keeps objects, not the key they're read with. A family beyond those, metal for CI, will be a
-role under `/org/` that `baseline` makes where an account's catalogue entry asks, exempted by its
+launcher, a role under `/org/launchers/` that `baseline` makes where an account's catalogue entry asks, exempted by its
 path, since only an activated run or bootstrap makes one there. Its roles,
 `TofuApply` included, carry `/org/tenant-boundary`, which `baseline` makes in each team-tier account
 and which allows everything until something is refused to every team; the plan job also checks a
