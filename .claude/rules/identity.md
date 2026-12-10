@@ -60,19 +60,17 @@ an Identity Center account instance; a role's trust in one is its own. **The see
 from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
 a boundary that leaves out IAM, Identity Center, EventBridge, SNS, every member, and anything that would
 outlast its run (`NothingStanding`): inviting or moving an account, or which services act across the
-organisation and which member administers each, which `org` applies by hand;
-`ManagementAdministrator`; and the tripwires, which mail the
-management mailbox on any change to the organisation, management's IAM or Identity Center, the
-tripwires themselves, the trail, or a release-tier account (whose IAM, KMS and EventBridge changes it
-forwards to management's buses), on any use of bootstrap, which is break-glass, since nothing unattended assumes it, and on any root session in a member (`AssumeRoot`), which only management may start. **The trail's tripwires**
-(`security/aws/tripwires`, applied by hand after `logging`, since the seed comes before any member),
+organisation and which member administers each, which `org` applies by hand; and
+`ManagementAdministrator`. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
 in Security Tooling beside the trail's log group, see every account at once, and read who's who
-from the organisation as they run: a change to what bounds the organisation or watches it waits five
-minutes on a queue, then mails once per origin - a person,
+from the organisation as they run. They mail the management mailbox on any change to the organisation,
+management's IAM or Identity Center, the tripwires themselves, the trail, or a release-tier account; on any
+use of bootstrap, which is break-glass, since nothing unattended assumes it; and on any root session in a
+member (`AssumeRoot`), which only management may start. EC2 holding an account to the declarative policy,
+daily in every region, is none. Each waits five minutes on a queue, then mails once per origin - a person,
 by trusted identity propagation, headed by any run they activated; a run, as its receipt; AWS services -
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
-person, as `Release` does its account's. Once they've run beside the tripwires above and `detection`'s
-Lambda, those go. The trail is under Object Lock in `COMPLIANCE`, which no one
+person, as `Release` does its account's. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run attempt**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is the seed's `activate` variable, applied by hand, which writes an inline
 policy on `images-release` (which signs only through IAM, so only then, and only as its boundary

@@ -96,29 +96,17 @@ resource "aws_sns_topic_policy" "findings" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = concat(
-      [{
-        Sid       = "EventBridgePublishes"
-        Effect    = "Allow"
-        Principal = { Service = "events.amazonaws.com" }
-        Action    = "sns:Publish"
-        Resource  = aws_sns_topic.findings[each.key].arn
-        Condition = {
-          ArnEquals = {
-            "aws:SourceArn" = [for key, rule in aws_cloudwatch_event_rule.findings : rule.arn if local.region_alerts[key].region == each.key]
-          }
+    Statement = [{
+      Sid       = "EventBridgePublishes"
+      Effect    = "Allow"
+      Principal = { Service = "events.amazonaws.com" }
+      Action    = "sns:Publish"
+      Resource  = aws_sns_topic.findings[each.key].arn
+      Condition = {
+        ArnEquals = {
+          "aws:SourceArn" = [for key, rule in aws_cloudwatch_event_rule.findings : rule.arn if local.region_alerts[key].region == each.key]
         }
-      }],
-      each.key == data.aws_region.current.region ? [{
-        Sid       = "AlarmsPublish"
-        Effect    = "Allow"
-        Principal = { Service = "cloudwatch.amazonaws.com" }
-        Action    = "sns:Publish"
-        Resource  = aws_sns_topic.findings[each.key].arn
-        Condition = {
-          ArnEquals = { "aws:SourceArn" = aws_cloudwatch_metric_alarm.undelivered.arn }
-        }
-      }] : [],
-    )
+      }
+    }]
   })
 }

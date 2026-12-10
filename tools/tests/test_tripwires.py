@@ -48,6 +48,13 @@ def test_reads_and_sign_ins_are_not_changes(tripwires):
     assert tripwires.guarded(event("CreateAccountAssignment", "sso"))
 
 
+def test_ec2_holding_a_release_account_to_the_declarative_policy_is_not_mailed(tripwires, monkeypatch):
+    monkeypatch.setitem(tripwires._organisation, "release", {IDENTITY})
+    assert not tripwires.guarded(event("ImageBlockPublicAccessUpdated", "ec2", IDENTITY, eventType="AwsServiceEvent",
+                                       serviceEventDetails={"managedBy": "declarative-policy"}))
+    assert tripwires.guarded(event("DisableImageBlockPublicAccess", "ec2", IDENTITY))
+
+
 def test_a_persons_sessions_are_one_mail_headed_by_what_they_activated(tripwires):
     records = [
         event("TagRole", "iam", identity=person("Activate"),

@@ -114,3 +114,28 @@ resource "aws_accessanalyzer_archive_rule" "identity_center" {
     contains = [":saml-provider/AWSSSO_"]
   }
 }
+
+# Access Analyzer reads no OIDC claim, so every role trusting GitHub's provider would be a finding,
+# again whenever it's tagged. The Federation RCP holds them to this repository's workflows
+resource "aws_accessanalyzer_archive_rule" "github" {
+  for_each = local.regions
+
+  region        = each.key
+  analyzer_name = aws_accessanalyzer_analyzer.organisation[each.key].analyzer_name
+  rule_name     = "github"
+
+  filter {
+    criteria = "resourceType"
+    eq       = ["AWS::IAM::Role"]
+  }
+
+  filter {
+    criteria = "isPublic"
+    eq       = ["false"]
+  }
+
+  filter {
+    criteria = "principal.Federated"
+    contains = [":oidc-provider/token.actions.githubusercontent.com"]
+  }
+}

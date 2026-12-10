@@ -2,14 +2,14 @@
 
 Every change to an account is Tofu's, through CI. This page is for when that path is broken: a
 member locked out of its roles, a resource policy nobody can edit, or Identity Center or Entra
-down. Each path starts in management, and each is mailed to the management mailbox by a
-tripwire.
+down. Each path starts in management, and the tripwires mail each step to the management
+mailbox, as an alert where no person is named.
 
-| Situation | Path | Mailed by |
+| Situation | Path | Mailed as |
 | --- | --- | --- |
-| Identity Center works | `ManagementAdministrator`, then bootstrap in the member | the `bootstrap` tripwire |
-| a task only root can do | management's root, then a root session in the member | the `root` tripwire |
-| Identity Center or Entra is down | management's root, then a break-glass user, then bootstrap | the `iam` tripwire |
+| Identity Center works | `ManagementAdministrator`, then bootstrap in the member | yours, assuming bootstrap |
+| a task only root can do | management's root, then a root session in the member | root's, then `AssumeRoot` |
+| Identity Center or Entra is down | management's root, then a break-glass user, then bootstrap | root's, then bootstrap by no person |
 
 Bootstrap is `OrganizationAccountAccessRole`, which every member has and which trusts only
 management.

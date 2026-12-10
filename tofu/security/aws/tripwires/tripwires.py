@@ -42,8 +42,8 @@ BUCKETS = {
     "DeleteBucketPolicy", "DeleteBucketPublicAccessBlock", "PutBucketObjectLockConfiguration",
     "PutBucketPolicy", "PutBucketPublicAccessBlock", "PutBucketVersioning",
 }
-# Its own resources, and what it replaces until that's gone
-OWN = ("tripwires", "guardrails", "findings")
+# Its own resources, and the findings' mail
+OWN = ("tripwires", "findings")
 
 # Every change in these services is to what bounds the organisation or watches it
 WHOLE = {
@@ -106,6 +106,9 @@ def is_change(record: dict) -> bool:
 def guarded(record: dict) -> bool:
     source, name = record.get("eventSource", ""), record.get("eventName", "")
     identity = record.get("userIdentity", {})
+    # EC2 holding an account to the organisation's declarative policy, every region, daily: only the policy changes it
+    if (record.get("serviceEventDetails") or {}).get("managedBy") == "declarative-policy":
+        return False
     if identity.get("type") == "Root" and not identity.get("invokedBy") and record.get("eventType") != "AwsServiceEvent":
         return True
     if source == "sts.amazonaws.com":
