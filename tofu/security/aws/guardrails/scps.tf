@@ -2,13 +2,12 @@ locals {
   bootstrap_role = "arn:aws:iam::*:role/OrganizationAccountAccessRole"
   org_tofu_apply = "arn:aws:iam::*:role/org/OrgTofuApply"
 
-  # Allowed in every region: services with no regional resources of their own, and allow
-  # inspecting resources in denied regions
+  # Allowed in every region: services with no regional resources of their own, and those that join
+  # networks where they are, since a connection or core network can't be held in Australia
   anywhere = [
     "access-analyzer:*",
     "account:*",
     "artifact:*",
-    "autoscaling:Describe*",
     "aws-marketplace-management:*",
     "aws-marketplace:*",
     "aws-portal:*",
@@ -23,32 +22,26 @@ locals {
     "chatbot:*",
     "cloudfront-keyvaluestore:*",
     "cloudfront:*",
-    "cloudtrail:Describe*",
-    "cloudtrail:Get*",
-    "cloudtrail:List*",
-    "cloudtrail:LookupEvents",
     "compute-optimizer:*",
     "consoleapp:*",
     "consolidatedbilling:*",
     "cost-optimization-hub:*",
     "cur:*",
-    "ec2:Describe*",
-    "ecs:List*",
+    "directconnect:*",
     "freetier:*",
     "globalaccelerator:*",
     "health:*",
     "iam:*",
+    "interconnect:*",
     "invoicing:*",
     "networkmanager:*",
     "notifications-contacts:*",
     "notifications:*",
     "organizations:*",
-    "outposts:List*",
     "payments:*",
     "pricing:*",
     "pricingplanmanager:*",
     "purchase-orders:*",
-    "rds:Describe*",
     "route53-recovery-cluster:*",
     "route53-recovery-control-config:*",
     "route53-recovery-readiness:*",
@@ -74,20 +67,19 @@ locals {
     "waf:*",
   ]
 
-  # Regional services that global ones depend on, allowed in the one region they have to be in.
-  pinned = {
-    "us-east-1" = [
-      "acm:*",
-      "cloudwatch:*",
-      "ecr-public:*",
-      "events:*",
-      "fms:*",
-      "kms:*",
-      "logs:*",
-      "sns:*",
-      "wafv2:*",
-    ]
-  }
+  # Regional services that global ones depend on, allowed in the regions they have to be in: us-east-1
+  # for what's global, and us-west-2 for Network Manager's events and metrics. Disjoint, since each
+  # group's statement refuses its actions everywhere else
+  pinned = [
+    {
+      regions = ["us-east-1", "us-west-2"]
+      actions = ["cloudwatch:*", "events:*", "logs:*"]
+    },
+    {
+      regions = ["us-east-1"]
+      actions = ["acm:*", "ecr-public:*", "fms:*", "kms:*", "sns:*", "wafv2:*"]
+    },
+  ]
 
   # What a person may be in Deployments: a reader, the account's TofuPlan, their team's state role,
   # Activate, or bootstrap, which a person reaches by hand
@@ -561,6 +553,7 @@ resource "aws_organizations_policy" "data_perimeter" {
         Condition = { StringEquals = { "lambda:FunctionUrlAuthType" = "NONE" } }
       },
       {
+        # But in the lab, where joining is what's being tried
         Sid    = "JoiningIsThePlatforms"
         Effect = "Deny"
         Action = [
@@ -573,8 +566,11 @@ resource "aws_organizations_policy" "data_perimeter" {
           "route53:AssociateVPCWithHostedZone",
           "route53:CreateVPCAssociationAuthorization",
         ]
-        Resource  = "*"
-        Condition = { ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }
+        Resource = "*"
+        Condition = {
+          ArnNotLike                   = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] }
+          "ForAllValues:StringNotLike" = { "aws:PrincipalOrgPaths" = "${local.organization_id}/${local.root_id}/${local.ou_ids["Sandbox"]}/*" }
+        }
       },
       {
         # A write to a bucket outside the organisation, any account's or none's, is data leaving
@@ -588,10 +584,16 @@ resource "aws_organizations_policy" "data_perimeter" {
   })
 }
 
-# baseline deletes every region's default VPC through the bootstrap role or OrgTofuApply, and plans
-# it as TofuPlan, which reads alone; only bootstrap and an activated run can change them
+# Data is written only in Australia, and read beyond it only to find what shouldn't be there: baseline
+# deletes every region's default VPC through the bootstrap role or OrgTofuApply, and plans it as
+# TofuPlan, which reads alone, as SecurityAudit does
 locals {
-  everywhere = [local.bootstrap_role, local.org_tofu_apply, "arn:aws:iam::*:role/org/TofuPlan"]
+  everywhere = [
+    local.bootstrap_role,
+    local.org_tofu_apply,
+    "arn:aws:iam::*:role/org/TofuPlan",
+    "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_SecurityAudit_*",
+  ]
 }
 
 resource "aws_organizations_policy" "regions" {
@@ -604,20 +606,20 @@ resource "aws_organizations_policy" "regions" {
       [{
         Sid       = "OnlyTheseRegions"
         Effect    = "Deny"
-        NotAction = concat(local.anywhere, flatten(values(local.pinned)))
+        NotAction = concat(local.anywhere, flatten(local.pinned[*].actions))
         Resource  = "*"
         Condition = {
           StringNotEquals = { "aws:RequestedRegion" = local.regions }
           ArnNotLike      = { "aws:PrincipalArn" = local.everywhere }
         }
       }],
-      [for region, actions in local.pinned : {
-        Sid      = "PinnedTo${replace(title(replace(region, "-", " ")), " ", "")}"
+      [for pin in local.pinned : {
+        Sid      = "PinnedTo${join("", [for region in pin.regions : replace(title(replace(region, "-", " ")), " ", "")])}"
         Effect   = "Deny"
-        Action   = actions
+        Action   = pin.actions
         Resource = "*"
         Condition = {
-          StringNotEquals = { "aws:RequestedRegion" = concat(local.regions, [region]) }
+          StringNotEquals = { "aws:RequestedRegion" = concat(local.regions, pin.regions) }
           ArnNotLike      = { "aws:PrincipalArn" = local.everywhere }
         }
       }],

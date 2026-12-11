@@ -118,7 +118,12 @@ services whose resource policies can grant outside (`perimeter_services`): only 
 principals, and services only acting for it. And the `Data perimeter` SCP: no share outside, by RAM
 or a service's own; a KMS grant only for an AWS resource; no unauthenticated function URL; no S3
 write to a bucket outside the organisation; peering, endpoint services and private zone
-associations only the platform's, as an activated run.
+associations only the platform's, as an activated run, or anyone's in Sandbox. **Data stays in
+Australia**: the `Regions` SCP refuses anything outside `modules/regions` but services with no regional
+home, those joining networks where they are (Direct Connect, Interconnect, Network Manager), and what
+those need where they must be (`pinned`: us-east-1 for what's global, us-west-2 for Network Manager's
+events). Only `SecurityAudit`, `TofuPlan`, bootstrap and an activated run reach further, to find and
+remove what shouldn't be there.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
 Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which
