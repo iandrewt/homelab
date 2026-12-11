@@ -100,7 +100,8 @@ resource "aws_iam_role_policy" "activate" {
   })
 }
 
-# Everything, until something is refused to every team: then tightening it is one policy
+# Everything but escaping it: a role is made or changed only under it, and nothing removes it, so
+# nothing a team's role makes outlasts it with more than a team may hold
 resource "aws_iam_policy" "tenant_boundary" {
   for_each = local.team_tier
   provider = aws.account[each.key]
@@ -110,13 +111,112 @@ resource "aws_iam_policy" "tenant_boundary" {
   description = "What a team's roles can never exceed"
 
   policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "*", Resource = "*" }]
+    Version = "2012-10-17"
+    Statement = [
+      { Sid = "Everything", Effect = "Allow", Action = "*", Resource = "*" },
+      {
+        Sid    = "RolesAreBounded"
+        Effect = "Deny"
+        Action = [
+          "iam:AttachRolePolicy",
+          "iam:CreateRole",
+          "iam:DeleteRolePolicy",
+          "iam:DetachRolePolicy",
+          "iam:PutRolePermissionsBoundary",
+          "iam:PutRolePolicy",
+        ]
+        Resource  = "*"
+        Condition = { StringNotEquals = { "iam:PermissionsBoundary" = "arn:aws:iam::$${aws:PrincipalAccount}:policy/org/tenant-boundary" } }
+      },
+      { Sid = "BoundariesStay", Effect = "Deny", Action = "iam:DeleteRolePermissionsBoundary", Resource = "*" },
+    ]
   })
 }
 
-# CI's alone: a person applies only by break-glass, through bootstrap. Anything a team-tier account
-# holds is inside the SCPs, so within them it administers the account
+locals {
+  # The organisation's, which a team's applies read but never change; IAM is theirs for their own
+  # roles alone, which the boundary keeps under it
+  withheld = [
+    "access-analyzer:*",
+    "account:*",
+    "aws-portal:*",
+    "billing:*",
+    "budgets:*",
+    "ce:*",
+    "cloudtrail:*",
+    "config:*",
+    "consolidatedbilling:*",
+    "controltower:*",
+    "cur:*",
+    "detective:*",
+    "fms:*",
+    "freetier:*",
+    "guardduty:*",
+    "iam:*",
+    "identitystore:*",
+    "inspector2:*",
+    "invoicing:*",
+    "macie2:*",
+    "organizations:*",
+    "payments:*",
+    "purchase-orders:*",
+    "ram:*",
+    "savingsplans:*",
+    "securityhub:*",
+    "sso-directory:*",
+    "sso:*",
+    "tax:*",
+  ]
+  teams_iam = [
+    "iam:AddRoleToInstanceProfile",
+    "iam:AttachRolePolicy",
+    "iam:CreateInstanceProfile",
+    "iam:CreatePolicy",
+    "iam:CreatePolicyVersion",
+    "iam:CreateRole",
+    "iam:CreateServiceLinkedRole",
+    "iam:DeleteInstanceProfile",
+    "iam:DeletePolicy",
+    "iam:DeletePolicyVersion",
+    "iam:DeleteRole",
+    "iam:DeleteRolePolicy",
+    "iam:DeleteServiceLinkedRole",
+    "iam:DetachRolePolicy",
+    "iam:PassRole",
+    "iam:PutRolePermissionsBoundary",
+    "iam:PutRolePolicy",
+    "iam:RemoveRoleFromInstanceProfile",
+    "iam:SetDefaultPolicyVersion",
+    "iam:TagInstanceProfile",
+    "iam:TagPolicy",
+    "iam:TagRole",
+    "iam:UntagInstanceProfile",
+    "iam:UntagPolicy",
+    "iam:UntagRole",
+    "iam:UpdateAssumeRolePolicy",
+    "iam:UpdateRole",
+    "iam:UpdateRoleDescription",
+  ]
+}
+
+resource "aws_iam_policy" "tofu_apply" {
+  for_each = local.team_tier
+  provider = aws.account[each.key]
+
+  name        = "tofu-apply"
+  path        = "/org/"
+  description = "What a team's applies may change"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Sid = "AllButTheOrganisations", Effect = "Allow", NotAction = local.withheld, Resource = "*" },
+      { Sid = "TheirOwnRoles", Effect = "Allow", Action = local.teams_iam, Resource = "*" },
+    ]
+  })
+}
+
+# CI's alone: a person applies only by break-glass, through bootstrap
 resource "aws_iam_role" "tofu_apply" {
   for_each = local.team_tier
   provider = aws.account[each.key]
@@ -144,10 +244,10 @@ resource "aws_iam_role" "tofu_apply" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "tofu_apply" {
+resource "aws_iam_role_policy_attachments_exclusive" "tofu_apply" {
   for_each = local.team_tier
   provider = aws.account[each.key]
 
-  role       = aws_iam_role.tofu_apply[each.key].name
-  policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
+  role_name   = aws_iam_role.tofu_apply[each.key].name
+  policy_arns = [aws_iam_policy.tofu_apply[each.key].arn, "arn:aws:iam::aws:policy/ReadOnlyAccess"]
 }

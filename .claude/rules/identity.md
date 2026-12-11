@@ -168,7 +168,10 @@ since Object Lock keeps objects, not the key they're read with. A family beyond 
 launcher, a role under `/org/launchers/` that `baseline` makes where an account's catalogue entry asks, exempted by its
 path, since only an activated run or bootstrap makes one there. Its roles,
 `TofuApply` included, carry `/org/tenant-boundary`, which `baseline` makes in each team-tier account
-and which allows everything until something is refused to every team; the plan job also checks a
+and which allows everything but escaping it: IAM makes or changes a role only under it, and nothing
+removes it, so a team's role may be wider than `TofuApply` but never outlasts it unbounded. `TofuApply`
+itself holds `ReadOnlyAccess` and `/org/tofu-apply`, the same in every account: everything but the
+organisation's services (`withheld`), and of IAM only what a team's own roles need. The plan job also checks a
 stack applying to one against `tofu/policy/tenant.rego`: each role bounded, nothing allowing
 everything or by `NotAction`, no trust in management. Its near-admin waits for the broker to elevate it, by a fresh
 factor and no second approver; bootstrap stays break-glass.
