@@ -7,3 +7,7 @@ terramate = "0.17.4"
 [env]
 # A plan fails on a resource missing a tag the organisation's tag policy requires
 TF_AWS_TAG_POLICY_COMPLIANCE = "error"
+
+[settings]
+# Only what mise.lock names, from its URL, by its checksum
+locked = true
