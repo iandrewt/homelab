@@ -34,7 +34,8 @@ resource "aws_iam_role" "budget_actions" {
       Action    = "sts:AssumeRole"
       Condition = {
         StringEquals = { "aws:SourceAccount" = local.management_id }
-        ArnLike      = { "aws:SourceArn" = "arn:aws:budgets::${local.management_id}:budget/Sandbox/action/*" }
+        # As AWS documents it, which Budgets checks when an action is made: only management makes a budget
+        ArnLike = { "aws:SourceArn" = "arn:aws:budgets::${local.management_id}:budget/*" }
       }
     }]
   })
