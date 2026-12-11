@@ -208,7 +208,8 @@ may be what, so no policy lists the roles; bootstrap's own trust, which no one c
 the Deployments SCP keep the organisation's own out of reach. A person reaches them through
 its portal, or the CLI: `homelab aws profiles` writes a profile per role, whose `credential_process`
 fetches it from AAM's runtime API with the `homelab` sso-session's token, so one `aws sso login`
-serves every role, and no profile chains. The guardrails deny `aws login`, whose sessions refresh
+serves every role, and no profile chains. That's `aws_credentials.py`, standard library only, which
+`profiles` copies out of the repository and runs with `python -I`, so no dependency runs with the token. The guardrails deny `aws login`, whose sessions refresh
 without asking AAM, so outlive revoking. A role it hands out trusts it by `aws:SourceArn`, with
 `sts:TagSession`, since it tags each session with any `AccessControl` claim Entra sends; a session
 tag outranks a role's, so a state role's policy names its team.

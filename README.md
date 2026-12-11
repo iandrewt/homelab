@@ -134,7 +134,10 @@ A layer names its account by profile too, a different one to plan and to apply
 
 Locally, account access manager hands you the roles CI uses: `uv run homelab aws profiles`
 writes a profile for each you're entitled to (every `-plan` and `-activate`, your teams'
-`homelab-state-<team>`), fetched from one `aws sso login`. Management's and every `-apply` are
+`homelab-state-<team>`), fetched from one `aws sso login`. Each runs
+`~/.local/share/homelab/aws-credentials.py` with `python -I`: a copy of
+`tools/src/homelab/aws_credentials.py`, standard library only, so nothing `uv sync` installs runs
+with your token. It changes only when you run `profiles` again. Management's and every `-apply` are
 `ManagementAdministrator`'s:
 
 ```ini
