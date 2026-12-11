@@ -177,7 +177,8 @@ jobs:
           name: plans
           path: ${{ runner.temp }}
 
-      - run: tar -xf "$RUNNER_TEMP/plans.tar"
+      # The plans alone: activate is the plan job's list, and an untracked file stops Terramate
+      - run: tar -xf "$RUNNER_TEMP/plans.tar" --exclude=activate
 
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
