@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from . import aws, bootstrap, dns, fleet, image, netbox, pins, schema, secrets, unifi
+from . import activate, aws, bootstrap, dns, fleet, image, netbox, pins, schema, secrets, unifi
 from .bootstrap.shell import BootstrapError
 from .model import load
 from .render import firewall, frr, seed
@@ -42,6 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     network_config.set_defaults(run=_network_config)
 
+    activate.register(subparsers)
     aws.register(subparsers)
     dns.register(subparsers)
     fleet.register(subparsers)

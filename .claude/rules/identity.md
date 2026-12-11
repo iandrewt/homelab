@@ -98,7 +98,9 @@ script run`): `tofu/scripts.tm.hcl`'s, or a variant from `tofu/ci/` a subtree im
 plan job checks every plan against `main`'s policy and lists the accounts its kept plans change
 (`baseline`'s plan script writes its own, `tfplan.accounts`, from the slug keying each resource;
 any other stack's are every `-apply` profile it names), and the apply job waits until
-`OrgTofuApply` answers in each, printing the activation, before it touches anything. A later stack's
+`OrgTofuApply` answers in each, printing only the run, before it touches anything: `homelab activate`
+renders the run's plans artifact with your own `tofu` at its commit, and tags each account its `activate`
+names once you agree. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`,
 the gate, `TofuPlan`, the state roles, and who may assume `OrgTofuApply`, what bounds it and what it holds unchanged,

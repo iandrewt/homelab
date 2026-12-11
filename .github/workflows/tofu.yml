@@ -138,9 +138,13 @@ jobs:
           fi
           exit $refused
 
-      # Encrypted with the state key
+      # Encrypted with the state key, with the accounts their activation needs, which homelab activate reads
       - if: github.event_name != 'pull_request' && steps.check.outputs.changes
-        run: find tofu -name tfplan -not -path '*/.terraform/*' -print0 | tar --null -cf "$RUNNER_TEMP/plans.tar" -T -
+        run: |
+          sort -u "$RUNNER_TEMP/activate" > activate
+          { find tofu -name tfplan -not -path '*/.terraform/*' -print0; printf 'activate\0'; } |
+            tar --null -cf "$RUNNER_TEMP/plans.tar" -T -
+          echo "Plans sha256:$(sha256sum "$RUNNER_TEMP/plans.tar" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
 
       - if: github.event_name != 'pull_request' && steps.check.outputs.changes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -182,13 +186,11 @@ jobs:
           cache: false
 
       # OrgTofuApply holds nothing until its tags name this run and attempt: each account the plans
-      # change answers a read once they do
+      # change answers a read once they do. Only the run is printed, never anything the plan job wrote
       - name: activation
         if: env.ACTIVATE
         run: |
-          profiles=$(for slug in $ACTIVATE; do
-              if [[ $slug == management ]]; then echo homelab-management; else echo "homelab-$slug-activate"; fi; done | xargs)
-          echo "::notice title=Activate::Read this run's plans, then: printf '%s\n' $profiles | xargs -I{} aws iam tag-role --profile {} --role-name OrgTofuApply --tags Key=activation-run,Value=$GITHUB_RUN_ID Key=activation-attempt,Value=$GITHUB_RUN_ATTEMPT"
+          echo "::notice title=Activate::Run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT: uv run homelab activate $GITHUB_RUN_ID"
           waiting=$ACTIVATE
           for _ in $(seq 60); do
             unactivated=

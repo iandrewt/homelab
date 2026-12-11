@@ -164,18 +164,18 @@ bootstrap, which mails.
 
 Applies are CI's, but for the release tier, a new account's first `baseline`, and the seed: an
 `-apply` profile here is break-glass. An org-tier apply waits for you to activate its run once
-you've read its plan: the apply job's annotation names the accounts its plans change, and tags
-`OrgTofuApply` in each with the run and its attempt, as `Activate`, or `ManagementAdministrator`
-in management:
+you've read its plans, which the apply job's notice names:
 
 ```
-printf '%s\n' homelab-management homelab-network-activate | xargs -I{} aws iam tag-role --profile {} \
-  --role-name OrgTofuApply --tags Key=activation-run,Value=<run id> Key=activation-attempt,Value=<attempt>
+uv run homelab activate <run id>
 ```
 
-A later run never matches, so nothing closes it. A release is still the seed's:
-`tofu -chdir=tofu/security/aws/seed apply -var 'activate={release="<run id>"}'`, and applying it
-without closes it. CI writes the same profile names from its OIDC token, so the layers don't
+It downloads the run's plans artifact, the one the apply job takes, renders each plan with your
+own `tofu` at the run's commit, and lists the accounts they change. Once you agree, it tags
+`OrgTofuApply` in each with the run and its attempt, as `Activate`, or `ManagementAdministrator` in
+management; the run clears them as it ends. A release is still the seed's:
+`tofu -chdir=tofu/security/aws/seed apply -var 'activate={release={run="<run id>",attempt="<attempt>"}}'`,
+and applying it without closes it. CI writes the same profile names from its OIDC token, so the layers don't
 change. The 1Password provider reads every other secret.
 
 **A new account** is a file in `tofu/platform/aws/accounts/`, then:

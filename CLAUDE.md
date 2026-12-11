@@ -311,6 +311,7 @@ uv run homelab dns plan           # what octoDNS would change, and a checksum
 uv run homelab dns apply <sum>    # apply that plan, only if it still matches
 uv run homelab pin ssh <host>     # record a host's key once it's checked, with your own token
 uv run homelab aws profiles       # a profile for every role account access manager gives you
+uv run homelab activate <run>     # render an org-tier run's plans yourself, then activate it
 uv run homelab unifi apply <site> <step>   # a step of the firewall, dry-run until --apply
 uv run pytest
 
