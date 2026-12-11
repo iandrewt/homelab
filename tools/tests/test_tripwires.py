@@ -75,11 +75,13 @@ def test_a_run_is_its_receipt_but_never_through_bootstrap(tripwires):
         event("CreateAccountAssignment", "sso", identity=elsewhere),
         event("AssumeRole", "sts", IDENTITY, identity=run("OrgTofuApply"),
               request={"roleArn": f"arn:aws:iam::{IDENTITY}:role/OrganizationAccountAccessRole"}),
+        event("UntagRole", "iam", identity=run("OrgTofuApply", "47982354701-1-deactivation"),
+              request={"roleName": "OrgTofuApply", "tagKeys": ["activation-run", "activation-attempt"]}),
     ]
     subjects = sorted(subject for subject, _ in tripwires.mails(records))
     assert subjects == [
         "Tripwires: ALERT 1 changes by OrgTofuApply/47982354701-1 in identity",
-        "Tripwires: run 47982354701: 2 changes in management",
+        "Tripwires: run 47982354701: 3 changes in management",
     ]
 
 

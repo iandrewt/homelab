@@ -185,7 +185,7 @@ def origin(record: dict) -> tuple[str, str]:
     if bootstrap(record):
         # Nothing unattended uses it
         return "alert", principal(record)
-    if identity.get("type") in {"AssumedRole", "AWSAccount"} and re.fullmatch(r"\d+-\d+", session) and ":role/aws-service-role/" not in issuer:
+    if identity.get("type") in {"AssumedRole", "AWSAccount"} and re.fullmatch(r"\d+-\d+(?:-[a-z]+)?", session) and ":role/aws-service-role/" not in issuer:
         return "run", session.split("-")[0]
     if (identity.get("type") == "AWSService" or identity.get("invokedBy") or record.get("eventType") == "AwsServiceEvent"
             or ":role/aws-service-role/" in issuer):
