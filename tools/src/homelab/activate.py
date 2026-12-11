@@ -100,11 +100,11 @@ class GitHub:
         self.token = token
 
     def run(self, run_id: int) -> dict:
-        """The run, refused unless it's tofu.yml's on main, from a push, and not finished."""
+        """The run, refused unless it's tofu.yml's on main, pushed or dispatched, and not finished."""
         run = json.load(self._get(f"/repos/{self.repository}/actions/runs/{run_id}"))
-        wanted = {"path": WORKFLOW, "event": "push", "head_branch": "main"}
-        if wrong := {k: run.get(k) for k, v in wanted.items() if run.get(k) != v}:
-            raise ActivationError(f"run {run_id} isn't tofu.yml's on a push to main: {wrong}")
+        wanted = {"path": {WORKFLOW}, "event": {"push", "workflow_dispatch"}, "head_branch": {"main"}}
+        if wrong := {k: run.get(k) for k, v in wanted.items() if run.get(k) not in v}:
+            raise ActivationError(f"run {run_id} isn't tofu.yml's on main, pushed or dispatched: {wrong}")
         if run["status"] == "completed":
             raise ActivationError(f"run {run_id} has finished: {run['conclusion']}")
         return run
