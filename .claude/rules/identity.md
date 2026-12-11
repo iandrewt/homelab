@@ -100,7 +100,8 @@ plan job checks every plan against `main`'s policy and lists the accounts its ke
 any other stack's are every `-apply` profile it names), and the apply job waits until
 `OrgTofuApply` answers in each, printing only the run, before it touches anything: `homelab activate`
 renders the run's plans artifact with your own `tofu` at its commit, and tags each account its `activate`
-names once you agree. A later stack's
+names once you agree, with the artifact's sha256 too (`activation-plans`), which the apply job ends the run
+on unless it's its own: AWS can't see a plan, so only the run checks that it applies what you read. A later stack's
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`,
 the gate, `TofuPlan`, the state roles, and who may assume `OrgTofuApply`, what bounds it and what it holds unchanged,

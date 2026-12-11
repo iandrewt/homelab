@@ -186,17 +186,27 @@ jobs:
           cache: false
 
       # OrgTofuApply holds nothing until its tags name this run and attempt: each account the plans
-      # change answers a read once they do. Only the run is printed, never anything the plan job wrote
+      # change answers a read once they do. Only the run is printed, never anything the plan job wrote.
+      # Each must name the plans you rendered, or the run ends, disarming them
       - name: activation
         if: env.ACTIVATE
         run: |
           echo "::notice title=Activate::Run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT: uv run homelab activate $GITHUB_RUN_ID"
+          plans=$(sha256sum "$RUNNER_TEMP/plans.tar" | cut -d' ' -f1)
           waiting=$ACTIVATE
           for _ in $(seq 60); do
             unactivated=
             for slug in $waiting; do
-              tofu/ci/org-tofu-apply "$slug" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-activation" \
-                aws iam get-role --role-name OrgTofuApply >/dev/null 2>&1 || unactivated+=" $slug"
+              if activated=$(tofu/ci/org-tofu-apply "$slug" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-activation" \
+                  aws iam get-role --role-name OrgTofuApply --output text \
+                  --query "Role.Tags[?Key=='activation-plans'].Value | [0]" 2>/dev/null); then
+                if [[ $activated != "$plans" ]]; then
+                  echo "::error title=$slug::Activated for plans sha256:$activated, not this run's sha256:$plans"
+                  exit 1
+                fi
+              else
+                unactivated+=" $slug"
+              fi
             done
             [[ -z $unactivated ]] && exit 0
             waiting=$unactivated
@@ -244,6 +254,6 @@ jobs:
         run: |
           for slug in $ACTIVATE; do
             tofu/ci/org-tofu-apply "$slug" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-deactivation" \
-              aws iam untag-role --role-name OrgTofuApply --tag-keys activation-run activation-attempt ||
+              aws iam untag-role --role-name OrgTofuApply --tag-keys activation-run activation-attempt activation-plans ||
               echo "::warning title=$slug::OrgTofuApply may still be armed for this run: untag it as Activate"
           done

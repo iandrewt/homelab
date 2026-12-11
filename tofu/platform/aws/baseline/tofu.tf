@@ -61,6 +61,6 @@ provider "aws" {
 
   # Activate's, on OrgTofuApply, which only it may change
   ignore_tags {
-    keys = ["activation-run", "activation-attempt"]
+    keys = ["activation-run", "activation-attempt", "activation-plans"]
   }
 }

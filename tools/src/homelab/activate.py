@@ -1,7 +1,7 @@
 """Activates an org-tier apply once you've read its plans: each rendered here, by your own tofu at the
 run's commit, from the plans artifact the apply job takes, never from what the run printed. OrgTofuApply
-in each account they change is then tagged with the run and its attempt, as Activate, or as
-ManagementAdministrator in management.
+in each account they change is then tagged with the run, its attempt and the artifact's digest, which
+the apply job refuses to differ from its own, as Activate, or as ManagementAdministrator in management.
 
 The artifact is read with a GitHub token from 1Password (GITHUB_TOKEN_REF) that can read Actions.
 """
@@ -71,6 +71,7 @@ def _activate(args) -> int:
             Session(profile=profile).create_client("iam").tag_role(RoleName="OrgTofuApply", Tags=[
                 {"Key": "activation-run", "Value": str(args.run_id)},
                 {"Key": "activation-attempt", "Value": str(run["run_attempt"])},
+                {"Key": "activation-plans", "Value": digest},
             ])
             print(f"activated {slug}")
         except (BotoCoreError, ClientError) as failure:

@@ -172,8 +172,9 @@ uv run homelab activate <run id>
 
 It downloads the run's plans artifact, the one the apply job takes, renders each plan with your
 own `tofu` at the run's commit, and lists the accounts they change. Once you agree, it tags
-`OrgTofuApply` in each with the run and its attempt, as `Activate`, or `ManagementAdministrator` in
-management; the run clears them as it ends. A release is still the seed's:
+`OrgTofuApply` in each with the run, its attempt and the artifact's sha256, as `Activate`, or
+`ManagementAdministrator` in management. The run refuses to apply plans whose digest isn't the one
+you tagged, and clears the tags as it ends. A release is still the seed's:
 `tofu -chdir=tofu/security/aws/seed apply -var 'activate={release={run="<run id>",attempt="<attempt>"}}'`,
 and applying it without closes it. CI writes the same profile names from its OIDC token, so the layers don't
 change. The 1Password provider reads every other secret.

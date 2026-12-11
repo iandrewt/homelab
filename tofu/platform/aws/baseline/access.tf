@@ -88,7 +88,7 @@ resource "aws_iam_role_policy" "activate" {
         Effect    = "Allow"
         Action    = ["iam:TagRole", "iam:UntagRole"]
         Resource  = module.org_tofu_apply[each.key].arn
-        Condition = { "ForAllValues:StringEquals" = { "aws:TagKeys" = ["activation-run", "activation-attempt"] } }
+        Condition = { "ForAllValues:StringEquals" = { "aws:TagKeys" = ["activation-run", "activation-attempt", "activation-plans"] } }
       },
       {
         Sid      = "Read"
