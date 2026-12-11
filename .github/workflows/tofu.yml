@@ -3,13 +3,13 @@ name: tofu
 # Every changed Terramate stack tagged ci, in Terramate's order. A pull request is planned from its own copy of
 # this file, in no environment, which the roles trust only for your runs; a fork's run gets no token at all. On
 # main, one job plans and keeps the plans, and another applies exactly those once the run is activated, each
-# pinned to this file on main
+# pinned to this file on main. A change to it or the tools runs it too, so it's proven before an apply depends on it
 on:
   pull_request:
-    paths: ["tofu/**"]
+    paths: &paths ["tofu/**", "mise.toml", "mise.lock", ".github/workflows/tofu.yml"]
   push:
     branches: [main]
-    paths: ["tofu/**"]
+    paths: *paths
   workflow_dispatch:
 
 permissions: {}
