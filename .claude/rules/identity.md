@@ -61,7 +61,7 @@ from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` 
 a boundary that leaves out IAM, Identity Center, EventBridge, SNS, every member, and anything that would
 outlast its run (`NothingStanding`): inviting or moving an account, or which services act across the
 organisation and which member administers each, which `org` applies by hand; and
-`ManagementAdministrator`. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
+`ManagementAdministrator`; and `BudgetActions`, which attaches `Spent` to Sandbox at its budget. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
 in Security Tooling beside the trail's log group, see every account at once, and read who's who
 from the organisation as they run. They mail the management mailbox on any change to the organisation,
 management's IAM or Identity Center, the tripwires themselves, the trail, or a release-tier account; on any
@@ -123,7 +123,19 @@ Australia**: the `Regions` SCP refuses anything outside `modules/regions` but se
 home, those joining networks where they are (Direct Connect, Interconnect, Network Manager), and what
 those need where they must be (`pinned`: us-east-1 for what's global, us-west-2 for Network Manager's
 events). Only `SecurityAudit`, `TofuPlan`, bootstrap and an activated run reach further, to find and
-remove what shouldn't be there.
+remove what shouldn't be there. Bedrock's global inference is refused with the rest, since AWS
+evaluates it in region `unspecified`, so only `au.*` profiles answer. Amazon Q answers in us-east-1,
+and only in Sandbox may it read your resources (`q:PassRequest`). The AI opt-out policy keeps what
+any of them see out of AWS's training.
+
+**Sandbox is the lab**, as AWS's experimental OU: one person's Administrator, no organisation data,
+and resources that don't last. Inside it the guardrails are looser - any region, peering and joining
+networks, Amazon Q reading your resources - and the rest hold: `LaunchSmall`, no commitments, the trail,
+no root. It reaches nothing of the organisation's outside itself (the `Sandbox` SCP, by
+`aws:ResourceOrgPaths`, but reading what the organisation is), and nothing of the organisation's reaches
+in but management (the `Sandbox` RCP); an exception is named in one of them. Its budget stops it: the
+seed's budget action attaches `Spent`, which refuses everything, once a month's actual spend passes
+the `Sandbox` budget, until you reverse it in Budgets; what's running keeps billing, so clean up then.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
 Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which

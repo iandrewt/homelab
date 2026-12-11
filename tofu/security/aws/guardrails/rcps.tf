@@ -9,6 +9,20 @@ locals {
   ]
 }
 
+locals {
+  perimeter_actions = concat(
+    [for service in local.perimeter_services : "${service}:*" if !contains(["cognito-identity", "sts"], service)],
+    [
+      "sts:AssumeRole",
+      "sts:DecodeAuthorizationMessage",
+      "sts:GetAccessKeyInfo",
+      "sts:GetFederationToken",
+      "sts:GetServiceBearerToken",
+      "sts:GetSessionToken",
+    ],
+  )
+}
+
 resource "aws_organizations_policy" "identity_perimeter" {
   name = "Identity perimeter"
   type = "RESOURCE_CONTROL_POLICY"
@@ -22,18 +36,8 @@ resource "aws_organizations_policy" "identity_perimeter" {
         Sid       = "OnlyTheOrganisation"
         Effect    = "Deny"
         Principal = "*"
-        Action = concat(
-          [for service in local.perimeter_services : "${service}:*" if !contains(["cognito-identity", "sts"], service)],
-          [
-            "sts:AssumeRole",
-            "sts:DecodeAuthorizationMessage",
-            "sts:GetAccessKeyInfo",
-            "sts:GetFederationToken",
-            "sts:GetServiceBearerToken",
-            "sts:GetSessionToken",
-          ],
-        )
-        Resource = "*"
+        Action    = local.perimeter_actions
+        Resource  = "*"
         Condition = {
           StringNotEqualsIfExists = { "aws:PrincipalOrgID" = local.organization_id }
           StringNotEquals         = { "aws:PrincipalType" = "Anonymous" }
@@ -128,6 +132,33 @@ resource "aws_organizations_policy" "federation" {
       },
     ]
   })
+}
+
+# Nothing of the organisation's reaches into the lab but management, through bootstrap
+resource "aws_organizations_policy" "sandbox_rcp" {
+  name = "Sandbox"
+  type = "RESOURCE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "OnlySandboxReachesIn"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = local.perimeter_actions
+      Resource  = "*"
+      Condition = merge({
+        StringEquals    = { "aws:PrincipalOrgID" = local.organization_id }
+        StringNotEquals = { "aws:PrincipalAccount" = local.management_id }
+        BoolIfExists    = { "aws:PrincipalIsAWSService" = "false" }
+      }, local.sandbox)
+    }]
+  })
+}
+
+resource "aws_organizations_policy_attachment" "sandbox_rcp" {
+  policy_id = aws_organizations_policy.sandbox_rcp.id
+  target_id = local.ou_ids["Sandbox"]
 }
 
 resource "aws_organizations_policy_attachment" "root_rcps" {

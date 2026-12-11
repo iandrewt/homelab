@@ -25,6 +25,9 @@ locals {
   account_ids = module.accounts.ids
   ou_ids      = { for ou in data.aws_organizations_organizational_units.top.children : ou.name => ou.id }
 
+  # The lab: looser inside, and reaching nothing of the organisation's outside it
+  sandbox = { "ForAllValues:StringNotLike" = { "aws:PrincipalOrgPaths" = "${local.organization_id}/${local.root_id}/${local.ou_ids["Sandbox"]}/*" } }
+
   # What a person's session names as its issuer, by trusted identity propagation
   people = one(data.aws_ssoadmin_instances.this.arns)
 }

@@ -77,7 +77,7 @@ locals {
     },
     {
       regions = ["us-east-1"]
-      actions = ["acm:*", "ecr-public:*", "fms:*", "kms:*", "sns:*", "wafv2:*"]
+      actions = ["acm:*", "ecr-public:*", "fms:*", "kms:*", "q:*", "sns:*", "wafv2:*"]
     },
   ]
 
@@ -356,10 +356,9 @@ resource "aws_organizations_policy" "identity" {
         Effect    = "Deny"
         NotAction = flatten([for service, verbs in local.identity_center_reads : [for verb in verbs : "${service}:${verb}"]])
         Resource  = "*"
-        Condition = {
-          ArnLike                      = { "aws:PrincipalArn" = "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*" }
-          "ForAllValues:StringNotLike" = { "aws:PrincipalOrgPaths" = "${local.organization_id}/${local.root_id}/${local.ou_ids["Sandbox"]}/*" }
-        }
+        Condition = merge({
+          ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*" }
+        }, local.sandbox)
       },
       {
         # `aws login`'s sessions refresh without asking whoever granted the role, so outlive revoking
@@ -566,11 +565,8 @@ resource "aws_organizations_policy" "data_perimeter" {
           "route53:AssociateVPCWithHostedZone",
           "route53:CreateVPCAssociationAuthorization",
         ]
-        Resource = "*"
-        Condition = {
-          ArnNotLike                   = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] }
-          "ForAllValues:StringNotLike" = { "aws:PrincipalOrgPaths" = "${local.organization_id}/${local.root_id}/${local.ou_ids["Sandbox"]}/*" }
-        }
+        Resource  = "*"
+        Condition = merge({ ArnNotLike = { "aws:PrincipalArn" = [local.bootstrap_role, local.org_tofu_apply] } }, local.sandbox)
       },
       {
         # A write to a bucket outside the organisation, any account's or none's, is data leaving
@@ -586,7 +582,9 @@ resource "aws_organizations_policy" "data_perimeter" {
 
 # Data is written only in Australia, and read beyond it only to find what shouldn't be there: baseline
 # deletes every region's default VPC through the bootstrap role or OrgTofuApply, and plans it as
-# TofuPlan, which reads alone, as SecurityAudit does
+# TofuPlan, which reads alone, as SecurityAudit does. Sandbox holds none of the organisation's data, so
+# tries what Australia hasn't got. Bedrock's global inference is refused with the rest: AWS evaluates it
+# in region "unspecified"
 locals {
   everywhere = [
     local.bootstrap_role,
@@ -603,25 +601,35 @@ resource "aws_organizations_policy" "regions" {
   content = jsonencode({
     Version = "2012-10-17"
     Statement = concat(
-      [{
-        Sid       = "OnlyTheseRegions"
-        Effect    = "Deny"
-        NotAction = concat(local.anywhere, flatten(local.pinned[*].actions))
-        Resource  = "*"
-        Condition = {
-          StringNotEquals = { "aws:RequestedRegion" = local.regions }
-          ArnNotLike      = { "aws:PrincipalArn" = local.everywhere }
-        }
-      }],
+      [
+        {
+          Sid       = "OnlyTheseRegions"
+          Effect    = "Deny"
+          NotAction = concat(local.anywhere, flatten(local.pinned[*].actions))
+          Resource  = "*"
+          Condition = merge({
+            StringNotEquals = { "aws:RequestedRegion" = local.regions }
+            ArnNotLike      = { "aws:PrincipalArn" = local.everywhere }
+          }, local.sandbox)
+        },
+        {
+          # Amazon Q answers in us-east-1, and reads what you can as you to do it
+          Sid       = "QReadsOnlySandbox"
+          Effect    = "Deny"
+          Action    = "q:PassRequest"
+          Resource  = "*"
+          Condition = local.sandbox
+        },
+      ],
       [for pin in local.pinned : {
         Sid      = "PinnedTo${join("", [for region in pin.regions : replace(title(replace(region, "-", " ")), " ", "")])}"
         Effect   = "Deny"
         Action   = pin.actions
         Resource = "*"
-        Condition = {
+        Condition = merge({
           StringNotEquals = { "aws:RequestedRegion" = concat(local.regions, pin.regions) }
           ArnNotLike      = { "aws:PrincipalArn" = local.everywhere }
-        }
+        }, local.sandbox)
       }],
     )
   })
@@ -779,6 +787,32 @@ resource "aws_organizations_policy" "deployments" {
       },
     ]
   })
+}
+
+# The lab reaches nothing of the organisation's but itself, as nothing else reaches it (the Sandbox RCP).
+# Reading what the organisation is answers consoles that ask
+resource "aws_organizations_policy" "sandbox" {
+  name = "Sandbox"
+  type = "SERVICE_CONTROL_POLICY"
+
+  content = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "StaysInSandbox"
+      Effect    = "Deny"
+      NotAction = ["organizations:Describe*", "organizations:List*"]
+      Resource  = "*"
+      Condition = {
+        StringEquals                 = { "aws:ResourceOrgID" = local.organization_id }
+        "ForAllValues:StringNotLike" = { "aws:ResourceOrgPaths" = "${local.organization_id}/${local.root_id}/${local.ou_ids["Sandbox"]}/*" }
+      }
+    }]
+  })
+}
+
+resource "aws_organizations_policy_attachment" "sandbox" {
+  policy_id = aws_organizations_policy.sandbox.id
+  target_id = local.ou_ids["Sandbox"]
 }
 
 resource "aws_organizations_policy" "suspended" {
