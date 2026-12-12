@@ -15,7 +15,7 @@ import yaml
 
 from ..bootstrap.shell import BootstrapError, run, say
 from ..repo import Repo
-from . import builder, images as catalog, signing, snapshot
+from . import assemble, builder, images as catalog, signing, snapshot
 from .images import Bake, Image
 from .vm import SSH_OPTIONS, VSOCK_PROXY
 
@@ -38,26 +38,17 @@ SEAL_AND_TAR = ("sudo sh -c '/usr/lib/homelab/seal >&2 || exit 2"
                 "; exec tar --create --numeric-owner --xattrs --acls --one-file-system"
                 " --exclude=\"./var/log/journal/*\" --directory / .'")
 
-# Until a release signs with KMS: a build's own, which its test VMs enroll
-TEST_KEYS = """
+# Versions' files together, where sysupdate reads them, and their sums: $1 the directory, the rest what it takes
+CHANNEL = """
 set -eu
-mkdir -p /out/keys/tree/usr/lib/systemd /out/keys/gnupg
-chmod 700 /out/keys/gnupg
-openssl req -quiet -new -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \\
-  -subj "/CN=homelab image test/" -keyout /out/keys/db.key -out /out/keys/db.crt 2>/dev/null
-export GNUPGHOME=/out/keys/gnupg
-gpg --batch --quiet --passphrase '' --quick-gen-key 'homelab image test updates' ed25519 sign never
-gpg --export > /out/keys/tree/usr/lib/systemd/import-pubring.pgp
-"""
-
-# What sysupdate reads: each version's UKI and /usr partitions, and their sums, signed
-UPDATES = """
-mkdir -p {into}
-mv /cache/output/{name}_{version}.efi /cache/output/{name}_{version}.usr-*.raw {into}/
-cd {into}
-rm -f SHA256SUMS SHA256SUMS.gpg
-sha256sum -- *.efi *.raw > SHA256SUMS
-GNUPGHOME=/out/keys/gnupg gpg --batch --quiet --yes --detach-sign --output SHA256SUMS.gpg SHA256SUMS
+into=$1; shift
+# Emptied in place: a test serves it by a bind mount
+mkdir -p "$into"
+find "$into" -mindepth 1 -delete
+for from in "$@"; do find "$from" -maxdepth 1 -type f ! -name 'SHA256SUMS*' -exec cp -t "$into" {} +; done
+cd "$into"
+sha256sum -- * > SHA256SUMS
+chown -R "$OWNER" "$into"
 """
 
 
@@ -96,6 +87,16 @@ def register(verbs) -> None:
     add_sign(build)
     build.set_defaults(run=_build)
 
+    joined = verbs.add_parser(
+        "assemble", help="join a round of an image-based release's signatures",
+        description="Joins the signatures the release key answered the build's last request with, "
+        f"{builder.CACHE}/<image>/signing/signatures-<round>.json, and asks for the next round's in "
+        "request-<round>.json; once it's whole, lays out its disk and update files, as a build with its own key "
+        "does, their sums unsigned.",
+    )
+    joined.add_argument("image", help="an image-based image in images/images.toml, e.g. ymir-amd64-vm")
+    joined.set_defaults(run=_assemble)
+
     bake = verbs.add_parser(
         "bake", help="bake the distribution for an architecture",
         description="Builds the bake with mkosi, boots it, runs the baseline, and seals it into "
@@ -114,10 +115,8 @@ def _build(args) -> int:
     out = builder.CACHE / image.name
     out.mkdir(parents=True, exist_ok=True)
     if image.image_based:
-        work = signer(images, image, args.sign, out)
-        lay_out(images, image, out, args.version, work)
-        builder.run_in({out: "/out", builder.CACHE: "/cache"}, "rm", "-rf", "/out/updates")
-        updates(image, out, args.version, work)
+        signing.keys(images, out, args.sign)
+        signed(images, image, out, args.version, args.sign)
     else:
         say(f"building {image.name} over its bake")
         _release(images.parent, image, out, args.version)
@@ -129,27 +128,46 @@ def _build(args) -> int:
     return 0
 
 
+def _assemble(args) -> int:
+    images = builder.ensure()
+    image = catalog.load(images, args.image)
+    out = builder.CACHE / image.name
+    if version := assemble.assemble(images, image, out):
+        _collect(image, out, version)
+        say(f"assembled {out / f'{image.name}.{image.format}'}")
+    return 0
+
+
 def add_sign(parser) -> None:
-    parser.add_argument("--sign", choices=("test", "kms"), default="test",
-                        help="an image-based image's keys: a build's own (default), or the release key in KMS, "
-                        "with AWS's credentials in the environment")
+    parser.add_argument("--sign", choices=("test", "release"), default="test",
+                        help="what an image-based image is signed by: the build's own key, here (default), or the "
+                        "release key, which `homelab image assemble` asks for, round by round")
 
 
-def signer(images: Path, image: Image, sign: str, out: Path) -> Path | None:
-    """The keys an image-based build signs with, made: its own in out, or the release key's module."""
+def signed(images: Path, image: Image, out: Path, version: str, sign: str, into: str = "updates") -> None:
+    """The image-based image at a version, signed whole by the build's own key, its update files in `into`;
+    or by the release key, whose first round it asks for."""
+    lay_out(images, image, out, version)
+    assemble.prepare(images, image, out, version)
     if sign == "test":
-        _keys(out)
-        return None
-    work = signing.prepare(images, builder.CACHE / "signing")
-    builder.run_in({out: "/out", **signing.mounts(work)}, "sh", "-c", signing.KEYS, env=signing.env())
-    return work
+        for number in (1, 2):
+            signing.sign_locally(out, number)
+            assemble.assemble(images, image, out, into)
+        sign_sums(out, out / into)
 
 
-def updates(image: Image, out: Path, version: str, work: Path | None, into: str = "/out/updates") -> None:
-    """A version's UKI and /usr partitions where sysupdate reads them, their sums signed."""
-    builder.run_in({out: "/out", builder.CACHE: "/cache", **(signing.mounts(work) if work else {})},
-                   "sh", "-ec", UPDATES.format(name=image.name, version=version, into=into),
-                   env=signing.env() if work else None)
+def channel(out: Path, into: str, *sources: str) -> None:
+    """Versions' update files together, in out, as a channel holds them, their sums signed by the build's key."""
+    builder.run_in({out: "/out"}, "sh", "-c", CHANNEL, "sh", f"/out/{into}", *(f"/out/{s}" for s in sources),
+                   env={"OWNER": signing.USER})
+    sign_sums(out, out / into)
+
+
+def sign_sums(out: Path, directory: Path) -> None:
+    """A directory's sums, signed by the build's own key."""
+    signing.request(out, "sums", {}, (directory / "SHA256SUMS").read_bytes())
+    signing.sign_locally(out, "sums")
+    (directory / "SHA256SUMS.gpg").write_bytes(signing.sums_signature(out, "sums"))
 
 
 def _bake_verb(args) -> int:
@@ -246,26 +264,19 @@ def _wait_for(ssh: list[str], container: str, timeout: int = 1800) -> None:
         time.sleep(5)
 
 
-def lay_out(images: Path, image: Image, out: Path, version: str, work: Path | None = None) -> None:
-    """The image-based image, at a version, over its bake, signed by the release key if `work` is its
-    module's."""
+def lay_out(images: Path, image: Image, out: Path, version: str) -> None:
+    """The image-based image, at a version, over its bake, unsigned but for what it enrolls and trusts: one
+    certificate, as a release's, since the kernel checks verity's signatures against db."""
     say(f"building {image.name} over its bake, at {version}")
     _release(images.parent, image, out, version)
-    if work:
-        keys = signing.mkosi_args()
-    else:
-        keys = [a for flag, name in (
-            ("--secure-boot-key", "db.key"), ("--secure-boot-certificate", "db.crt"),
-            # One key, as a release's: the kernel checks verity's signatures against db
-            ("--verity-key", "db.key"), ("--verity-certificate", "db.crt"),
-            ("--sign-expected-pcr-key", "db.key"), ("--sign-expected-pcr-certificate", "db.crt"))
-            for a in (flag, f"/out/keys/{name}")]
+    keys = ["--verity-certificate", "/out/keys/db.crt", "--sign-expected-pcr-certificate", "/out/keys/db.crt",
+            "--extra-tree", "/out/keys/auto:/efi/loader/keys/auto"]
     if url := os.environ.get("IMAGES_UPDATE_URL"):
         keys += ["--environment", f"IMAGES_UPDATE_URL={url}"]
     keys += snapshot.sandbox(image.snapshot, image.sandbox_trees, out)
     _clear(f"{image.name}_{version}")
     builder.mkosi(images, *image.args, "--image-version", version, "--extra-tree", "/out/keys/tree:/",
-                  "--extra-tree", "/out/release:/", *keys, "build", mounts={out: "/out"}, signing=work)
+                  "--extra-tree", "/out/release:/", *keys, "build", mounts={out: "/out"})
 
 
 def _collect(image: Image, out: Path, version: str) -> None:
@@ -276,12 +287,6 @@ def _collect(image: Image, out: Path, version: str) -> None:
             builder.run_in({builder.CACHE: "/cache"}, "mv", f"/cache/output/{built}.{suffix}",
                            f"/cache/{image.name}/{image.name}.{suffix}")
     _own(out)
-
-
-def _keys(out: Path) -> None:
-    # A release's leave no db.key, and sign only with KMS
-    if not all((out / "keys" / p).exists() for p in ("db.key", "tree/usr/lib/systemd/import-pubring.pgp")):
-        builder.run_in({out: "/out"}, "sh", "-c", "rm -rf /out/keys\n" + TEST_KEYS)
 
 
 def _baseline(root: Path, work: Path, ssh: list[str]) -> None:

@@ -23,8 +23,7 @@ the live archive without a word. The snapshot workflow opens its weekly bump as 
 whose images build when dispatched at its branch, and the kernel is the bake's, so it moves with the snapshot. **A distribution is baked once per architecture**: the `bake` profile,
 booted by `mkosi vm` with a login its credentials make, `baseline.yml` run against it with no
 NetBox or 1Password loaded, then sealed into a tar every image takes as `BaseTrees=`. CI caches it
-by its inputs, but a job that signs bakes its own before it takes credentials, and restores no cache:
-apt checks a cached package by its size alone. A family and
+by its inputs: no job that builds can sign. A family and
 target lay themselves over it with mkosi alone, adding what CIS doesn't touch or taking away what
 they don't want, and run no Ansible of their own. A mutable image is a tree laid out on its
 target's disk; **ymir** is laid out as a signed image: a UKI, `/usr` on erofs under verity, its
@@ -70,22 +69,26 @@ networkd's own unit, a resolver's gateways its resolvers.
 **An image is released by a signed tag**, `image/<image>/<YYYY.MM.N>` on `main`, which `images.yml`
 checks first: it builds and tests it at that commit, and publishes it with its package manifest and `SHA256SUMS`,
 every file it names carrying the workflow's build provenance (`actions/attest`; `docs/images.md` says how to check one). An image-based one is signed by the release key,
-`alias/images` in KMS, which only `images-release` may sign with (`--sign kms`): from `image-release`, or
+`alias/images` in KMS, which only `images-release` may sign with: from `image-release`, or
 `extension-release` for an extension, once `homelab activate <run>` tags it with the run's attempt, which its
 boundary checks, each signing job waiting for it before it takes credentials, and `deactivate` removing them
-once they've all ended. Both are in the Artifact Signing account (`platform/aws/signing`), the release tier, which only a
+once they've all ended. **What signs only signs**: a build (`--sign release`) leaves `request-<n>.json`, the
+digests each signature covers; a sign job, inline bash in `images.yml`, checks it with `jq` and signs each by
+`aws kms sign --message-type DIGEST`; and `homelab image assemble` joins the answers with systemd's own tools
+from the tools tree, asking for the next round's, since each signature covers the last. The sums' signature is
+an OpenPGP packet `openpgp.py` writes around the digest. `--sign test` signs with a key made for the build. The key and role are in the Artifact Signing account (`platform/aws/signing`), the release tier, which only a
 person changes, as bootstrap: no one who administers Platform, and no run, can make themselves the signer; it only signs, and
 `images-publish` writes the update bucket, in Artifact Distribution (`platform/aws/images`), as the
-profile `publish` names. mkosi's
-signing tools have no network, so its PKCS#11 module runs behind `p11-kit server`, which `mkosi box`
-starts from the tools tree, and db trusts it by `images/secure-boot/db.crt`, issued by KEK
-(`homelab image db`). Its release publishes its update files and its disk (a qcow2, or a card's raw image as
+profile `publish` names, staged (`--stage`) to be signed and refused if the channel moved since. db trusts
+the key by `images/secure-boot/db.crt`, issued by KEK (`homelab image db`). A release's test boots only
+what it publishes: the A/B update and rejection checks run on a test-keyed build alone, so the key signs
+nothing that isn't published. Its release publishes its update files and its disk (a qcow2, or a card's raw image as
 `.raw.xz`) to the `canary` channel
 of the update bucket (`homelab image publish`), which a site's image library pins from `stable`,
 behind CloudFront on the Free flat-rate plan, whose WAF admits every site's public aggregates from NetBox.
 **Promoting to `stable` is the release run's last job**, in `image-promote` or `extension-promote`: you
 approve its deployment once canary has served, then activate the run again, since stable's sums are
-signed again, and the job removes it as it ends. The key, role, bucket and update URL are `images.yml`'s constants, and a release ships the
+signed again, and its sign job removes it as it ends. The key, role, bucket and update URL are `images.yml`'s constants, and a release ships the
 keyring its updates are checked by, `updates.pgp`. Each channel keeps five versions, its `SHA256SUMS`
 checked against the release key before anything's added. **An extension is released alike**, by
 `extension/<extension>/<version>` at the version its lock holds, tested on its image's newest release,
