@@ -76,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8  # v2.10.1
-      - uses: controlplaneio-fluxcd/flux-operator/actions/setup@f0962426db6f74f1a1e39432957136bb1d5ff537  # v0.64.0
+      - uses: controlplaneio-fluxcd/flux-operator/actions/setup@2163339f17a2d42537bb16e84250fa52c2965fd6  # v0.64.1
       - working-directory: kubernetes
         run: |
           set -euo pipefail
