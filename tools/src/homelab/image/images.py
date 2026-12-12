@@ -27,7 +27,7 @@ class Image:
     profiles: tuple[str, ...]
     architecture: str
     release: str
-    # Laid out as a signed image, /usr under verity, rather than as a tree on its target's disk
+    # Laid out as an image signed offline, /usr under verity, rather than as a tree on its target's disk
     image_based: bool
     packages: frozenset[str]
     # In mkosi's order, a later one's file winning
@@ -84,7 +84,7 @@ def load(images: Path, name: str) -> Image:
         profiles=tuple(entry["profiles"]),
         architecture=entry["architecture"],
         release=config["Release"],
-        image_based=config["Verity"] == "signed",
+        image_based=config["Verity"] == "defer",
         packages=frozenset(config["Packages"]),
         extra_trees=tuple(images / Path(t["Source"]).relative_to("/images") for t in config["ExtraTrees"]
                           if t["Source"].startswith("/images/")),

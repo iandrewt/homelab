@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from ..bootstrap.shell import BootstrapError, run, say
-from . import build, builder, card, images as catalog, signing
+from . import build, builder, card, images as catalog
 from .images import Image
 from .vm import LEASE_DOMAIN, Vm
 
@@ -120,16 +120,16 @@ def _report(name: str, failures: list[str]) -> int:
 
 
 def _image_based(images: Path, base: Image, image: Path, out: Path, sign: str) -> list[str]:
-    """Two new VMs: the first checked, rebooted to compare its hardening, updated A/B to a next version, and
-    offered one after that which its check fails."""
+    """Two new VMs: the first checked, rebooted to compare its hardening, and grown. A build with its own key is
+    updated A/B to a next version, and offered one after that which its check fails: the release key signs
+    only what's published."""
     version, = {re.sub(rf"^{base.name}_(.*)\.efi$", r"\1", p.name) for p in (out / "updates").glob("*.efi")}
     following, rejected = f"{version}.1", f"{version}.2"
-    # The build's keys, in out, sign its next versions too
-    signer = signing.prepare(images, builder.CACHE / "signing") if sign == "kms" else None
-    build.lay_out(images, base, out, following, signer)
-    builder.run_in({out: "/out"}, "sh", "-ec", "rm -rf /out/next\ncp -a /out/updates /out/next")
-    build.updates(base, out, following, signer, into="/out/next")
-    build.lay_out(images, base, out, rejected, signer)
+    updates = sign == "test"
+    if updates:
+        build.signed(images, base, out, following, sign, into="following")
+        build.signed(images, base, out, rejected, sign, into="rejected")
+        build.channel(out, "next", "updates", "following")
 
     failures = []
     identities = []
@@ -151,9 +151,10 @@ def _image_based(images: Path, base: Image, image: Path, out: Path, sign: str) -
                 failures += _contract_image_based(base, vm, host_key)
                 failures += _rebooted(vm)
                 failures += _extended(vm)
-                failures += _updated(vm, base, following)
-                build.updates(base, out, rejected, signer, into="/out/next")
-                failures += _rejected(vm, base, following, rejected)
+                if updates:
+                    failures += _updated(vm, base, following)
+                    build.channel(out, "next", "updates", "following", "rejected")
+                    failures += _rejected(vm, base, following, rejected)
                 failures += _grown(vm)
             else:
                 failures += _seeded_network(vm)

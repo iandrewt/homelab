@@ -1,54 +1,57 @@
 """What sysupdate reads, and a cell imports new machines from: an image's versions in a channel of the update
 bucket, and their sums, signed by the release key. A release publishes its build to canary, and promoting copies
-a version from canary to stable; each channel keeps its newest versions, and its sums are checked against the
-release key before anything is added to them."""
+a version from canary to stable; each channel keeps its newest versions.
+
+Each is two steps around a signature: `--stage` checks what the channel's sums hold now against the release key's
+keyring and asks for the sums with the release's added to be signed (`signing.py`); then, with the answer, the
+signature's checked, the channel's sums must be as they were staged, and the files go up before the sums."""
 
 import hashlib
+import json
 import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..bootstrap.shell import BootstrapError, run, say
-from . import build, builder, images as catalog, signing
+from . import builder, images as catalog, signing
 from .images import Image
 
 KEEP = 5
 
-# Platform's role, which writes the bucket; the release key is the environment's, Signing's role
+# Platform's role, which writes the bucket; the release key signs elsewhere, in a job of its own
 PROFILE = "images-publish"
-
-# The release key's keyring is the build's, which also verifies what the channel has
-SIGN = """
-set -eu
-export GNUPGHOME=/out/keys/gnupg
-cd /work
-if [ -f old ]; then gpg --batch --quiet --verify old.gpg old; fi
-gpg --batch --quiet --yes --detach-sign --output SHA256SUMS.gpg SHA256SUMS
-"""
+STAGED = "channel.json"
 
 
 def register(verbs) -> None:
     publish = verbs.add_parser(
         "publish", help="publish an image-based release to its canary channel",
-        description="Adds the release built in the cache to the image's canary channel of the update bucket, "
-        f"keeping its newest {KEEP} versions, its sums signed with the release key. The bucket is IMAGES_BUCKET, "
-        f"written as AWS profile {PROFILE}; the release role signs.",
+        description="Adds the release assembled in the cache to the image's canary channel of the update bucket, "
+        f"keeping its newest {KEEP} versions. The bucket is IMAGES_BUCKET, written as AWS profile {PROFILE}.",
     )
     publish.add_argument("image", help="an image-based image in images/images.toml, e.g. ymir-amd64-vm")
+    add_stage(publish)
     publish.set_defaults(run=_publish)
 
     promote = verbs.add_parser(
         "promote", help="promote a version of an image-based image from canary to stable",
         description=f"Copies a version from the image's canary channel to stable, keeping its newest {KEEP} "
-        "versions, its sums signed with the release key.",
+        "versions.",
     )
     promote.add_argument("image", help="an image-based image in images/images.toml, e.g. ymir-amd64-vm")
     promote.add_argument("version", help="a version canary has, e.g. 2026.11.2")
+    add_stage(promote)
     promote.set_defaults(run=_promote)
+
+
+def add_stage(parser) -> None:
+    parser.add_argument("--stage", action="store_true",
+                        help="check the channel and ask for its new sums to be signed, in "
+                        f"{builder.CACHE}/<image>/signing/request-sums.json; without it, publish with the answer, "
+                        "signatures-sums.json")
 
 
 @dataclass(frozen=True)
@@ -69,7 +72,7 @@ class Channel:
 
 
 def image_channel(image: str) -> Channel:
-    return Channel(image, rf"{re.escape(image)}_(.+?)\.(?:efi|usr-.*|qcow2|raw\.xz)", r"\d+(\.\d+)*")
+    return Channel(image, rf"{re.escape(image)}_(.+?)\.(?:efi|systemd-boot|usr-.*|qcow2|raw\.xz)", r"\d+(\.\d+)*")
 
 
 def merge(old: str, new: str, channel: Channel, keep: int = KEEP) -> tuple[str, list[str]]:
@@ -94,20 +97,22 @@ def _publish(args) -> int:
     images = builder.ensure()
     image = _image_based(images, args.image)
     out = builder.CACHE / image.name
-    channel = image_channel(image.name)
+    if not args.stage:
+        finish(out)
+        return 0
     sums = (out / "updates" / "SHA256SUMS").read_text()
-    files = local(sums, out / "updates")
+    files = {name: f"updates/{name}" for name in names(sums)}
     # What a new machine starts from, kept as long as its version is: a cell's import, or a card's, compressed
     suffix = image.format
     if image.format == "raw":
-        builder.run_in({out: "/out"}, "xz", "--threads=0", "--keep", "--force", f"/out/{image.name}.raw")
+        run("xz", "--threads=0", "--keep", "--force", str(out / f"{image.name}.raw"))
         suffix = "raw.xz"
-    disk = f"{image.name}_{channel.version_of(next(iter(files)))}.{suffix}"
-    files[disk] = out / f"{image.name}.{suffix}"
-    with files[disk].open("rb") as stream:
+    disk = f"{image.name}_{image_channel(image.name).version_of(next(iter(files)))}.{suffix}"
+    files[disk] = f"{image.name}.{suffix}"
+    with (out / files[disk]).open("rb") as stream:
         sums += f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {disk}\n"
-    work = signing.prepare(images, builder.CACHE / "signing")
-    publish(channel, out, work, sums, files)
+    signing.keys(images, out, "release")
+    stage(image_channel(image.name), out, "canary", sums, files)
     return 0
 
 
@@ -115,57 +120,84 @@ def _promote(args) -> int:
     images = builder.ensure()
     image = _image_based(images, args.image)
     out = builder.CACHE / image.name
-    # A promotion builds nothing, so it makes the release key's keyring itself
-    promote(image_channel(image.name), args.version, out, lambda: build.signer(images, image, "kms", out))
+    if args.stage:
+        signing.keys(images, out, "release")
+        promote(image_channel(image.name), args.version, out)
+    else:
+        finish(out)
     return 0
 
 
-def local(sums: str, directory: Path) -> dict[str, Path]:
-    """Each file sums names, in directory."""
-    return {name: directory / name for name in _names(sums)}
+def stage(channel: Channel, out: Path, ring: str, sums: str, sources: dict[str, str]) -> None:
+    """Asks for one of a channel's rings to be signed with sums' files added, from sources in the bucket or under
+    out, once what it holds checks out against the release key."""
+    prefix = f"s3://{_bucket()}/{channel.prefix}/{ring}"
+    old = _signed(out, prefix)
+    merged, pruned = merge(old, sums, channel)
+    (out / signing.WORK).mkdir(exist_ok=True)
+    signing.request(out, "sums", {}, merged.encode())
+    (out / signing.WORK / STAGED).write_text(json.dumps(
+        {"prefix": prefix, "old": old, "sources": sources, "pruned": pruned}, indent=2) + "\n")
+    say(f"staged {', '.join(sorted({channel.version_of(n) for n in sources}))} for {prefix}: "
+        f"{out / signing.WORK / 'request-sums.json'}")
 
 
-def publish(channel: Channel, out: Path, work: Path, sums: str, files: dict[str, Path]) -> None:
-    """A release's files, each one sums names, added to the channel's canary."""
-    _update(channel, out, work, "canary", sums, {name: str(path) for name, path in files.items()})
-
-
-def promote(channel: Channel, version: str, out: Path, signer: Callable[[], Path]) -> None:
-    """A version canary holds, copied to stable, its sums signed by the keyring signer makes."""
+def promote(channel: Channel, version: str, out: Path) -> None:
+    """Stages a version canary holds for stable."""
     canary = f"s3://{_bucket()}/{channel.prefix}/canary"
-    sums = "".join(f"{line}\n" for line in _read(f"{canary}/SHA256SUMS").splitlines()
+    sums = "".join(f"{line}\n" for line in _signed(out, canary).splitlines()
                    if line.strip() and channel.version_of(line.split(maxsplit=1)[1]) == version)
     if not sums:
         raise BootstrapError(f"{channel.prefix}'s canary has no {version}")
-    _update(channel, out, signer(), "stable", sums, {name: f"{canary}/{name}" for name in _names(sums)})
+    stage(channel, out, "stable", sums, {name: f"{canary}/{name}" for name in names(sums)})
 
 
-def _update(channel: Channel, out: Path, work: Path, ring: str, sums: str, sources: dict[str, str]) -> None:
-    """Adds sums' files to one of a channel's rings, from sources local or in the bucket, and prunes what it no
-    longer holds. The files go first and the sums last, so a client never reads sums whose files aren't there."""
-    prefix = f"s3://{_bucket()}/{channel.prefix}/{ring}"
-    with tempfile.TemporaryDirectory(dir=builder.CACHE) as tmp:
-        work_dir = Path(tmp)
-        old = _read(f"{prefix}/SHA256SUMS")
-        if old:
-            if not (signature := _read(f"{prefix}/SHA256SUMS.gpg", binary=True)):
-                raise BootstrapError(f"{prefix}/SHA256SUMS.gpg is missing, so the channel's sums can't be checked")
-            (work_dir / "old").write_text(old)
-            (work_dir / "old.gpg").write_bytes(signature)
-        merged, pruned = merge(old, sums, channel)
-        (work_dir / "SHA256SUMS").write_text(merged)
-        builder.run_in({work_dir: "/work", out: "/out", **signing.mounts(work)}, "sh", "-c", SIGN, env=signing.env())
-        say(f"publishing {', '.join(sorted({channel.version_of(n) for n in sources}))} to {prefix}")
-        for name, source in sources.items():
+def finish(out: Path) -> None:
+    """What was staged, with its sums' signature, once it checks out and the channel's unchanged. The files go
+    first and the sums last, so a client never reads sums whose files aren't there."""
+    staged = json.loads((out / signing.WORK / STAGED).read_text())
+    prefix = staged["prefix"]
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "SHA256SUMS").write_bytes((out / signing.WORK / "SHA256SUMS").read_bytes())
+        (work / "SHA256SUMS.gpg").write_bytes(signing.sums_signature(out, "sums"))
+        _verify(out, work / "SHA256SUMS", work / "SHA256SUMS.gpg")
+        if _read(f"{prefix}/SHA256SUMS") != staged["old"]:
+            raise BootstrapError(f"{prefix}'s sums changed since they were staged: stage it again")
+        say(f"publishing to {prefix}")
+        for name, source in staged["sources"].items():
             # Not the source's tags, the CLI's default for a copy within the bucket, which the publish role may not read
             props = ["--copy-props", "metadata-directive"] if source.startswith("s3://") else []
-            run("aws", "s3", "cp", "--profile", PROFILE, "--only-show-errors", *props, source, f"{prefix}/{name}")
+            path = source if source.startswith("s3://") else str(out / source)
+            run("aws", "s3", "cp", "--profile", PROFILE, "--only-show-errors", *props, path, f"{prefix}/{name}")
         for name in ("SHA256SUMS.gpg", "SHA256SUMS"):
-            run("aws", "s3", "cp", "--profile", PROFILE, "--only-show-errors", str(work_dir / name), f"{prefix}/{name}")
-        for name in pruned:
-            run("aws", "s3", "rm", "--profile", PROFILE, "--only-show-errors", f"{prefix}/{name}")
-        if pruned:
-            say(f"pruned {', '.join(sorted({channel.version_of(n) for n in pruned}))} from {prefix}")
+            run("aws", "s3", "cp", "--profile", PROFILE, "--only-show-errors", str(work / name), f"{prefix}/{name}")
+    for name in staged["pruned"]:
+        run("aws", "s3", "rm", "--profile", PROFILE, "--only-show-errors", f"{prefix}/{name}")
+    if staged["pruned"]:
+        say(f"pruned {len(staged['pruned'])} files from {prefix}")
+
+
+def _signed(out: Path, prefix: str) -> str:
+    """A ring's sums, checked against the release key, or nothing if it has none yet."""
+    sums = _read(f"{prefix}/SHA256SUMS")
+    if not sums:
+        return ""
+    if not (signature := _read(f"{prefix}/SHA256SUMS.gpg", binary=True)):
+        raise BootstrapError(f"{prefix}/SHA256SUMS.gpg is missing, so the channel's sums can't be checked")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "SHA256SUMS").write_text(sums)
+        (Path(tmp) / "SHA256SUMS.gpg").write_bytes(signature)
+        _verify(out, Path(tmp) / "SHA256SUMS", Path(tmp) / "SHA256SUMS.gpg")
+    return sums
+
+
+def _verify(out: Path, sums: Path, signature: Path) -> None:
+    keyring = out / signing.KEYS / signing.KEYRING
+    result = subprocess.run(["gpgv", "--keyring", str(keyring.resolve()), str(signature), str(sums)],
+                            capture_output=True, text=True, check=False)
+    if result.returncode:
+        raise BootstrapError(f"{sums.name} isn't signed by {keyring.name}'s key: {result.stderr.strip()}")
 
 
 def _read(uri: str, binary: bool = False) -> str | bytes:
@@ -179,7 +211,7 @@ def _read(uri: str, binary: bool = False) -> str | bytes:
     raise BootstrapError(f"reading {uri} failed: {result.stderr.decode().strip()}")
 
 
-def _names(sums: str) -> list[str]:
+def names(sums: str) -> list[str]:
     return [line.split(maxsplit=1)[1].lstrip("*") for line in sums.splitlines() if line.strip()]
 
 

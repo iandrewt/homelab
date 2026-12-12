@@ -19,7 +19,7 @@ import tomli_w
 
 from ..bootstrap.shell import BootstrapError, say
 from ..repo import Repo
-from . import build, builder, card, images as catalog, publish, signing, snapshot, test
+from . import assemble, build, builder, card, images as catalog, publish, signing, snapshot, test
 from .images import Image
 from .test import _check, _fresh, _report
 from .vm import Vm
@@ -52,19 +52,18 @@ sudo sh -ec '
 mkdir -p /etc/sysupdate.{name}.d
 sed "s#^Path=http.*#Path={url}#" /usr/lib/sysupdate.{name}.d/{name}.transfer > /etc/sysupdate.{name}.d/{name}.transfer
 /usr/lib/systemd/systemd-sysupdate enable-component {name} >/dev/null
-/usr/lib/systemd/systemd-sysupdate --component={name} update
+/usr/lib/systemd/systemd-sysupdate --component={name} --verify={verify} update
 '
 """
 
-# Where sysupdate reads an extension's versions, and their sums, signed
+# Where sysupdate reads an extension's versions, and their sums
 UPDATES = """
 set -eu
+rm -rf {into}
 mkdir -p {into}
-mv /cache/output/{name}.raw {into}/{name}_{version}.raw
+mv /out/signing/extension.raw {into}/{name}_{version}.raw
 cd {into}
-rm -f SHA256SUMS SHA256SUMS.gpg
 sha256sum -- *.raw > SHA256SUMS
-GNUPGHOME=/out/keys/gnupg gpg --batch --quiet --yes --detach-sign --output SHA256SUMS.gpg SHA256SUMS
 cat > {name}_{version}.packages
 chown -R {owner} /out/extensions
 """
@@ -134,13 +133,23 @@ def register(verbs) -> None:
     _add_image(built)
     built.set_defaults(run=_build)
 
+    joined = subverbs.add_parser(
+        "assemble", help="join a release's verity signature",
+        description="Joins the signature the release key answered the build's request with, "
+        f"{builder.CACHE}/<image>/signing/signatures-1.json, and lays out its update files, their sums unsigned.",
+    )
+    joined.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
+    joined.add_argument("--image", required=True, help="the image it was built over")
+    joined.set_defaults(run=_assemble)
+
     published = subverbs.add_parser(
         "publish", help="publish an extension's build to its canary channels",
         description=f"Adds the extension built in the cache to each of its images' canary channels, keeping their "
-        f"newest {publish.KEEP} versions, their sums signed with the release key. The bucket is IMAGES_BUCKET.",
+        f"newest {publish.KEEP} versions. The bucket is IMAGES_BUCKET.",
     )
     published.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
     _add_image(published)
+    publish.add_stage(published)
     published.set_defaults(run=_publish)
 
     promoted = subverbs.add_parser(
@@ -150,6 +159,7 @@ def register(verbs) -> None:
     promoted.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
     promoted.add_argument("version", help="a version canary has, e.g. 5.4.9-1")
     _add_image(promoted)
+    publish.add_stage(promoted)
     promoted.set_defaults(run=_promote)
 
     test = subverbs.add_parser(
@@ -162,6 +172,7 @@ def register(verbs) -> None:
     test.add_argument("--playbook", type=Path, action="append",
                       help="a playbook to run against each new VM, as host `build`, twice: the second must change "
                       "nothing. Each gets a VM of its own")
+    build.add_sign(test)
     test.set_defaults(run=_test)
 
 
@@ -343,12 +354,12 @@ def _build(args) -> int:
 
 def _build_over(images: Path, extension: Extension, image: Image, version: str, packages: list[str],
                 sign: str) -> None:
+    """Built unsigned, then signed by the build's own key, or asks for the release key's signature."""
     say(f"building {extension.name} {version} over {image.name}")
     out = builder.CACHE / image.name
-    work = build.signer(images, image, sign, out)
-    keys = signing.verity_args() if work else [
-        a for flag, name in (("--verity-key", "db.key"), ("--verity-certificate", "db.crt"))
-        for a in (flag, f"/out/keys/{name}")]
+    signing.keys(images, out, sign)
+    keys = ["--verity", "defer", "--verity-certificate", "/out/keys/db.crt",
+            "--split-artifacts", "roothash,repart-definitions"]
     base = tree(images, image)
     build._clear(extension.name)
     staged = out / "extension-files" / extension.name
@@ -361,7 +372,7 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
     builder.mkosi(images, *extension.args(image), "--image-version", version, "--base-tree", f"/cache/output/{base.name}",
                   "--workspace-directory", "/cache/workspace", *keys, *files,
                   *snapshot.sandbox(extension.snapshot, extension.sandbox_trees, out), "build",
-                  mounts={out: "/out"}, signing=work)
+                  mounts={out: "/out"})
     listed = builder.OUTPUT / f"{extension.name}_{version}.packages"
     built = {"=".join(line.split(" ", 1)) for line in listed.read_text().splitlines()}
     beneath = builder.run_in({base: "/base:ro"}, "dpkg-query", "--admindir=/base/var/lib/dpkg", "--show",
@@ -369,24 +380,49 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
     added = sorted(built - set(beneath))
     if added != packages:
         raise BootstrapError(f"{extension.name} added {sorted(set(added) ^ set(packages))} other than its lock says")
-    into = f"/out/extensions/{extension.name}"
-    builder.run_in({out: "/out", builder.CACHE: "/cache", **(signing.mounts(work) if work else {})},
-                   "sh", "-ec", f"rm -rf {into}\n" + UPDATES.format(name=extension.name, version=version, into=into,
-                                                                    owner=f"{os.getuid()}:{os.getgid()}"),
-                   input="\n".join(packages) + "\n", env=signing.env() if work else None)
     listed.unlink()
+    assemble.prepare_extension(out, extension.name)
+    if sign == "test":
+        signing.sign_locally(out, 1)
+        _assembled(images, extension, image, version, packages, sign)
+    else:
+        say(f"built {extension.name}, unsigned: {out / signing.WORK / 'request-1.json'} asks for its signature")
+
+
+def _assemble(args) -> int:
+    images = builder.ensure()
+    extension = load(images, args.name)
+    image = catalog.load(images, args.image)
+    locked = read_lock(images)[extension.name]
+    _assembled(images, extension, image, locked["version"], locked[image.name]["packages"], "release")
+    return 0
+
+
+def _assembled(images: Path, extension: Extension, image: Image, version: str, packages: list[str],
+               sign: str) -> None:
+    """Its signature joined, where sysupdate reads it, its sums signed by the build's own key."""
+    out = builder.CACHE / image.name
+    assemble.join_extension(images, image, out)
+    into = f"/out/extensions/{extension.name}"
+    builder.run_in({out: "/out"}, "sh", "-ec", UPDATES.format(
+        name=extension.name, version=version, into=into, owner=signing.USER), input="\n".join(packages) + "\n")
+    if sign == "test":
+        build.sign_sums(out, out / "extensions" / extension.name)
     say(f"built {out / 'extensions' / extension.name / f'{extension.name}_{version}.raw'}")
 
 
 def _publish(args) -> int:
     images = builder.ensure()
     extension = load(images, args.name)
-    work = signing.prepare(images, builder.CACHE / "signing")
     for image in _images(extension, args.image):
         out = builder.CACHE / image
-        files = out / "extensions" / extension.name
-        sums = (files / "SHA256SUMS").read_text()
-        publish.publish(channel(image, extension.name), out, work, sums, publish.local(sums, files))
+        if not args.stage:
+            publish.finish(out)
+            continue
+        sums = (out / "extensions" / extension.name / "SHA256SUMS").read_text()
+        signing.keys(images, out, "release")
+        publish.stage(channel(image, extension.name), out, "canary", sums,
+                      {name: f"extensions/{extension.name}/{name}" for name in publish.names(sums)})
     return 0
 
 
@@ -394,10 +430,12 @@ def _promote(args) -> int:
     images = builder.ensure()
     extension = load(images, args.name)
     for name in _images(extension, args.image):
-        image = catalog.load(images, name)
         out = builder.CACHE / name
-        publish.promote(channel(name, extension.name), args.version, out,
-                        lambda: build.signer(images, image, "kms", out))
+        if args.stage:
+            signing.keys(images, out, "release")
+            publish.promote(channel(name, extension.name), args.version, out)
+        else:
+            publish.finish(out)
     return 0
 
 
@@ -418,7 +456,7 @@ def _test(args) -> int:
         return _report(f"{image.name} with {', '.join(names)}", _card(image, out, disk, names, built))
     failures = []
     for playbook in args.playbook or [None]:
-        failures += _boot(image, out, disk, names, built, playbook)
+        failures += _boot(image, out, disk, names, built, playbook, verify=args.sign == "test")
     return _report(f"{image.name} with {', '.join(names)}", failures)
 
 
@@ -468,8 +506,9 @@ def _card(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
 
 
 def _boot(image: Image, out: Path, disk: Path, names: list[str], built: dict[str, Path],
-          playbook: Path | None) -> list[str]:
-    """A new VM taking the extensions, checked, and the playbook run against it twice, the second changing nothing."""
+          playbook: Path | None, verify: bool) -> list[str]:
+    """A new VM taking the extensions, checked, and the playbook run against it twice, the second changing nothing.
+    A release's sums are signed once it's tested, so sysupdate takes them unverified: its verity's still checked."""
     work = _fresh(out)
     vm = Vm(work, "test", image.boot, mounts={out: "/image:ro"}, log=out / "extensions.serial.log")
     failures = []
@@ -480,7 +519,7 @@ def _boot(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
         vm.wait_for_ssh()
         url = vm.serve("/image/extensions")
         for name in names:
-            vm.ssh(INSTALL.format(name=name, url=f"{url}{name}/"))
+            vm.ssh(INSTALL.format(name=name, url=f"{url}{name}/", verify="yes" if verify else "no"))
             installed = vm.ssh(f"sudo ls /var/lib/extensions/{name}.raw.v 2>&1 || true").split()
             failures += _check(f"sysupdate installs {name} once its component is enabled, to be tried",
                                installed == [_tried(built[name].name)], " ".join(installed))
