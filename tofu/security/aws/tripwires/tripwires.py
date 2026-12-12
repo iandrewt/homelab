@@ -197,7 +197,7 @@ def activation(record: dict) -> str | None:
     if record["eventName"] != "TagRole" or record.get("errorCode"):
         return None
     request = record.get("requestParameters") or {}
-    if not isinstance(request, dict) or request.get("roleName") != "OrgTofuApply":
+    if not isinstance(request, dict) or request.get("roleName") not in {"OrgTofuApply", "images-release"}:
         return None
     tags = {t["key"]: t["value"] for t in request.get("tags", [])}
     return f"run {tags.get('activation-run', '?')} attempt {tags.get('activation-attempt', '?')}"

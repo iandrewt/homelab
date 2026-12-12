@@ -72,10 +72,11 @@ by trusted identity propagation, headed by any run they activated; a run, as its
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
 person, as `Release` does its account's. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run attempt**: the org tier's is `OrgTofuApply`'s tags,
-below; a release's is the seed's `activate` variable, applied by hand, which writes an inline
-policy on `images-release` (which signs only through IAM, so only then, and only as its boundary
-allows: the key, for your runs of `images.yml` at a tag) for sessions carrying that attempt's
-`run_id` and `run_attempt` by TIP, issued in the next 15 minutes. Applying without it closes the tier.
+below; a release's is `images-release`'s, the same two (`activation-run`, `activation-attempt`),
+which its boundary, `platform/aws/signing`'s and outside `/org/`, matches against the session's `run_id`
+and `run_attempt` by TIP before it signs, so an untagged role signs nothing. `homelab activate` writes
+them as bootstrap once it has checked the run's tag: signed by your own key, naming the run's commit, on
+`main`. The run removes them itself once every job that signs has ended, and promote's job its own.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 checks, only you push) and on release tags (never moved or deleted, only you create), Actions'
@@ -146,8 +147,8 @@ what signs what machines boot): a person alone, as bootstrap; CI plans its layer
 **The release tier is fenced by who, not by path**: the seed's `Release` SCP, on each such account,
 refuses every change to a key, to EventBridge, or to a role or managed policy but `baseline`'s under
 `/org/`, to a session that doesn't name a person by trusted identity propagation (a run's, activated
-or not, a service's, or one naming no one), and the key's own policy administers it only for a
-person. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
+or not, a service's, or one naming no one), but `images-release` removing its own activation; and the
+key's own policy administers it only for a person. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
 by the owner's `tofu-plan-<team>`, the org tier's `tofu-plan-org` or a pull request's run; management's is the seed's,

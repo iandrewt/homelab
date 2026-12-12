@@ -15,6 +15,7 @@ locals {
   bootstrap_role    = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/OrganizationAccountAccessRole"
   # A release signs its images and extensions, and a promotion the stable channel's sums
   environments = ["image-release", "image-promote", "extension-release", "extension-promote"]
+  activation   = ["activation-run", "activation-attempt"]
 }
 
 resource "aws_kms_key" "signing" {
@@ -36,7 +37,7 @@ resource "aws_kms_key" "signing" {
         Condition = { StringEquals = { "aws:OriginIdentity/Issuer" = one(data.aws_ssoadmin_instances.this.arns) } }
       },
       {
-        # IAM decides, so that only an activation, the seed's policy on the role for one run, signs
+        # IAM decides, so that the role signs only for the run its tags name
         Sid       = "ReleasesSignAsIAMAllows"
         Effect    = "Allow"
         Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
@@ -88,7 +89,7 @@ resource "aws_kms_alias" "signing" {
 }
 
 # Only images.yml at a tag of yours, in a release or promote environment, each taken by its own tags; it
-# signs only while activated, by the seed, and never more than its boundary
+# signs only for the run and attempt its tags name, which only a person writes
 resource "aws_iam_role" "release" {
   name                 = "images-release"
   permissions_boundary = aws_iam_policy.release_boundary.arn
@@ -111,34 +112,65 @@ resource "aws_iam_role" "release" {
   })
 }
 
-# Whatever an activation writes on the role: the key, as its policy allows it. By its alias, since the key's
-# policy names the role
+# The gate: outside /org/, so the Release SCP leaves it to a person, since an activated run holds /org/. An
+# untagged role matches no run. By the key's alias, since the key's policy names the role
 resource "aws_iam_policy" "release_boundary" {
   name = "images-release-boundary"
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["kms:DescribeKey", "kms:GetPublicKey", "kms:Sign"]
-      Resource = "arn:aws:kms:*:${data.aws_caller_identity.current.account_id}:key/*"
-      Condition = {
-        "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = local.alias }
-        StringEqualsIfExists       = { "kms:SigningAlgorithm" = local.signing_algorithm, "kms:MessageType" = "DIGEST" }
-      }
-    }]
+    Statement = [
+      {
+        Sid       = "Key"
+        Effect    = "Allow"
+        Action    = ["kms:DescribeKey", "kms:GetPublicKey"]
+        Resource  = "arn:aws:kms:*:${data.aws_caller_identity.current.account_id}:key/*"
+        Condition = { "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = local.alias } }
+      },
+      {
+        Sid      = "ActivatedRun"
+        Effect   = "Allow"
+        Action   = "kms:Sign"
+        Resource = "arn:aws:kms:*:${data.aws_caller_identity.current.account_id}:key/*"
+        Condition = {
+          "ForAnyValue:StringEquals" = { "kms:ResourceAliases" = local.alias }
+          StringEquals = {
+            "kms:SigningAlgorithm"                                = local.signing_algorithm
+            "kms:MessageType"                                     = "DIGEST"
+            "aws:TransactionContext/IdentityProvider/run_id"      = "$${aws:PrincipalTag/activation-run, 'none'}"
+            "aws:TransactionContext/IdentityProvider/run_attempt" = "$${aws:PrincipalTag/activation-attempt, 'none'}"
+          }
+        }
+      },
+      {
+        Sid       = "Deactivation"
+        Effect    = "Allow"
+        Action    = "iam:UntagRole"
+        Resource  = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/images-release"
+        Condition = { "ForAllValues:StringEquals" = { "aws:TagKeys" = local.activation } }
+      },
+    ]
   })
 }
 
+# A run removes its own activation as its signing ends, which only disarms it
 resource "aws_iam_role_policy" "release" {
   role = aws_iam_role.release.id
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["kms:GetPublicKey", "kms:DescribeKey"]
-      Resource = aws_kms_key.signing.arn
-    }]
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["kms:GetPublicKey", "kms:DescribeKey", "kms:Sign"]
+        Resource = aws_kms_key.signing.arn
+      },
+      {
+        Effect    = "Allow"
+        Action    = "iam:UntagRole"
+        Resource  = aws_iam_role.release.arn
+        Condition = { "ForAllValues:StringEquals" = { "aws:TagKeys" = local.activation } }
+      },
+    ]
   })
 }

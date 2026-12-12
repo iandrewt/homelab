@@ -246,11 +246,11 @@ jobs:
       # Before it holds credentials
       - if: matrix.sign == 'kms'
         run: &bake uv run homelab image bake "${{ matrix.architecture }}"
-      # The key signs only for a run the seed has activated, and only by credentials issued since
+      # The key signs only for the run and attempt images-release's tags name, which only a person writes
       - name: activation
         if: matrix.sign == 'kms'
         run: &activation |
-          echo "::notice::Activate this run to sign: tofu -chdir=tofu/security/aws/seed apply -var 'activate={release={run=\"$GITHUB_RUN_ID\",attempt=\"$GITHUB_RUN_ATTEMPT\"}}'"
+          echo "::notice::Activate this run to sign: uv run homelab activate $GITHUB_RUN_ID"
           digest=$(head -c 32 /dev/zero | base64)
           for _ in $(seq 60); do
             token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -503,6 +503,31 @@ jobs:
           subject-checksums: SHA256SUMS
       - run: *publish
 
+  # Disarmed once every job that signs has ended, however it ended: images-release removes its own tags. Not
+  # in each of them, since a matrix's jobs share the run's attempt, and the first to end would disarm the rest
+  deactivate:
+    needs: [plan, build, extension]
+    if: >-
+      always() && needs.plan.result == 'success' && (startsWith(github.ref, 'refs/tags/extension/') ||
+      (startsWith(github.ref, 'refs/tags/image/') && fromJSON(needs.plan.outputs.builds)[0].sign == 'kms'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: ${{ startsWith(github.ref, 'refs/tags/extension/') && 'extension-release' || 'image-release' }}
+    permissions:
+      id-token: write
+    steps:
+      - name: deactivation
+        run: &deactivation |
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          credentials=$(aws sts assume-role-with-web-identity --role-arn "$IMAGES_RELEASE_ROLE" --web-identity-token "$token" \
+              --role-session-name "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-deactivation" --query Credentials --output json) &&
+            AWS_ACCESS_KEY_ID=$(jq -r .AccessKeyId <<< "$credentials") \
+            AWS_SECRET_ACCESS_KEY=$(jq -r .SecretAccessKey <<< "$credentials") \
+            AWS_SESSION_TOKEN=$(jq -r .SessionToken <<< "$credentials") \
+            aws iam untag-role --role-name images-release --tag-keys activation-run activation-attempt ||
+            echo "::warning::images-release may still be activated for this run: untag it as bootstrap"
+
   # Once canary has served it: approving this deployment, then activating the run again, since the stable
   # channel's sums are signed again
   promote:
@@ -539,3 +564,6 @@ jobs:
           else
             uv run homelab image promote "${release%/*}" "${release##*/}"
           fi
+      - name: deactivation
+        if: always()
+        run: *deactivation

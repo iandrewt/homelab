@@ -177,9 +177,9 @@ It downloads the run's plans artifact, the one the apply job takes, renders each
 own `tofu` at the run's commit, and lists the accounts they change. Once you agree, it tags
 `OrgTofuApply` in each with the run, its attempt and the artifact's sha256, as `Activate`, or
 `ManagementAdministrator` in management. The run refuses to apply plans whose digest isn't the one
-you tagged, and clears the tags as it ends. A release is still the seed's:
-`tofu -chdir=tofu/security/aws/seed apply -var 'activate={release={run="<run id>",attempt="<attempt>"}}'`,
-and applying it without closes it. CI writes the same profile names from its OIDC token, so the layers don't
+you tagged, and clears the tags as it ends. A release is activated the same way, given its
+`images.yml` run: it checks the tag is signed by your key, names the run's commit and is on `main`,
+then tags `images-release` as bootstrap; the run clears them once it has signed. CI writes the same profile names from its OIDC token, so the layers don't
 change. The 1Password provider reads every other secret.
 
 **A new account** is a file in `tofu/platform/aws/accounts/`, then:

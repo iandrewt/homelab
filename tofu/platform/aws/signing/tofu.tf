@@ -62,4 +62,9 @@ provider "aws" {
   default_tags {
     tags = { managed-by = "opentofu", layer = "platform/aws/signing" }
   }
+
+  # A release's activation, which a person writes on images-release
+  ignore_tags {
+    keys = ["activation-run", "activation-attempt"]
+  }
 }
