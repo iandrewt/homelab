@@ -41,6 +41,12 @@ terraform {
   }
 }
 
+variable "bootstrap" {
+  description = "Accounts with no TofuPlan yet, planned as bootstrap too: a new account's first apply, by hand"
+  type        = set(string)
+  default     = []
+}
+
 locals {
   # The catalogue, read here since a provider's for_each can't take a module's output
   catalogue_dir = "${path.module}/../accounts"
@@ -53,7 +59,7 @@ provider "aws" {
   for_each = local.accounts
 
   region  = "ap-southeast-2"
-  profile = terraform.applying ? "homelab-${each.key}-apply" : "homelab-${each.key}-plan"
+  profile = terraform.applying || contains(var.bootstrap, each.key) ? "homelab-${each.key}-apply" : "homelab-${each.key}-plan"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "platform/aws/baseline" }

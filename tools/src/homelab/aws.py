@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 
 import yaml
+from botocore.exceptions import BotoCoreError, ClientError
+from botocore.session import Session
 
 from . import aws_credentials
 from .aws_credentials import CredentialsError, Portal, write_private
@@ -20,6 +22,9 @@ from .repo import Repo
 SSO_SESSION = "homelab"
 CONFIG = Path(os.environ.get("AWS_CONFIG_FILE", Path.home() / ".aws" / "config"))
 INSTALLED = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "homelab" / "aws-credentials.py"
+# Bootstrap: each member's OrganizationAccountAccessRole, from management, which is break-glass and mailed
+MANAGEMENT = "homelab-management"
+BOOTSTRAP = "OrganizationAccountAccessRole"
 
 # What each layer names, by the role it reaches: a plan profile per account, a state profile per team,
 # and what an activation runs as.
@@ -40,8 +45,10 @@ def register(subparsers) -> None:
         "profiles",
         help="write a profile for every role you're entitled to",
         description="Named as the layers name them. Replaces the sections it writes, and removes those it "
-        "wrote for a role no longer handed out, so the rest of the config, management's and bootstrap's "
-        f"included, is left as it is. Each fetches its credentials through {INSTALLED}, copied here.",
+        "wrote for a role no longer handed out, so the rest of the config, management's included, is left as "
+        f"it is. Each fetches its credentials through {INSTALLED}, copied here. Each catalogue account the "
+        f"organisation holds gets its bootstrap profile too, homelab-<account>-apply, read as {MANAGEMENT}: "
+        "a new account's, once org has made it, before anything there can hand you a role.",
     )
     profiles.add_argument("--sso-session", default=SSO_SESSION)
     profiles.add_argument("--dry-run", action="store_true", help="print the sections instead")
@@ -56,11 +63,11 @@ def _profiles(args) -> int:
     except CredentialsError as failure:
         print(failure, file=sys.stderr)
         return 1
+    sections = profile_sections(roles, names, args.sso_session, _command(INSTALLED)) | bootstrap_sections(names)
     if args.dry_run:
-        print("".join(profile_sections(roles, names, args.sso_session, _command(INSTALLED)).values()), end="")
+        print("".join(sections.values()), end="")
         return 0
     write_private(INSTALLED, Path(aws_credentials.__file__).read_text())
-    sections = profile_sections(roles, names, args.sso_session, _command(INSTALLED))
     CONFIG.write_text(replace_sections(CONFIG.read_text(), sections, args.sso_session))
     print(f"wrote {len(sections)} profiles to {CONFIG}", file=sys.stderr)
     return 0
@@ -84,6 +91,20 @@ def profile_sections(roles: list[dict], slugs: dict[str, str], sso_session: str,
         command_line = f"{command} {role['roleArn']} --session-name {name} --sso-session {sso_session}"
         sections[name] = f"[profile {name}]\ncredential_process = {command_line}\nregion = ap-southeast-2\n\n"
     return sections
+
+
+def bootstrap_sections(slugs: dict[str, str]) -> dict[str, str]:
+    try:
+        pages = Session(profile=MANAGEMENT).create_client("organizations").get_paginator("list_accounts").paginate()
+        ids = {account["Name"]: account["Id"] for page in pages for account in page["Accounts"]}
+    except (BotoCoreError, ClientError) as failure:
+        print(f"no bootstrap profiles: {failure}", file=sys.stderr)
+        return {}
+    return {
+        f"homelab-{slug}-apply": f"[profile homelab-{slug}-apply]\nrole_arn = arn:aws:iam::{ids[name]}:role/{BOOTSTRAP}\n"
+        f"source_profile = {MANAGEMENT}\nregion = ap-southeast-2\n\n"
+        for name, slug in slugs.items() if name in ids
+    }
 
 
 def replace_sections(config: str, sections: dict[str, str], sso_session: str) -> str:
