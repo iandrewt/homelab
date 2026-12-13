@@ -49,7 +49,7 @@ after that first apply, since the provider can't: `aws iam update-open-id-connec
 which replaces the whole mapping. Without it a run's session carries none of them, so the activation
 gate, a release's activation and the state bucket refuse it. **OUs group accounts by their controls**,
 as AWS's multi-account guidance has it: Security holds only Log Archive and Security Tooling;
-Deployments holds release machinery (Tofu State, Artifact Signing), whose SCP
+Deployments holds release machinery (Tofu State, Artifact Signing, Approvals), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity; `Workloads/Prod` holds a team's workload
 accounts (Artifact Distribution). **An identity provider is the organisation's**:
@@ -147,8 +147,11 @@ what signs what machines boot): a person alone, as bootstrap; CI plans its layer
 **The release tier is fenced by who, not by path**: the seed's `Release` SCP, on each such account,
 refuses every change to a key, to EventBridge, or to a role or managed policy but `baseline`'s under
 `/org/`, to a session that doesn't name a person by trusted identity propagation (a run's, activated
-or not, a service's, or one naming no one), but `images-release` removing its own activation; and the
-key's own policy administers it only for a person. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
+or not, a service's, or one naming no one), but `images-release` removing its own activation, and the
+broker's `/release/` roles writing an activation's two tags; and the
+key's own policy administers it only for a person. **Approvals** is the broker's (Security's): its `Approvals`
+SCP leaves its code, page, distribution and code signing to a person, and a team trusts it for an elevation
+by a role of its own naming the executor's role and function. Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
 by the owner's `tofu-plan-<team>`, the org tier's `tofu-plan-org` or a pull request's run; management's is the seed's,

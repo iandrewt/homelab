@@ -99,7 +99,7 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
         Sid      = "SeedPoliciesStay"
         Effect   = "Deny"
         Action   = ["organizations:DeletePolicy", "organizations:DetachPolicy", "organizations:UpdatePolicy"]
-        Resource = aws_organizations_policy.release.arn
+        Resource = [aws_organizations_policy.release.arn, aws_organizations_policy.approvals.arn]
       },
       {
         Sid      = "PolicyTypesStay"

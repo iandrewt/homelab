@@ -71,21 +71,28 @@ resource "aws_organizations_policy" "release" {
         NotResource = ["arn:aws:iam::*:role/org/*", "arn:aws:iam::*:role/images-release"]
         Condition   = local.not_a_person
       },
-      # A release is activated by its tags, so only a person writes them; a run removes its own as it
-      # ends, which only disarms it, and its boundary lets it remove nothing else
+      # A release is activated by its tags: by a person, or the broker once you've approved it. A run removes
+      # its own as it ends, and the broker's schedule if it doesn't, which only disarms it
       {
         Sid       = "ReleasesAreActivatedByPeople"
         Effect    = "Deny"
         Action    = "iam:TagRole"
         Resource  = "arn:aws:iam::*:role/images-release"
-        Condition = local.not_a_person
+        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/release/ReleaseActivate" } })
       },
       {
         Sid       = "ARunDeactivatesItself"
         Effect    = "Deny"
         Action    = "iam:UntagRole"
         Resource  = "arn:aws:iam::*:role/images-release"
-        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/images-release" } })
+        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = ["arn:aws:iam::*:role/images-release", "arn:aws:iam::*:role/release/*"] } })
+      },
+      {
+        Sid       = "AnActivationIsItsTwoTags"
+        Effect    = "Deny"
+        Action    = ["iam:TagRole", "iam:UntagRole"]
+        Resource  = "arn:aws:iam::*:role/images-release"
+        Condition = merge(local.not_a_person, { "ForAnyValue:StringNotEquals" = { "aws:TagKeys" = ["activation-run", "activation-attempt"] } })
       },
     ]
   })
