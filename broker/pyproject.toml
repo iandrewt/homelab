@@ -1,0 +1,22 @@
+[project]
+name = "homelab-broker"
+version = "0.1.0"
+description = "The approvals broker: what you approve with a YubiKey, opened for one run or one hour."
+requires-python = ">=3.14"
+dependencies = [
+    "pyjwt[crypto]>=2.10",
+    "webauthn>=2.7",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv.build-backend]
+module-name = "broker"
