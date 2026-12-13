@@ -314,6 +314,7 @@ uv run homelab aws profiles       # a profile for every role account access mana
 uv run homelab activate <run>     # render an org-tier run's plans yourself, or check a release's tag, then activate it
 uv run homelab unifi apply <site> <step>   # a step of the firewall, dry-run until --apply
 uv run pytest
+(cd broker && go test ./...)       # the approvals broker, in Go
 
 uv run homelab bootstrap pi --device /dev/sdX --hostname ratatoskr --site alfheim \
   --ssh-key-ref op://...
