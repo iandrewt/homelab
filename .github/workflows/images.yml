@@ -361,7 +361,9 @@ jobs:
   assemble-1:
     name: ${{ matrix.image }}, PCR policies joined
     needs: [plan, build, sign-1]
-    if: needs.plan.outputs.signing == 'image-release'
+    # Each job after sign-1 says what it needs: success() alone is false under any skipped ancestor, and sign-1's
+    # always include one (build or extension)
+    if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'image-release' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -403,6 +405,7 @@ jobs:
   # The UKI's Secure Boot signature, which covers its PCR signatures
   sign-2:
     needs: [plan, assemble-1]
+    if: ${{ !cancelled() && !failure() && needs.assemble-1.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment: image-release
@@ -430,6 +433,7 @@ jobs:
   assembled:
     name: ${{ matrix.image }}, assembled
     needs: [plan, sign-2]
+    if: ${{ !cancelled() && !failure() && needs.sign-2.result == 'success' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -607,6 +611,7 @@ jobs:
   publish:
     name: ${{ matrix.extension || matrix.image }} to ${{ matrix.image }}'s canary
     needs: [plan, sign-sums]
+    if: ${{ !cancelled() && !failure() && needs.sign-sums.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     environment: ${{ needs.plan.outputs.signing }}
@@ -646,7 +651,8 @@ jobs:
   # Attested by the workflow: SLSA provenance for every file SHA256SUMS names, which `gh attestation verify` checks
   release:
     if: >-
-      !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/image/')
+      !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/image/') && needs.build.result == 'success' &&
+      (needs.plan.outputs.signing == '' || needs.publish.result == 'success')
     needs: [plan, build, publish]
     runs-on: ubuntu-26.04
     permissions:
@@ -803,7 +809,7 @@ jobs:
   extension-assembled:
     name: ${{ matrix.extension }} over ${{ matrix.image }}, assembled
     needs: [plan, sign-1]
-    if: needs.plan.outputs.signing == 'extension-release'
+    if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'extension-release' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -874,7 +880,7 @@ jobs:
           retention-days: 1
 
   extension-release:
-    if: startsWith(github.ref, 'refs/tags/extension/')
+    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/extension/') && needs.publish.result == 'success' }}
     needs: [plan, publish]
     runs-on: ubuntu-26.04
     permissions:
@@ -965,6 +971,7 @@ jobs:
 
   promote-sign:
     needs: [plan, promote]
+    if: ${{ !cancelled() && !failure() && needs.promote.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     environment: ${{ needs.plan.outputs.signing }}
@@ -991,6 +998,7 @@ jobs:
 
   promote-publish:
     needs: [plan, promote-sign]
+    if: ${{ !cancelled() && !failure() && needs.promote-sign.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     environment: ${{ needs.plan.outputs.signing }}
