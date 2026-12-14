@@ -72,3 +72,6 @@ unifi/generated/
 
 # 1Password's shell plugins, per directory: which of your items each reads
 .op/
+
+# A broker release's zips, fetched and verified by hand before an apply pins them
+tofu/security/aws/approvals/.release/
