@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+
+	"github.com/iandrewt/homelab/broker/statement"
 )
 
 const (
@@ -111,4 +113,14 @@ func (v *Verifier) Release(ctx context.Context, raw string) (Release, error) {
 		JTI: c.JTI, Ref: c.Ref, Kind: ref[1], Subject: ref[2], Version: ref[3], Commit: c.SHA,
 		Environment: c.Environment, Run: run, Attempt: attempt,
 	}, nil
+}
+
+// Statement is what you approve for this release: the same for the front, which shows it, and the executor,
+// which rebuilds it.
+func (r Release) Statement(request, signer string) statement.Release {
+	return statement.Release{
+		Request: request, Stage: strings.TrimPrefix(r.Environment, r.Kind+"-"), Kind: r.Kind, Subject: r.Subject,
+		Version: r.Version, Tag: strings.TrimPrefix(r.Ref, "refs/tags/"), Signer: signer, Commit: r.Commit,
+		Run: r.Run, Attempt: r.Attempt,
+	}
 }

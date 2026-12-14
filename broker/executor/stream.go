@@ -32,6 +32,21 @@ func (e *Executor) Handle(ctx context.Context, event events.DynamoDBEvent) (even
 }
 
 func (e *Executor) row(ctx context.Context, image map[string]events.DynamoDBAttributeValue) error {
+	row, err := Row(image)
+	if err != nil {
+		return err
+	}
+	switch row := row.(type) {
+	case RequestRow:
+		return e.Open(ctx, row)
+	case AssertionRow:
+		return e.Approve(ctx, row)
+	}
+	return fmt.Errorf("%w: %T", ErrRefused, row)
+}
+
+// Row reads one of the front's rows, as a RequestRow or an AssertionRow.
+func Row(image map[string]events.DynamoDBAttributeValue) (any, error) {
 	field := func(name string, t events.DynamoDBDataType) (events.DynamoDBAttributeValue, error) {
 		v, ok := image[name]
 		if !ok || v.DataType() != t {
@@ -41,33 +56,33 @@ func (e *Executor) row(ctx context.Context, image map[string]events.DynamoDBAttr
 	}
 	id, err := field("id", events.DataTypeString)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	kind, err := field("kind", events.DataTypeString)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	switch kind.String() {
 	case "request":
 		raw, err := field("token", events.DataTypeString)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		tag, err := field("tag", events.DataTypeBinary)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		return e.Open(ctx, RequestRow{ID: id.String(), Token: raw.String(), Tag: tag.Binary()})
+		return RequestRow{ID: id.String(), Token: raw.String(), Tag: tag.Binary()}, nil
 	case "assertion":
 		request, err := field("request", events.DataTypeString)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		credential, err := field("credential", events.DataTypeString)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		return e.Approve(ctx, AssertionRow{ID: id.String(), Request: request.String(), Credential: []byte(credential.String())})
+		return AssertionRow{ID: id.String(), Request: request.String(), Credential: []byte(credential.String())}, nil
 	}
-	return fmt.Errorf("%w: a row of kind %q", ErrRefused, kind.String())
+	return nil, fmt.Errorf("%w: a row of kind %q", ErrRefused, kind.String())
 }

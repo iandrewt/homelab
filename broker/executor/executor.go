@@ -7,13 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/iandrewt/homelab/broker/assertion"
 	"github.com/iandrewt/homelab/broker/history"
 	"github.com/iandrewt/homelab/broker/ledger"
-	"github.com/iandrewt/homelab/broker/statement"
 	"github.com/iandrewt/homelab/broker/tag"
 	"github.com/iandrewt/homelab/broker/token"
 )
@@ -92,11 +90,7 @@ func (e *Executor) open(ctx context.Context, row RequestRow, release token.Relea
 	if err := e.OnMain(ctx, release.Commit); err != nil {
 		return err
 	}
-	s := statement.Release{
-		Request: row.ID, Stage: strings.TrimPrefix(release.Environment, release.Kind+"-"), Kind: release.Kind,
-		Subject: release.Subject, Version: release.Version, Tag: strings.TrimPrefix(release.Ref, "refs/tags/"),
-		Signer: signer, Commit: release.Commit, Run: release.Run, Attempt: release.Attempt,
-	}
+	s := release.Statement(row.ID, signer)
 	text, err := s.Text()
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrRefused, err)
