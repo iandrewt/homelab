@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Approve</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="approve.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Approve</h1>
+    <p>Your YubiKey signs exactly this:</p>
+    <pre id="statement"></pre>
+    <button id="approve" type="button" hidden>Approve with your YubiKey</button>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>
