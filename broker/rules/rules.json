@@ -1,0 +1,17 @@
+{
+  "repository": "iandrewt/homelab",
+  "repository_id": "1394808425",
+  "actor_id": "12795256",
+  "workflow": ".github/workflows/images.yml",
+  "audience": "homelab-approvals",
+  "rp_id": "",
+  "approvers": [],
+  "release": {
+    "activate": "arn:aws:iam::837357551240:role/release/ReleaseActivate",
+    "role": "images-release",
+    "expire": "arn:aws:iam::837357551240:role/release/ReleaseExpire",
+    "schedule_group": "release-expiry"
+  },
+  "approve_within": "30m",
+  "window": "6h"
+}
