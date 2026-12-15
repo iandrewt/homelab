@@ -1,0 +1,45 @@
+name: broker
+
+# A broker release is its signed tag, broker/v<semver> on main. Nothing here deploys it: you check the tag and
+# the attestation, and tofu/security/aws/approvals pins and signs what you fetched
+on:
+  push:
+    tags: ["broker/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          [[ $GITHUB_REF_NAME =~ ^broker/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$GITHUB_REF_NAME isn't broker/v<semver>"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME isn't on main"; exit 1; }
+      # Nothing cached reaches a release
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: broker/go.mod
+          cache: false
+      - working-directory: broker
+        run: go tool govulncheck ./...
+      - run: broker/build.sh "${GITHUB_REF_NAME#broker/}" release
+      - working-directory: release
+        run: sha256sum front.zip executor.zip release.json > SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "broker ${GITHUB_REF_NAME#broker/}" --notes "Built from $GITHUB_SHA by broker/build.sh" \
+            release/front.zip release/executor.zip release/release.json release/SHA256SUMS

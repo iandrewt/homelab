@@ -315,6 +315,7 @@ uv run homelab activate <run>     # render an org-tier run's plans yourself, or 
 uv run homelab unifi apply <site> <step>   # a step of the firewall, dry-run until --apply
 uv run pytest
 (cd broker && go test ./...)       # the approvals broker, in Go
+broker/build.sh v0.1.0 <dir>        # its release, the same zips anywhere: docs/approvals.md
 
 uv run homelab bootstrap pi --device /dev/sdX --hostname ratatoskr --site alfheim \
   --ssh-key-ref op://...

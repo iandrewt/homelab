@@ -9,7 +9,7 @@ locals {
   # A personal repository's admin: you
   admin = { actor_type = "RepositoryRole", actor_id = 5 }
 
-  release_tags = ["refs/tags/image/**", "refs/tags/extension/**", "refs/tags/fleet/**"]
+  release_tags = ["refs/tags/image/**", "refs/tags/extension/**", "refs/tags/fleet/**", "refs/tags/broker/**"]
 
   # Each limited to main
   environments = [

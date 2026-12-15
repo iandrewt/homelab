@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# A broker release: each function's zip, the same wherever it's built, and release.json pinning them,
+# as tofu/security/aws/approvals reads them. Usage: build.sh <version> <directory>
+set -euo pipefail
+
+version=$1
+mkdir -p "$2"
+out=$(realpath "$2")
+cd "$(dirname "$0")"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Go's own toolchain at go.mod's version, since a distribution's may build otherwise (Arch's leaves out DWARF 5)
+export GOTOOLCHAIN=go$(sed -n 's/^go //p' go.mod)
+export CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOFLAGS=-mod=readonly TZ=UTC
+release=$(jq -n --arg version "$version" '{version: $version}')
+for function in front executor; do
+  mkdir "$work/$function"
+  go build -trimpath -buildvcs=false -tags lambda.norpc -ldflags='-s -w -buildid=' \
+    -o "$work/$function/bootstrap" "./cmd/$function"
+  chmod 0755 "$work/$function/bootstrap"
+  # zip's earliest time, so the archive holds none of the build's
+  touch -d @315532800 "$work/$function/bootstrap"
+  rm -f "$out/$function.zip"
+  (cd "$work/$function" && zip -q -X "$out/$function.zip" bootstrap)
+  release=$(jq --arg function "$function" --arg sum "$(sha256sum "$out/$function.zip" | cut -d' ' -f1)" \
+    '.[$function] = $sum' <<<"$release")
+done
+jq . <<<"$release" >"$out/release.json"
