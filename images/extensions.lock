@@ -1,10 +1,10 @@
 # What each extension was last released from: `homelab image extension lock` writes it
 
 [dnsdist]
-version = "2.1.4-2"
+version = "2.1.4-3"
 
 [dnsdist.ymir-amd64-vm]
-inputs = "16beec743f0e7c8f31f06be02b4b6348a84229fff929cd0bc4bed6b42520afc8"
+inputs = "f25cec385213f4eb2c867c03b41fb78dfdea4cca659242bcef7d935d114416b8"
 packages = [
     "bind9-dnsutils=1:9.20.30-1~deb13u1",
     "bind9-host=1:9.20.30-1~deb13u1",
@@ -37,7 +37,7 @@ packages = [
 ]
 
 [dnsdist.ymir-arm64-raspi3]
-inputs = "16beec743f0e7c8f31f06be02b4b6348a84229fff929cd0bc4bed6b42520afc8"
+inputs = "f25cec385213f4eb2c867c03b41fb78dfdea4cca659242bcef7d935d114416b8"
 packages = [
     "bind9-dnsutils=1:9.20.30-1~deb13u1",
     "bind9-host=1:9.20.30-1~deb13u1",
@@ -70,10 +70,10 @@ packages = [
 ]
 
 [frr]
-version = "10.7.1-6"
+version = "10.7.1-7"
 
 [frr.ymir-amd64-vm]
-inputs = "7f8154ca5c262fd76794e537558e8372169442997b6cfe7dd732db18a2770182"
+inputs = "9be8f0d784f78a5865e63ae9d1fb5d591f381f0922342c15f32f54b6b7aac03f"
 packages = [
     "frr=10.7.1-0~deb13u1",
     "libcares2=1.34.9-1~deb13u1",
@@ -85,7 +85,7 @@ packages = [
 ]
 
 [frr.ymir-arm64-raspi3]
-inputs = "7f8154ca5c262fd76794e537558e8372169442997b6cfe7dd732db18a2770182"
+inputs = "9be8f0d784f78a5865e63ae9d1fb5d591f381f0922342c15f32f54b6b7aac03f"
 packages = [
     "frr=10.7.1-0~deb13u1",
     "libcares2=1.34.9-1~deb13u1",
@@ -97,10 +97,10 @@ packages = [
 ]
 
 [haproxy]
-version = "3.0.11-6"
+version = "3.0.11-7"
 
 [haproxy.ymir-amd64-vm]
-inputs = "109481bc971e757670a0f0c8f5441ad3d21e375a2b873a67bd64f271c36b26af"
+inputs = "cef51af8db369b9c455cc3dcc5a8f46519191e81f0382870e3655f9a21d5049b"
 packages = [
     "haproxy=3.0.11-1+deb13u5",
     "libjemalloc2=5.3.0-3",
@@ -110,7 +110,7 @@ packages = [
 ]
 
 [haproxy.ymir-arm64-raspi3]
-inputs = "109481bc971e757670a0f0c8f5441ad3d21e375a2b873a67bd64f271c36b26af"
+inputs = "cef51af8db369b9c455cc3dcc5a8f46519191e81f0382870e3655f9a21d5049b"
 packages = [
     "haproxy=3.0.11-1+deb13u5",
     "libjemalloc2=5.3.0-3",
@@ -120,10 +120,10 @@ packages = [
 ]
 
 [pdns]
-version = "5.1.7-2"
+version = "5.1.8-1"
 
 [pdns.ymir-amd64-vm]
-inputs = "c9bf18f18c4db419b2b0748679f6bd04086ceafe3bdee7182e391d368cd45f03"
+inputs = "459cfc30aec968b70ae9c50e43f771f72f1e796cf36e7744832fe5f1389c72b9"
 packages = [
     "libboost-program-options1.83.0=1.83.0-4.2",
     "libboost-serialization1.83.0=1.83.0-4.2",
@@ -131,12 +131,12 @@ packages = [
     "libluajit-5.1-2=2.1.0+openresty20250117-2",
     "libluajit-5.1-common=2.1.0+openresty20250117-2",
     "libsodium23=1.0.18-1+deb13u1",
-    "pdns-backend-lmdb=5.1.7-1pdns.debian13",
-    "pdns-server=5.1.7-1pdns.debian13",
+    "pdns-backend-lmdb=5.1.8-1pdns.debian13",
+    "pdns-server=5.1.8-1pdns.debian13",
 ]
 
 [pdns.ymir-arm64-raspi3]
-inputs = "c9bf18f18c4db419b2b0748679f6bd04086ceafe3bdee7182e391d368cd45f03"
+inputs = "459cfc30aec968b70ae9c50e43f771f72f1e796cf36e7744832fe5f1389c72b9"
 packages = [
     "libboost-program-options1.83.0=1.83.0-4.2",
     "libboost-serialization1.83.0=1.83.0-4.2",
@@ -144,15 +144,15 @@ packages = [
     "libluajit-5.1-2=2.1.0+openresty20250117-2",
     "libluajit-5.1-common=2.1.0+openresty20250117-2",
     "libsodium23=1.0.18-1+deb13u1",
-    "pdns-backend-lmdb=5.1.7-1pdns.debian13",
-    "pdns-server=5.1.7-1pdns.debian13",
+    "pdns-backend-lmdb=5.1.8-1pdns.debian13",
+    "pdns-server=5.1.8-1pdns.debian13",
 ]
 
 [pdns-recursor]
-version = "5.4.9-5"
+version = "5.4.9-6"
 
 [pdns-recursor.ymir-amd64-vm]
-inputs = "044c28273c7b6fa8611999a24fa3710f0437b811cbd9049de1e173002c0ae45e"
+inputs = "791679bc29140525db7364c2eb1d99596432fc44d15a41162033206559b2da23"
 packages = [
     "dns-root-data=2025080400~deb13u1",
     "libboost-context1.83.0=1.83.0-4.2",
@@ -175,7 +175,7 @@ packages = [
 ]
 
 [pdns-recursor.ymir-arm64-raspi3]
-inputs = "044c28273c7b6fa8611999a24fa3710f0437b811cbd9049de1e173002c0ae45e"
+inputs = "791679bc29140525db7364c2eb1d99596432fc44d15a41162033206559b2da23"
 packages = [
     "dns-root-data=2025080400~deb13u1",
     "libboost-context1.83.0=1.83.0-4.2",
