@@ -29,13 +29,14 @@ resource "aws_iam_role" "release_activate" {
   name = "ReleaseActivate"
   path = "/release/"
 
+  # The executor's role, which its own policy lets assume this only from the executor's code: a trust policy
+  # can't read lambda:SourceFunctionArn
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
       Principal = { AWS = module.broker.executor.role_arn }
       Action    = "sts:AssumeRole"
-      Condition = { ArnEquals = { "lambda:SourceFunctionArn" = module.broker.executor.function_arn } }
     }]
   })
 }

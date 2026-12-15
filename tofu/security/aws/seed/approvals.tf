@@ -1,5 +1,5 @@
 # The approvals broker: what you approve with a YubiKey reaches its executor alone. A team trusts it for an
-# elevation of its own by a role naming the executor's role and function, so what runs here is a person's
+# elevation of its own by a role naming the executor's role, which only its function uses, so what runs here is a person's
 locals {
   approvals = { for slug in ["approvals"] : slug => module.accounts.ids[slug] if contains(keys(module.accounts.ids), slug) }
 }

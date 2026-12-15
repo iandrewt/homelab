@@ -154,7 +154,7 @@ or not, a service's, or one naming no one), but `images-release` removing its ow
 broker's `/release/` roles writing an activation's two tags; and the
 key's own policy administers it only for a person. **Approvals** is the broker's (Security's): its `Approvals`
 SCP leaves its code, page, distribution and code signing to a person, and a team trusts it for an elevation
-by a role of its own naming the executor's role and function. Its code is a signed `broker/v<semver>` tag's
+by a role of its own naming the executor's role, whose own policy assumes it only from the executor's code. Its code is a signed `broker/v<semver>` tag's
 release, built reproducibly, which you check, rebuild and apply yourself (`docs/approvals.md`). Management's `OrgTofuApply` can't update, detach or delete the seed's policies, nor turn a
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or

@@ -38,8 +38,15 @@ type Request struct {
 	Assertion string            `dynamodbav:"assertion,omitempty"`
 }
 
+// DB is what the ledger asks of DynamoDB.
+type DB interface {
+	GetItem(context.Context, *dynamodb.GetItemInput, ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
+	TransactWriteItems(context.Context, *dynamodb.TransactWriteItemsInput, ...func(*dynamodb.Options)) (*dynamodb.TransactWriteItemsOutput, error)
+	UpdateItem(context.Context, *dynamodb.UpdateItemInput, ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
+}
+
 type Ledger struct {
-	DB    *dynamodb.Client
+	DB    DB
 	Table string
 }
 
@@ -52,9 +59,10 @@ func (l Ledger) Open(ctx context.Context, r Request) error {
 	}
 	request["id"] = s("request/" + r.ID)
 	_, err = l.DB.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
-		{Put: &types.Put{TableName: &l.Table, Item: request, ConditionExpression: aws.String("attribute_not_exists(id)")}},
-		{Put: &types.Put{TableName: &l.Table, ConditionExpression: aws.String("attribute_not_exists(id)"),
-			Item: map[string]types.AttributeValue{"id": s("token/" + r.JTI), "request": s(r.ID)}}},
+		{Put: &types.Put{TableName: &l.Table, Item: request,
+			ConditionExpression: aws.String("attribute_not_exists(#id)"), ExpressionAttributeNames: names("id")}},
+		{Put: &types.Put{TableName: &l.Table, Item: map[string]types.AttributeValue{"id": s("token/" + r.JTI), "request": s(r.ID)},
+			ConditionExpression: aws.String("attribute_not_exists(#id)"), ExpressionAttributeNames: names("id")}},
 	}})
 	return claimed(err)
 }
@@ -104,16 +112,16 @@ func (l Ledger) Approve(ctx context.Context, id, assertion string, credential []
 	_, err := l.DB.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
 		{Update: &types.Update{
 			TableName: &l.Table, Key: key("request/" + id),
-			UpdateExpression:          aws.String("SET #state = :approved, assertion = :assertion"),
-			ConditionExpression:       aws.String("#state = :pending AND deadline > :now"),
-			ExpressionAttributeNames:  map[string]string{"#state": "state"},
+			UpdateExpression:          aws.String("SET #state = :approved, #assertion = :assertion"),
+			ConditionExpression:       aws.String("#state = :pending AND #deadline > :now"),
+			ExpressionAttributeNames:  names("state", "assertion", "deadline"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{":approved": s(Approved), ":pending": s(Pending), ":assertion": s(assertion), ":now": n(now.Unix())},
 		}},
 		{Update: &types.Update{
 			TableName: &l.Table, Key: key(counterID(credential)),
-			UpdateExpression:          aws.String("SET previous = if_not_exists(#count, :zero), #count = :count, assertion = :assertion"),
-			ConditionExpression:       aws.String("attribute_not_exists(id) OR #count < :count"),
-			ExpressionAttributeNames:  map[string]string{"#count": "count"},
+			UpdateExpression:          aws.String("SET #previous = if_not_exists(#count, :zero), #count = :count, #assertion = :assertion"),
+			ConditionExpression:       aws.String("attribute_not_exists(#id) OR #count < :count"),
+			ExpressionAttributeNames:  names("previous", "count", "assertion", "id"),
 			ExpressionAttributeValues: map[string]types.AttributeValue{":count": n(int64(count)), ":zero": n(0), ":assertion": s(assertion)},
 		}},
 	}})
@@ -125,8 +133,8 @@ func (l Ledger) Activate(ctx context.Context, id, assertion string) error {
 	_, err := l.DB.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName: &l.Table, Key: key("request/" + id),
 		UpdateExpression:          aws.String("SET #state = :activated"),
-		ConditionExpression:       aws.String("#state = :approved AND assertion = :assertion"),
-		ExpressionAttributeNames:  map[string]string{"#state": "state"},
+		ConditionExpression:       aws.String("#state = :approved AND #assertion = :assertion"),
+		ExpressionAttributeNames:  names("state", "assertion"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":activated": s(Activated), ":approved": s(Approved), ":assertion": s(assertion)},
 	})
 	var failed *types.ConditionalCheckFailedException
@@ -150,6 +158,16 @@ func claimed(err error) error {
 
 func counterID(credential []byte) string {
 	return "counter/" + base64.RawURLEncoding.EncodeToString(credential)
+}
+
+// names stands in for every attribute an expression names, since DynamoDB reserves hundreds of words, assertion
+// and state among them, and refuses a name an expression doesn't use
+func names(attributes ...string) map[string]string {
+	m := make(map[string]string, len(attributes))
+	for _, a := range attributes {
+		m["#"+a] = a
+	}
+	return m
 }
 
 func key(id string) map[string]types.AttributeValue {

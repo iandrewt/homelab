@@ -213,11 +213,13 @@ resource "aws_iam_role_policy" "executor" {
         Action   = "sqs:SendMessage"
         Resource = aws_sqs_queue.failed.arn
       },
+      # Only from the executor's code, which a trust can't check: lambda:SourceFunctionArn is for identity policies
       {
-        Sid      = "Release"
-        Effect   = "Allow"
-        Action   = "sts:AssumeRole"
-        Resource = local.release_activate
+        Sid       = "Release"
+        Effect    = "Allow"
+        Action    = "sts:AssumeRole"
+        Resource  = local.release_activate
+        Condition = { ArnEquals = { "lambda:SourceFunctionArn" = module.broker.executor.function_arn } }
       },
       {
         Sid      = "Logs"

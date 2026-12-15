@@ -70,7 +70,8 @@ makes the RP ID the keys enrol to, and confirms the mailbox.
 
 ## Trusting it
 
-A team trusts the broker with a role of its own that trusts the executor's role, for the executor's
-function (`lambda:SourceFunctionArn`), and allows only what the elevation needs; `ReleaseActivate`,
-in `platform/aws/signing`, is the first. It's applied after the broker's functions exist, since IAM
+A team trusts the broker with a role of its own that trusts the executor's role and allows only what
+the elevation needs; `ReleaseActivate`, in `platform/aws/signing`, is the first. The executor's own
+policy assumes such a role only from the executor's code (`lambda:SourceFunctionArn`), which a trust
+policy can't check, and only a person may make a function in Approvals. It's applied after the broker's functions exist, since IAM
 refuses a trust in a role that doesn't.
