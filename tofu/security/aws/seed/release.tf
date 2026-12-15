@@ -25,12 +25,16 @@ resource "aws_organizations_policy" "release" {
     Version = "2012-10-17"
     Statement = [
       {
-        # images-release signs once activated, and TofuPlan reads
-        Sid       = "KeysArePeoples"
-        Effect    = "Deny"
-        Action    = "kms:*"
-        Resource  = "*"
-        Condition = merge(local.not_a_person, { ArnNotLike = { "aws:PrincipalArn" = ["arn:aws:iam::*:role/images-release", "arn:aws:iam::*:role/org/TofuPlan"] } })
+        # images-release signs once activated, and TofuPlan reads. A service's own key, which only it uses and
+        # no one changes, is anyone's: Lambda decrypts a function's environment as the function
+        Sid      = "KeysArePeoples"
+        Effect   = "Deny"
+        Action   = "kms:*"
+        Resource = "*"
+        Condition = merge(local.not_a_person, {
+          ArnNotLike                   = { "aws:PrincipalArn" = ["arn:aws:iam::*:role/images-release", "arn:aws:iam::*:role/org/TofuPlan"] }
+          "ForAllValues:StringNotLike" = { "kms:ResourceAliases" = "alias/aws/*" }
+        })
       },
       {
         Sid       = "EventsArePeoples"

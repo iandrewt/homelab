@@ -93,10 +93,10 @@ resource "aws_dynamodb_resource_policy" "ledger" {
   })
 }
 
-# The executor mails you; the front never does
+# The executor mails you; the front never does. Unencrypted: CloudWatch's alarm can't use SNS's own key, and
+# what it holds is what the mail carries in the clear
 resource "aws_sns_topic" "approvals" {
-  name              = "approvals"
-  kms_master_key_id = "alias/aws/sns"
+  name = "approvals"
 }
 
 resource "aws_sns_topic_subscription" "approvals" {
