@@ -35,11 +35,19 @@ jobs:
         run: go tool govulncheck ./...
       - run: broker/build.sh "${GITHUB_REF_NAME#broker/}" release
       - working-directory: release
-        run: sha256sum front.zip executor.zip release.json > SHA256SUMS
+        run: sha256sum front.zip executor.zip release.json front.cdx.json executor.cdx.json > SHA256SUMS
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
         with:
           subject-checksums: release/SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: release/front.zip
+          sbom-path: release/front.cdx.json
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: release/executor.zip
+          sbom-path: release/executor.cdx.json
       - run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "broker ${GITHUB_REF_NAME#broker/}" --notes "Built from $GITHUB_SHA by broker/build.sh" \
-            release/front.zip release/executor.zip release/release.json release/SHA256SUMS
+            release/*

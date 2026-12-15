@@ -28,7 +28,8 @@ with its next release.
 A release is a signed tag, `broker/v<semver>`, on `main`. `broker.yml` builds it with
 [`build.sh`](../broker/build.sh), Go's own toolchain at `go.mod`'s version, so the same commit
 builds the same zips anywhere, and publishes `front.zip`, `executor.zip` and `release.json`, their
-digests, each carrying the workflow's build provenance.
+digests, each carrying the workflow's build provenance, and each zip's CycloneDX SBOM, read from its
+binary and attested to the zip.
 
 ## Deploying
 
@@ -40,7 +41,7 @@ tag=broker/v0.1.0
 release=tofu/security/aws/approvals/.release
 git fetch --tags && git verify-tag "$tag"
 gh release download "$tag" --repo iandrewt/homelab --dir "$release" --clobber
-for file in front.zip executor.zip release.json; do
+for file in front.zip executor.zip release.json front.cdx.json executor.cdx.json; do
   gh attestation verify "$release/$file" --repo iandrewt/homelab \
     --signer-workflow iandrewt/homelab/.github/workflows/broker.yml --source-ref "refs/tags/$tag"
 done
@@ -51,7 +52,7 @@ Then build it again from the tag yourself, which must give the same digests:
 ```sh
 git worktree add --detach ../broker-check "$tag"
 ../broker-check/broker/build.sh "${tag#broker/}" ../broker-check/out
-cmp ../broker-check/out/release.json "$release/release.json"
+for file in release.json front.cdx.json executor.cdx.json; do cmp "../broker-check/out/$file" "$release/$file"; done
 git worktree remove --force ../broker-check
 ```
 

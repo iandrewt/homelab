@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# A broker release: each function's zip, the same wherever it's built, and release.json pinning them,
-# as tofu/security/aws/approvals reads them. Usage: build.sh <version> <directory>
+# A broker release: each function's zip and SBOM, the same wherever they're built, and release.json pinning the
+# zips, as tofu/security/aws/approvals reads them. Usage: build.sh <version> <directory>
 set -euo pipefail
 
 version=$1
@@ -20,6 +20,9 @@ for function in front executor; do
   go build -trimpath -buildvcs=false -tags lambda.norpc -ldflags='-s -w -buildid=' \
     -o "$work/$function/bootstrap" "./cmd/$function"
   chmod 0755 "$work/$function/bootstrap"
+  # What the binary says it was built from, the standard library included; the tool runs here, not on Lambda
+  env -u GOOS -u GOARCH go tool cyclonedx-gomod bin -json -std -noserial -notimestamp -version "$version" \
+    -output "$out/$function.cdx.json" "$work/$function/bootstrap"
   # zip's earliest time, so the archive holds none of the build's
   touch -d @315532800 "$work/$function/bootstrap"
   rm -f "$out/$function.zip"
