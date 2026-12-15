@@ -20,9 +20,12 @@ for function in front executor; do
   go build -trimpath -buildvcs=false -tags lambda.norpc -ldflags='-s -w -buildid=' \
     -o "$work/$function/bootstrap" "./cmd/$function"
   chmod 0755 "$work/$function/bootstrap"
-  # What the binary says it was built from, the standard library included; the tool runs here, not on Lambda
-  env -u GOOS -u GOARCH go tool cyclonedx-gomod bin -json -std -noserial -notimestamp -version "$version" \
-    -output "$out/$function.cdx.json" "$work/$function/bootstrap"
+  # What the binary says it was built from, the standard library included, its serial a UUIDv8 of the binary's
+  # digest, which attest requires and a rebuild repeats. The tool runs here, not on Lambda
+  digest=$(sha256sum "$work/$function/bootstrap" | cut -c1-32)
+  serial=${digest:0:8}-${digest:8:4}-8${digest:13:3}-$(printf %x $((0x${digest:16:1} & 3 | 8)))${digest:17:3}-${digest:20:12}
+  env -u GOOS -u GOARCH go tool cyclonedx-gomod bin -json -std -serial "urn:uuid:$serial" -notimestamp \
+    -version "$version" -output "$out/$function.cdx.json" "$work/$function/bootstrap"
   # zip's earliest time, so the archive holds none of the build's
   touch -d @315532800 "$work/$function/bootstrap"
   rm -f "$out/$function.zip"
