@@ -71,57 +71,9 @@ data "aws_cloudfront_origin_request_policy" "all_but_host" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
-resource "aws_cloudfront_response_headers_policy" "page" {
-  name = "approvals-page"
-
-  security_headers_config {
-    content_security_policy {
-      content_security_policy = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-      override                = true
-    }
-    content_type_options {
-      override = true
-    }
-    frame_options {
-      frame_option = "DENY"
-      override     = true
-    }
-    referrer_policy {
-      referrer_policy = "no-referrer"
-      override        = true
-    }
-    strict_transport_security {
-      access_control_max_age_sec = 63072000
-      include_subdomains         = true
-      preload                    = false
-      override                   = true
-    }
-  }
-}
-
-# Whatever the front returns, nothing it serves can run, or ask for an assertion
-resource "aws_cloudfront_response_headers_policy" "api" {
-  name = "approvals-api"
-
-  security_headers_config {
-    content_security_policy {
-      content_security_policy = "sandbox; default-src 'none'; frame-ancestors 'none'"
-      override                = true
-    }
-    content_type_options {
-      override = true
-    }
-    frame_options {
-      frame_option = "DENY"
-      override     = true
-    }
-    strict_transport_security {
-      access_control_max_age_sec = 63072000
-      include_subdomains         = true
-      preload                    = false
-      override                   = true
-    }
-  }
+# The Free plan takes only managed header policies: the page's CSP is its own <meta>, and the front sets its own
+data "aws_cloudfront_response_headers_policy" "security" {
+  name = "Managed-SecurityHeadersPolicy"
 }
 
 resource "aws_cloudfront_distribution" "broker" {
@@ -160,7 +112,7 @@ resource "aws_cloudfront_distribution" "broker" {
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
-    response_headers_policy_id = aws_cloudfront_response_headers_policy.page.id
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
   }
 
   dynamic "ordered_cache_behavior" {
@@ -173,7 +125,7 @@ resource "aws_cloudfront_distribution" "broker" {
       cached_methods             = ["GET", "HEAD"]
       cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
       origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_but_host.id
-      response_headers_policy_id = aws_cloudfront_response_headers_policy.api.id
+      response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
     }
   }
 
