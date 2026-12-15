@@ -4,7 +4,7 @@
   "actor_id": "12795256",
   "workflow": ".github/workflows/images.yml",
   "audience": "homelab-approvals",
-  "rp_id": "",
+  "rp_id": "d1xxnsrjxm0v8.cloudfront.net",
   "approvers": [],
   "release": {
     "activate": "arn:aws:iam::837357551240:role/release/ReleaseActivate",
