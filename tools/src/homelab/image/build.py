@@ -282,7 +282,7 @@ def lay_out(images: Path, image: Image, out: Path, version: str) -> None:
 def _collect(image: Image, out: Path, version: str) -> None:
     """The image's artifacts under its own name, where a test, a derivation and a release look."""
     built = f"{image.name}_{version}"
-    for suffix in (image.format, "packages", "vmlinuz", "initrd"):
+    for suffix in (image.format, "packages"):
         if (builder.OUTPUT / f"{built}.{suffix}").exists():
             builder.run_in({builder.CACHE: "/cache"}, "mv", f"/cache/output/{built}.{suffix}",
                            f"/cache/{image.name}/{image.name}.{suffix}")

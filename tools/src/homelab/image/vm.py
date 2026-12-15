@@ -20,15 +20,13 @@ from . import builder
 
 @dataclass(frozen=True)
 class Boot:
-    """How qemu boots a disk, and where its seed is: "drive", a cidata volume of its own, or "partition",
-    the disk's own labelled CIDATA."""
+    """How qemu boots a disk, and where its seed is: "drive", a cidata volume of its own, or "credentials",
+    on a card's ESP."""
     architecture: str
     firmware: bool
     seed: str
-    # What reads a drive or partition: cloud-init, or the image itself, as Proxmox writes it
+    # What reads a drive: cloud-init, or the image itself, as Proxmox writes it
     cloud_init: bool = True
-    # By its kernel, the command line it's booted with
-    cmdline: str = ""
     tpm: bool = False
     # A board qemu emulates by name, booted by the U-Boot on its card, with no network to reach it by
     board: str = ""
@@ -82,19 +80,6 @@ config:
     - type: nameserver
       address:
 {addresses}"""
-
-# Into the partition whose FAT filesystem is labelled CIDATA, as a card is seeded
-SEED_PARTITION = """
-set -eu
-for start in $(sfdisk --json "$1" | python3 -c 'import json, sys
-for p in json.load(sys.stdin)["partitiontable"]["partitions"]: print(p["start"])'); do
-  if mlabel -s -i "$1@@$((start * 512))" :: 2>/dev/null | grep -qx ' Volume label is CIDATA *'; then
-    exec mcopy -o -i "$1@@$((start * 512))" /work/seed/meta-data /work/seed/user-data ::/
-  fi
-done
-echo "no partition of $1 is labelled CIDATA" >&2
-exit 1
-"""
 
 # ssh's ProxyCommand to a VM's sshd over vsock, by its CID, which ssh would take for an address
 VSOCK_PROXY = """\
@@ -166,21 +151,15 @@ class Vm:
             builder.run_in({self.work: "/work"}, "xorriso", "-as", "mkisofs", "-quiet", "-output",
                            "/work/seed.iso", "-volid", "cidata", "-joliet", "-rock", "/work/seed")
 
-    def start(self, disk: str, *, kernel: str | None = None, initrd: str | None = None) -> None:
-        """Boots work/<disk>, a .raw or .qcow2: by its kernel and initrd if given, with its boot's
-        command line, else through Secure Boot firmware with an empty key store."""
-        if self.boot.seed == "partition":
-            builder.run_in({self.work: "/work"}, "sh", "-c", SEED_PARTITION, "seed", f"/work/{disk}")
-        if kernel:
-            boot = ["-machine", self.machine.machine, "-kernel", f"/work/{kernel}", "-initrd", f"/work/{initrd}",
-                    "-append", self.boot.cmdline]
-        elif self.machine.firmware:
+    def start(self, disk: str) -> None:
+        """Boots work/<disk>, a .raw or .qcow2, through Secure Boot firmware with an empty key store."""
+        if self.machine.firmware:
             # Kept when it's started again, as a VM's are when it's powered off
             if not (self.work / "vars.fd").exists():
                 builder.run_in({self.work: "/work"}, "cp", OVMF_SETUP_MODE, "/work/vars.fd")
             boot = list(self.machine.firmware)
         else:
-            raise BootstrapError(f"{self.boot.architecture} boots by its kernel here: no firmware for it")
+            raise BootstrapError(f"no firmware here boots {self.boot.architecture}: only its board does")
         seed_drive = ["-drive", "file=/work/seed.iso,format=raw,if=virtio,readonly=on"] if self.boot.seed == "drive" else []
         accel = ["-accel", "kvm", "-cpu", "host"] if self.kvm else ["-accel", "tcg,thread=multi", "-cpu", "max"]
         tpm = ["-chardev", "socket,id=tpm,path=/work/tpm.sock", "-tpmdev", "emulator,id=tpm,chardev=tpm",

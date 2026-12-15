@@ -89,7 +89,7 @@ def load(images: Path, name: str) -> Image:
         extra_trees=tuple(images / Path(t["Source"]).relative_to("/images") for t in config["ExtraTrees"]
                           if t["Source"].startswith("/images/")),
         boot=Boot(architecture=entry["architecture"], firmware=entry["firmware"], seed=entry["seed"],
-                  cloud_init=entry.get("cloud_init", True), cmdline=entry.get("cmdline", ""),
+                  cloud_init=entry.get("cloud_init", True),
                   tpm=entry.get("tpm", False), board=entry.get("board", "")),
         format=entry["format"],
         snapshot=config["Snapshot"],

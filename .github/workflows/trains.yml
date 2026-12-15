@@ -96,4 +96,4 @@ jobs:
           $(git diff --unified=0 HEAD~1 -- images/extensions.lock | tail -n +5)
           \`\`\`
 
-          Each releases by its tag, \`extension/<name>/<version>\`, once this lands. It lands by squash."
+          They release together once this lands, by the next \`extension/ymir/<YYYY.MM.N>\` tag. It lands by squash."

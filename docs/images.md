@@ -6,8 +6,7 @@ of your own from one.
 
 | Image | For | Kernel | Boots through | Its seed |
 | --- | --- | --- | --- | --- |
-| [`debian-13-amd64-vm`](../images/mkosi.conf.d/mutable-vm) | a VM on Proxmox | Debian's cloud kernel | UEFI, Secure Boot with Platform's keys | a drive labelled `cidata` |
-| [`debian-13-raspi3`](../images/mkosi.conf.d/mutable-raspi3) | a Raspberry Pi 3B | Debian's arm64 kernel | `raspi-firmware` | its own partition, labelled `CIDATA` |
+| [`debian-13-amd64-vm`](../images/mkosi.conf.d/debian-13-vm) | a VM on Proxmox | Debian's cloud kernel | UEFI, Secure Boot with Platform's keys | a drive labelled `cidata` |
 | [`ymir-amd64-vm`](../images/mkosi.conf.d/ymir-vm.conf) | a Platform appliance VM | Debian's cloud kernel | UEFI, Secure Boot with Platform's keys, from a signed UKI | Proxmox's cloud-init drive, which it reads itself |
 | [`ymir-arm64-raspi3`](../images/mkosi.conf.d/ymir-raspi3) | a Platform appliance on a Raspberry Pi 3B | Debian's arm64 kernel | its firmware, then U-Boot's EFI, then the same UKI chain, without Secure Boot | credentials on its ESP |
 
@@ -98,10 +97,11 @@ from the base moves with the base, whose ABI Debian holds within a release, and 
 the release it was built for (`ID=debian`, `VERSION_ID=13`), so systemd refuses it on another. A
 library it bundles is a copy, which only a rebuild updates.
 
-Each is released by a tag, `extension/<extension>/<version>`, as an image is: tested on the
-image's newest release, published to `canary`, promoted to `stable` once its run's promotion is approved. Its
-release on GitHub holds each image's extension and package list, and `SHA256SUMS`, attested as an
-image's. Adding one is a profile in `images/mkosi.profiles/<extension>/` (its packages, and its
+They're released together, by a tag naming the family they're built over,
+`extension/ymir/<YYYY.MM.N>`: every extension whose locked version no release has published yet, each
+at that version, tested on the family's newest release, published to `canary`, promoted to `stable`
+once its run's promotion is approved. Its release on GitHub holds each extension's image and package
+list for each image, and `SHA256SUMS`, attested and signed as an image's. Adding one is a profile in `images/mkosi.profiles/<extension>/` (its packages, and its
 vendor's source signed by a key in `images/vendors/`), its entry in `images/extensions.toml`, and
 `uv run homelab image extension lock`. Its component reaches machines with the image's next
 release.
@@ -139,13 +139,12 @@ commit says; its `.packages` lists them. Installed, its apt is plain `deb.debian
   family (`HOMELAB_FAMILY`), the commit that built it (`BUILD_ID`), and the versions of the
   collections that hardened it.
 
-Its disk is laid out for CIS, the same on every image: on GPT by repart's
-[definitions](../images/mkosi.conf.d/mutable-vm/mkosi.extra/usr/lib/repart.d), and on a Pi's MBR by
-its [layout](../images/mkosi.conf.d/mutable-raspi3/layout).
+Its disk is laid out for CIS by repart's
+[definitions](../images/mkosi.conf.d/debian-13-vm/mkosi.extra/usr/lib/repart.d).
 
 | Mount | Size | Options |
 | --- | --- | --- |
-| `/efi`, or a Pi's `/boot/firmware` | 512 MiB | |
+| `/efi` | 512 MiB | |
 | `/` | 4 GiB | |
 | `/home` | 1 GiB | `nodev,nosuid` |
 | `/var/tmp` | 1 GiB | `nodev,nosuid,noexec` |
@@ -158,14 +157,18 @@ fixed, `/opt` and `/srv` included: data belongs in `/var/lib`, or on a disk of i
 
 ## Getting one
 
-Each is a release of this repo, tagged `image/<image>/<version>`: the image, its package
-manifest, an image-based one's keyring (`updates.pgp`), and `SHA256SUMS`. Every file the sums name
-carries build provenance from the workflow that built it. Check each was built by
-[`images.yml`](../.github/workflows/images.yml) at that tag, and the files against the sums:
+Each family is released by a tag of this repo, `image/<family>/<YYYY.MM.N>`, every image of it at
+that version: `image/ymir/2026.12.4`, `image/debian-13/2026.12.0`. Its release holds each image and
+its package manifest, an image-based family's keyring (`updates.pgp`), and `SHA256SUMS`, which the
+release key signs (`SHA256SUMS.gpg`), so it was released by an approval, not only built. Every file
+the sums name carries build provenance from the workflow that built it. A release a channel takes is a
+pre-release until it's promoted to `stable`. Check the sums against the release key, each file was
+built by [`images.yml`](../.github/workflows/images.yml) at that tag, and the files against the sums:
 
 ```
-tag=image/debian-13-amd64-vm/2026.11.0
+tag=image/debian-13/2026.12.0
 gh release download "$tag" --repo iandrewt/homelab
+gpgv --keyring ./images/secure-boot/updates.pgp SHA256SUMS.gpg SHA256SUMS
 sha256sum --check SHA256SUMS
 for file in $(awk '{print $2}' SHA256SUMS); do
   gh attestation verify "$file" --repo iandrewt/homelab \
@@ -173,8 +176,12 @@ for file in $(awk '{print $2}' SHA256SUMS); do
 done
 ```
 
-An older release has `SHA256SUMS.sigstore.json` beside its sums instead: check it with `cosign
-verify-blob`, the same workflow at the same tag its identity.
+`updates.pgp` is the release key, `69EB345BA409151E3829D2C96AD7462C31CF8C29`
+([its README](../images/secure-boot/README.md)): check it against your clone, not the copy a
+release ships. An older release, tagged by image (`image/<image>/<version>`, or
+`extension/<extension>/<version>`), has no `SHA256SUMS.gpg`, and an older one still has
+`SHA256SUMS.sigstore.json` beside its sums instead: check that with `cosign verify-blob`, the same
+workflow at the same tag its identity.
 
 Or build one: `uv run homelab image build debian-13-amd64-vm`, then `uv run homelab image test
 debian-13-amd64-vm` to check it.
@@ -204,18 +211,6 @@ public-keys:
 instance. Proxmox's changes with a VM's keys or network. The SSH host keys stay: the image keeps them
 (`ssh_deletekeys: false`). Its host key can be read before you trust it, through Proxmox's API
 (`agent/file-read` of `/etc/ssh/ssh_host_ed25519_key.pub`), since the guest agent allows reading.
-
-### On a Raspberry Pi 3B
-
-**Write it to a card**, from its release, which ships it raw and compressed:
-
-```
-xz --decompress --stdout debian-13-raspi3-2026.11.0.raw.xz | sudo dd of=/dev/sdX bs=4M conv=fsync
-```
-
-**Put its seed on the card's partition labelled `CIDATA`**, the firmware partition: the same
-`meta-data` and `user-data` as above, as files. `raspi-firmware` boots it from the same partition,
-and `/var` grows to the end of the card on its first boot.
 
 ## An image of your own
 

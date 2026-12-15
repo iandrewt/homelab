@@ -10,12 +10,14 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..bootstrap.shell import BootstrapError, run, say
+from ..repo import Repo
 from . import builder, images as catalog, signing
 from .images import Image
 
@@ -24,6 +26,8 @@ KEEP = 5
 # Platform's role, which writes the bucket; the release key signs elsewhere, in a job of its own
 PROFILE = "images-publish"
 STAGED = "channel.json"
+# Where a GitHub release's sums are signed, as a request's subject: no image's name
+RELEASE = builder.CACHE / "release"
 
 
 def register(verbs) -> None:
@@ -45,6 +49,16 @@ def register(verbs) -> None:
     promote.add_argument("version", help="a version canary has, e.g. 2026.11.2")
     add_stage(promote)
     promote.set_defaults(run=_promote)
+
+    sums = verbs.add_parser(
+        "release-sums", help="sign a GitHub release's sums with the release key",
+        description="Asks for a GitHub release's SHA256SUMS to be signed, as a channel's are, in "
+        f"{RELEASE}/{signing.WORK}/request-sums.json; then, with the answer, writes SHA256SUMS.gpg beside them, "
+        "checked against images/secure-boot/updates.pgp.",
+    )
+    sums.add_argument("directory", type=Path, help="the release's files and their SHA256SUMS")
+    sums.add_argument("--stage", action="store_true", help="ask for the signature, rather than join it")
+    sums.set_defaults(run=_release_sums)
 
 
 def add_stage(parser) -> None:
@@ -125,6 +139,25 @@ def _promote(args) -> int:
         promote(image_channel(image.name), args.version, out)
     else:
         finish(out)
+    return 0
+
+
+def _release_sums(args) -> int:
+    # The keyring alone, copied here: what this runs in has no builder
+    keyring = RELEASE / signing.KEYS / signing.KEYRING
+    keyring.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(Repo.discover().root / "images" / "secure-boot" / "updates.pgp", keyring)
+    sums = (args.directory / "SHA256SUMS").read_bytes()
+    if args.stage:
+        (RELEASE / signing.WORK).mkdir(exist_ok=True)
+        signing.request(RELEASE, "sums", {}, sums)
+        say(f"asked for {args.directory / 'SHA256SUMS'} to be signed: {RELEASE / signing.WORK / 'request-sums.json'}")
+        return 0
+    if (RELEASE / signing.WORK / "SHA256SUMS").read_bytes() != sums:
+        raise BootstrapError(f"{args.directory / 'SHA256SUMS'} isn't what was staged to be signed")
+    (args.directory / "SHA256SUMS.gpg").write_bytes(signing.sums_signature(RELEASE, "sums"))
+    _verify(RELEASE, args.directory / "SHA256SUMS", args.directory / "SHA256SUMS.gpg")
+    say(f"signed {args.directory / 'SHA256SUMS'}")
     return 0
 
 

@@ -48,7 +48,7 @@
           ansible.builtin.group_by:
             key: >-
               family_{{ (image_release.content | b64decode).splitlines() | select('match', 'HOMELAB_FAMILY=')
-                        | first | regex_replace('^HOMELAB_FAMILY=', '') }}
+                        | first | regex_replace('^HOMELAB_FAMILY=', '') | replace('-', '_') }}
             parents: images
           changed_when: false
           when: image_release.content is defined and 'HOMELAB_FAMILY=' in image_release.content | b64decode

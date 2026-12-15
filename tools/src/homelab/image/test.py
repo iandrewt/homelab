@@ -3,7 +3,6 @@
 import base64
 import os
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -340,12 +339,7 @@ def _boot(base: Image, image: Path, out: Path, boot: str) -> tuple[tuple[str, st
             disk = "disk.raw"
             run("cp", "--sparse=always", str(image), str(work / disk))
             run("truncate", "--size", DISK, str(work / disk))
-        if base.boot.firmware:
-            vm.start(disk)
-        else:
-            for name in ("vmlinuz", "initrd"):
-                shutil.copy(out / f"{base.name}.{name}", work / name)
-            vm.start(disk, kernel="vmlinuz", initrd="initrd")
+        vm.start(disk)
         vm.wait_for_ssh()
         cloud_init = vm.ssh("cloud-init status --wait --long || true")
         vm.ssh("systemctl is-system-running --wait >/dev/null || true")

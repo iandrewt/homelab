@@ -1,5 +1,5 @@
 [debian-13-amd64-vm]
-profiles = ["mutable", "vm"]
+profiles = ["debian-13", "vm"]
 architecture = "x86-64"
 # Through UEFI with Secure Boot, from the bootloader its build installs
 firmware = true
@@ -7,17 +7,6 @@ firmware = true
 seed = "drive"
 # What a release ships
 format = "qcow2"
-
-[debian-13-raspi3]
-profiles = ["mutable", "raspi3"]
-architecture = "arm64"
-# By its kernel and initrd: qemu has no Raspberry Pi firmware
-firmware = false
-# Its own firmware partition, labelled CIDATA
-seed = "partition"
-format = "raw"
-# qemu's virt machine names its serial console ttyAMA0; on the Pi, raspi-firmware writes cmdline.txt
-cmdline = "root=LABEL=root ro console=ttyAMA0 lsm=landlock,lockdown,yama,apparmor,bpf audit=1 audit_backlog_limit=8192"
 
 [ymir-amd64-vm]
 profiles = ["ymir", "vm"]

@@ -1,3 +1,0 @@
-#!/bin/sh
-set -eu
-DEB_MAINT_PARAMS=configure /etc/kernel/postinst.d/z50-raspi-firmware

@@ -14,8 +14,8 @@ paths:
 # Images
 
 **`images/` is one mkosi project**: the distribution in `mkosi.conf.d/<distribution>/`,
-each family (`mutable`, `ymir`) and target (`vm`, `raspi3`) a profile in `mkosi.profiles/`, and an
-image a pair of them, which a `mkosi.conf.d` file matching both names; `images.toml` holds only what
+each family (`debian-13`, `ymir`) and target (`vm`, `raspi3`) a profile in `mkosi.profiles/`, and an
+image a pair of them, its family first, which a `mkosi.conf.d` file matching both names; `images.toml` holds only what
 mkosi has no setting for. **Every package a build takes is Debian's snapshot's** (`Snapshot=` in
 `mkosi.conf.d/debian/`, a bake input), the tools tree's too; a source mkosi doesn't make (ymir's forky,
 the bake's apt while the baseline runs) is rewritten to the snapshot, or refused, since apt falls back to
@@ -66,9 +66,14 @@ card's size with the hybrid MBR the Pi's boot ROM reads, its identity as ESP cre
 the board's serial in NetBox (a reflash keeps it, a new board is a new machine), the hostname, the key, and
 networkd's own unit, a resolver's gateways its resolvers.
 
-**An image is released by a signed tag**, `image/<image>/<YYYY.MM.N>` on `main`, which `images.yml`
-checks first: it builds and tests it at that commit, and publishes it with its package manifest and `SHA256SUMS`,
-every file it names carrying the workflow's build provenance (`actions/attest`; `docs/images.md` says how to check one). An image-based one is signed by the release key,
+**A family is released by a signed tag**, `image/<family>/<YYYY.MM.N>` on `main`, which `images.yml`
+checks first: it builds and tests every image of the family at that commit, all or none, and publishes them as
+one GitHub release with their package manifests and `SHA256SUMS`, every file it names carrying the workflow's
+build provenance (`actions/attest`; `docs/images.md` says how to check one), and the sums signed by the release
+key, a mutable family's included, so every release was approved. A request's subject is what it's for: an image,
+an extension over one (`<image>.<extension>`), or `release`, the GitHub release's sums; each sign job signs exactly
+the plan's subjects, and a job's requests go up re-rooted under theirs, since a family's extensions share an image's
+cache. An image-based one is signed by the release key,
 `alias/images` in KMS, which only `images-release` may sign with: from `image-release`, or
 `extension-release` for an extension, once the broker tags it with the run's attempt, which its boundary
 checks: the first signing job of an attempt asks it, mailing you a page whose statement your YubiKey signs
@@ -93,5 +98,8 @@ approve its deployment once canary has served, then activate the run again, sinc
 signed again, and its sign job removes it as it ends. The key, role, bucket and update URL are `images.yml`'s constants, and a release ships the
 keyring its updates are checked by, `updates.pgp`. Each channel keeps five versions, its `SHA256SUMS`
 checked against the release key before anything's added. **An extension is released alike**, by
-`extension/<extension>/<version>` at the version its lock holds, tested on its image's newest release,
-into `<image>/extensions/<extension>/{canary,stable}/`.
+`extension/<family>/<YYYY.MM.N>`, every extension over the family whose locked version no extension release
+on GitHub has an asset for (`<extension>-<version>-<image>.raw`), each at that version, tested on the family's
+newest release, into `<image>/extensions/<extension>/{canary,stable}/`; one approval releases the set, and one
+promotes it. **A release on GitHub is a pre-release while a channel holds it in canary**, a release once
+`promote-publish` writes stable, and never Latest, which the repository's families and the broker would share.

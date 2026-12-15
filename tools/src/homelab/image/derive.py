@@ -32,9 +32,6 @@ def _derive(args) -> int:
     if not args.base.is_file() or not provisioner.is_file():
         raise BootstrapError(f"no such file: {args.base if not args.base.is_file() else provisioner}")
     base = catalog.load(builder.ensure(), args.image)
-    built = builder.CACHE / base.name
-    if not base.boot.firmware and not (built / f"{base.name}.vmlinuz").is_file():
-        raise BootstrapError(f"{base.name} boots by its kernel here: `homelab image build {base.name}` first")
     work = builder.CACHE / f"derive-{uuid.uuid4().hex[:12]}"
     work.mkdir(parents=True)
     disk = f"disk{args.base.suffix}"
@@ -43,12 +40,7 @@ def _derive(args) -> int:
     try:
         run("cp", "--sparse=always", str(args.base), str(work / disk))
         say("booting the base")
-        if base.boot.firmware:
-            vm.start(disk)
-        else:
-            for name in ("vmlinuz", "initrd"):
-                shutil.copy(built / f"{base.name}.{name}", work / name)
-            vm.start(disk, kernel="vmlinuz", initrd="initrd")
+        vm.start(disk)
         vm.wait_for_ssh()
         if base.boot.cloud_init:
             vm.ssh("cloud-init status --wait >/dev/null || true")

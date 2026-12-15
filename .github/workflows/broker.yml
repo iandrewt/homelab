@@ -48,6 +48,6 @@ jobs:
           subject-path: release/executor.zip
           sbom-path: release/executor.cdx.json
       - run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "broker ${GITHUB_REF_NAME#broker/}" --notes "Built from $GITHUB_SHA by broker/build.sh" \
             release/*
