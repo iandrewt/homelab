@@ -574,8 +574,8 @@ jobs:
           name: staged-${{ matrix.image }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/signing/
           retention-days: 1
-      # A card's image, compressed here, so publish uploads the bytes these sums name: xz's threads split it by
-      # the runner's cores
+      # A card's image, compressed here, so publish uploads the bytes these sums name: compressing it again
+      # needn't give the same ones
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: card-${{ matrix.image }}
