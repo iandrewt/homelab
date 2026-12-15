@@ -58,7 +58,7 @@ func Approver(r io.Reader, name, rpID string) (assertion.Approver, error) {
 	case !bytes.Equal(data.RPIDHash, rpHash[:]):
 		return assertion.Approver{}, fmt.Errorf("%w: the authenticator signed for another RP", ErrRefused)
 	case !data.Flags.HasUserVerified():
-		return assertion.Approver{}, fmt.Errorf("%w: no user verification (fido2-cred -v, with a PIN set)", ErrRefused)
+		return assertion.Approver{}, fmt.Errorf("%w: no user verification (fido2-cred -t pin=true)", ErrRefused)
 	case data.Flags.HasBackupEligible():
 		return assertion.Approver{}, fmt.Errorf("%w: a credential that can sync", ErrRefused)
 	case !bytes.Equal(data.AttData.CredentialID, id):

@@ -5,7 +5,18 @@
   "workflow": ".github/workflows/images.yml",
   "audience": "homelab-approvals",
   "rp_id": "d1xxnsrjxm0v8.cloudfront.net",
-  "approvers": [],
+  "approvers": [
+    {
+      "credential_id": "3Dl4TLVsKfRFbnYX_a_zSXQXrOKqVHVA73wSxIlCq0u_cN2Dh14KG3qBA3orHl1bQhi2NcNCuvf1JKdC6IQAcg",
+      "name": "yubikey-a",
+      "public_key": "pQECAyYgASFYIOhaavozU_WLoSJrUQ0AEV4DFuehF-53qnOzJC7jgV9FIlggTuGbd6IwGRvrOgz4m-9TJYLV0EPAbYeU5G3u1n-mtMI"
+    },
+    {
+      "credential_id": "exB-Z74LycaavQ72FhjrwtPR7QHjl4ccfR5Fitd3SEaCbHMDUDTlxG5AL2wUO-HyBgrHpONX0EaEtQlxy_Q1fw",
+      "name": "yubikey-b",
+      "public_key": "pQECAyYgASFYIIbTkUhH-Ull8DY5CSJNVMXTtPAWrYC7wmeMmXsKuxHBIlggNOwjcnVWF8TMSAk79v5roxfzbCgg15xrtec4OOsWmqA"
+    }
+  ],
   "release": {
     "activate": "arn:aws:iam::837357551240:role/release/ReleaseActivate",
     "role": "images-release",

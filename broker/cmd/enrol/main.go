@@ -14,7 +14,7 @@ import (
 
 func main() {
 	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: fido2-cred -M -v ... | go run ./cmd/enrol <name>")
+		fmt.Fprintln(os.Stderr, "usage: fido2-cred -M -t pin=true ... | go run ./cmd/enrol <name>")
 		os.Exit(2)
 	}
 	r, err := rules.Load()
