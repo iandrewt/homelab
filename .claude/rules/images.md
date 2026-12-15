@@ -70,8 +70,10 @@ networkd's own unit, a resolver's gateways its resolvers.
 checks first: it builds and tests it at that commit, and publishes it with its package manifest and `SHA256SUMS`,
 every file it names carrying the workflow's build provenance (`actions/attest`; `docs/images.md` says how to check one). An image-based one is signed by the release key,
 `alias/images` in KMS, which only `images-release` may sign with: from `image-release`, or
-`extension-release` for an extension, once `homelab activate <run>` tags it with the run's attempt, which its
-boundary checks, each signing job waiting for it before it takes credentials, and `deactivate` removing them
+`extension-release` for an extension, once the broker tags it with the run's attempt, which its boundary
+checks: the first signing job of an attempt asks it, mailing you a page whose statement your YubiKey signs
+(`docs/approvals.md`), the promotion's own from `promote`, and `homelab activate <run>` still does it by hand.
+Each signing job waits for it before it takes credentials, and `deactivate` removes the tags
 once they've all ended. **What signs only signs**: a build (`--sign release`) leaves `request-<n>.json`, the
 digests each signature covers; a sign job, inline bash in `images.yml`, checks it with `jq` and signs each by
 `aws kms sign --message-type DIGEST`; and `homelab image assemble` joins the answers with systemd's own tools

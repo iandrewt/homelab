@@ -76,9 +76,10 @@ person, as `Release` does its account's. The trail is under Object Lock in `COMP
 shortens, root included. **An activation opens a tier for one run attempt**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is `images-release`'s, the same two (`activation-run`, `activation-attempt`),
 which its boundary, `platform/aws/signing`'s and outside `/org/`, matches against the session's `run_id`
-and `run_attempt` by TIP before it signs, so an untagged role signs nothing. `homelab activate` writes
-them as bootstrap once it has checked the run's tag: signed by your own key, naming the run's commit, on
-`main`. The run removes them itself once every job that signs has ended, and promote's sign job its own.
+and `run_attempt` by TIP before it signs, so an untagged role signs nothing. The broker's executor writes
+them, as `ReleaseActivate`, once your YubiKey has signed its statement of the run, which the run asks for
+with its token and tag; or `homelab activate`, as bootstrap. Each first checks the run's tag: signed by your
+own key, naming the run's commit, on `main`. The run removes them itself once every job that signs has ended, and promote's sign job its own.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 checks, only you push) and on release tags (never moved or deleted, only you create), Actions'
