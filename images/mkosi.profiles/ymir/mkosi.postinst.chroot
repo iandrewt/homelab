@@ -72,6 +72,8 @@ for target in multi-user.target.wants boot-complete.target.requires; do
   mkdir -p "/usr/lib/systemd/system/$target"
   ln -sfn ../health-check.service "/usr/lib/systemd/system/$target/health-check.service"
 done
+# A Pi has no clock until chrony steps it: a window computed before then has already passed
+ln -sfn ../chrony-wait.service /usr/lib/systemd/system/multi-user.target.wants/chrony-wait.service
 
 # Users and groups, as sysusers makes them at boot
 mkdir -p /usr/lib/sysusers.d
