@@ -1,17 +1,26 @@
 #!/bin/sh
 # Each extension version this boot tries, as sysupdate names one with a try left: kept ($1 good), or out of tries
 # (bad), which reboots into the ones before, as it does a counted boot entry, which systemd-boot has already
-# counted down
+# counted down. A boot with no route never ran them, since no extension makes one: they keep their try
 set -u
+verdict=$1
+[ "$verdict" != bad ] || [ -n "$(ip route show default; ip -6 route show default)" ] || verdict=offline
 tried=
 for raw in /var/lib/extensions/*.raw.v/*+[1-9]*.raw; do
   [ -e "$raw" ] || continue
-  if [ "$1" = good ]; then mv "$raw" "${raw%%+*}.raw"; else mv "$raw" "${raw%%+*}+0-1.raw"; fi
+  case $verdict in
+    good) mv "$raw" "${raw%%+*}.raw" ;;
+    bad) mv "$raw" "${raw%%+*}+0-1.raw" ;;
+  esac
   tried="$tried ${raw##*/}"
 done
-[ "$1" = bad ] || exit 0
+[ "$verdict" != good ] || exit 0
 [ ! -e /sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f ] \
   || tried="$tried, this boot's entry"
 [ -n "$tried" ] || exit 0
-echo "unhealthy trying$tried: booting the ones before"
+if [ "$verdict" = offline ]; then
+  echo "unhealthy with no route trying$tried: booting again, extensions keeping their try"
+else
+  echo "unhealthy trying$tried: booting the ones before"
+fi
 systemctl reboot --no-block
