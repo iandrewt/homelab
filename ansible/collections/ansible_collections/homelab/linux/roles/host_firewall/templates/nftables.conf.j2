@@ -7,8 +7,8 @@ table inet host {
     type filter hook input priority filter; policy drop;
     ct state vmap { established : accept, related : accept, invalid : drop }
     iif lo accept
-    # Neighbour discovery, router adverts, path MTU and errors
-    meta l4proto { icmp, ipv6-icmp } accept
+    # Neighbour discovery, router adverts, path MTU and errors; nft's own names, since /etc/protocols may not be there yet
+    meta l4proto { icmp, icmpv6 } accept
     # A DHCPv4 offer, before there's a flow for conntrack to know it by
     udp sport 67 udp dport 68 accept
 {% for s in host_firewall_rules %}
