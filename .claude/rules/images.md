@@ -57,7 +57,8 @@ sysupdate's reboot, never by a live refresh. **An update is kept once the host d
 (`host_upgrade_check`, a resolver's what anycast-check asks), by `health-check` before
 `boot-complete.target`: everything new has one try, so a failing boot renames what it tried with none left
 and reboots into what came before, but for an extension in a boot with no route, which none makes. Nothing
-reboots into an update before the clock is set and the boot assessed. Hosts are staggered by channel, never by a window: hugin follows
+reboots into an update before the clock is set (`chrony-wait`, which the resolvers' services wait for too) and the boot
+assessed, nor into one without its boot entry, which sysupdate writes last: `pending` counts a partial install. Hosts are staggered by channel, never by a window: hugin follows
 `canary` and ratatoskr `stable`, so a promotion is a release a resolver has served on. Extensions can't
 merge in the initrd: `/var` isn't mounted there, so `systemd-sysext-activate` asks again for what they enable.
 

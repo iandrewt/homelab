@@ -62,6 +62,7 @@ check "/var has nodev,nosuid" 'o=$(findmnt -rno OPTIONS /var); case $o in *nodev
 check "/var/log and its audit are noexec" 'findmnt -rno OPTIONS /var/log | grep -q noexec && findmnt -rno OPTIONS /var/log/audit | grep -q noexec'
 check "/var's partition is bound to the machine ID" '[ "$(blkid -p -o value -s PART_ENTRY_UUID "$(findmnt -nvo SOURCE /var)")" = "$(systemd-id128 -u --app-specific=4d21b016-b534-45c2-a9fb-5c16e091fd2d machine-id)" ]'
 check "/etc is the image's, under the machine's own" 'systemd-confext status | grep -q base'
+check "chrony-wait started, which timers wait for" '[ -n "$(systemctl show -P InvocationID chrony-wait.service)" ]'
 check "the journal is on disk" 'journalctl --header -n0 | grep -q /var/log/journal/'
 check "the release file names the image" 'grep -qx IMAGE_ID=@IMAGE@ /usr/lib/homelab/image-release'
 check "the counted entry was blessed" '[ "$(/usr/lib/systemd/systemd-bless-boot status)" = good ] && ls "$(bootctl -p)/EFI/Linux" | grep -q "^@IMAGE@_.*[.]1[.]efi$"'
@@ -192,6 +193,8 @@ def _contract_image_based(base: Image, vm: Vm, host_key: str) -> list[str]:
     state = vm.ssh("systemctl is-system-running || true").strip()
     failed += _check("it's running, with no unit failed", state == "running",
                      state + "\n" + vm.ssh("systemctl --failed --no-legend --plain || true"))
+    clock = vm.ssh("systemctl is-active chrony-wait.service || true").strip()
+    failed += _check("timers waited for chrony to set the clock", clock == "active", clock)
     status = vm.ssh("sudo bootctl status 2>/dev/null || true")
     failed += _check("Secure Boot enforces, in user mode", "Secure Boot: enabled (user)" in status, status)
     failed += _check("it booted a measured UKI", "Measured UKI: yes" in status, status)
