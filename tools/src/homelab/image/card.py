@@ -89,7 +89,9 @@ StandardOutput=journal+console
 ImportCredential=homelab.checks
 ExecStart=/bin/sh ${CREDENTIALS_DIRECTORY}/homelab.checks
 """
+# The board has no network, so chrony-wait waits out its timeout and fails: no other unit may
 CHECK = """check() { if eval "$2" >/dev/null 2>&1; then echo "homelab-check ok $1"; else echo "homelab-check FAIL $1"; fi; }
+failed() { systemctl --failed --no-legend --plain | grep -v '^chrony-wait[.]service '; }
 """
 END = "homelab-checks-end"
 

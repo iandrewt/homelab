@@ -476,7 +476,7 @@ users() {
   awk '$1 == "u" { print "passwd", $2 } $1 == "g" { print "group", $2 }' "/usr/lib/sysusers.d/$1.conf" 2>/dev/null \
     | while read -r db name; do getent "$db" "$name" >/dev/null || echo "$name"; done
 }
-check "it's running with them merged, with no unit failed" '[ -z "$(systemctl --failed --no-legend --plain)" ]'
+check "it's running with them merged, with no unit failed" '[ -z "$(failed)" ]'
 for raw in /var/lib/extensions/*.raw.v/*.raw; do
   name=${raw##*/}; name=${name%%_*}
   check "$name is merged at boot" "systemd-sysext status | grep -qw $name"
@@ -517,6 +517,8 @@ def _boot(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
                        "-b", f"/image/{disk.name}", "/work/disk.qcow2", "4G")
         vm.start("disk.qcow2")
         vm.wait_for_ssh()
+        # Once the boot is assessed, or it keeps what's installed before then as if it had tried it
+        vm.ssh("systemctl is-system-running --wait >/dev/null || true")
         url = vm.serve("/image/extensions")
         for name in names:
             vm.ssh(INSTALL.format(name=name, url=f"{url}{name}/", verify="yes" if verify else "no"))
