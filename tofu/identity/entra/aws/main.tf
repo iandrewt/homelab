@@ -1,4 +1,5 @@
-# The gallery app. Its SAML certificate and SCIM credentials are set by hand.
+# The gallery app. Its SAML certificate, SCIM credentials and provisioning scope, assigned users and
+# groups only, are set by hand.
 data "azuread_service_principal" "aws" {
   client_id = "63ae04d6-e810-4d36-90d1-45d95b2b8e77"
 }
@@ -31,6 +32,15 @@ resource "azuread_app_role_assignment" "aws" {
 
   app_role_id         = one([for r in data.azuread_service_principal.aws.app_roles : r.id if r.display_name == "User"])
   principal_object_id = each.key
+  resource_object_id  = local.aws_sp
+}
+
+# Provisioning follows a group's assignment, and so does PIM's prompt push of an activation
+resource "azuread_app_role_assignment" "aws_group" {
+  for_each = module.groups.object_ids
+
+  app_role_id         = one([for r in data.azuread_service_principal.aws.app_roles : r.id if r.display_name == "User"])
+  principal_object_id = each.value
   resource_object_id  = local.aws_sp
 }
 
