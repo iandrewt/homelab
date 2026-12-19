@@ -111,7 +111,7 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
   })
 }
 
-# Activated by ManagementAdministrator, which no SCP binds either
+# Activated by ManagementActivate, which no SCP binds either
 module "org_tofu_apply" {
   source = "../../../modules/org-tofu-apply"
 
@@ -120,12 +120,12 @@ module "org_tofu_apply" {
   depends_on = [aws_iam_openid_connect_provider.github]
 }
 
-# Management's plans: management's permission sets go to users alone, so its own administrators plan here
+# Management's plans: management's permission sets go to users alone, so its own planners plan here
 module "tofu_plan" {
   source = "../../../modules/tofu-plan"
 
   environments    = ["tofu-plan-org"]
-  permission_sets = ["ManagementAdministrator"]
+  permission_sets = ["ManagementPlan"]
 
   depends_on = [aws_iam_openid_connect_provider.github]
 }

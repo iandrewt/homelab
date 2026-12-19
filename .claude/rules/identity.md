@@ -62,8 +62,9 @@ an Identity Center account instance; a role's trust in one is its own. **The see
 from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
 a boundary that leaves out IAM, Identity Center, EventBridge, SNS, every member, and anything that would
 outlast its run (`NothingStanding`): inviting or moving an account, or which services act across the
-organisation and which member administers each, which `org` applies by hand; and
-`ManagementAdministrator`; and `BudgetActions`, which attaches `Spent` to Sandbox at its budget. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
+organisation and which member administers each, which `org` applies by hand;
+`ManagementAdministrator`, for the seed, `org` and break-glass, and the standing `ManagementPlan` and
+`ManagementActivate`, which may only assume management's `TofuPlan` and tag its `OrgTofuApply`; and `BudgetActions`, which attaches `Spent` to Sandbox at its budget. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
 in Security Tooling beside the trail's log group, see every account at once, and read who's who
 from the organisation as they run. They mail the management mailbox on any change to the organisation,
 management's IAM or Identity Center, the tripwires themselves, the trail, or a release-tier account; on any
@@ -159,7 +160,7 @@ release, built reproducibly, which you check, rebuild and apply yourself (`docs/
 policy type off. **Every plan, a person's or
 CI's, is `TofuPlan` in the account**, signed in to directly through account access manager, or
 by the owner's `tofu-plan-<team>`, the org tier's `tofu-plan-org` or a pull request's run; management's is the seed's,
-for `ManagementAdministrator` and `tofu-plan-org`. Only your runs (`actor_id`)
+for `ManagementPlan` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
 approve activations) get `TofuPlan` everywhere, and Administrator only in the Sandbox OU's
@@ -203,7 +204,7 @@ condition key's name ignores case, and the plan job refuses CI changing either. 
 lasts its run**: the apply job removes the tags as it ends, however it ended, since `Fixed roles` lets
 `OrgTofuApply` untag itself, which only disarms it. Nothing can check that a run an activation names
 exists, so the tripwires' mail shows it; and any Administrator can untag a run mid-apply, which one operator accepts. Management's is the
-seed's, under a boundary without `Bootstrap` or any IAM change but clearing its own activation, and `ManagementAdministrator` tags it. The Deployments SCP refuses Identity Center's sets but
+seed's, under a boundary without `Bootstrap` or any IAM change but clearing its own activation, and `ManagementActivate` tags it. The Deployments SCP refuses Identity Center's sets but
 `SecurityAudit`, and, by the issuer trusted identity propagation gives, any person but as
 `TofuPlan`, `Activate`, a state role or bootstrap: the second catches a role account access manager hands out,
 the first holds without propagation.

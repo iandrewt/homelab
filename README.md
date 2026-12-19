@@ -130,15 +130,16 @@ A layer names its account by profile too, a different one to plan and to apply
 | --- | --- | --- |
 | `homelab-<account>-plan` | every plan | `TofuPlan` in that account, read-only; management's too |
 | `homelab-<account>-apply` | every apply | in CI, `OrgTofuApply` (the org job) or `TofuApply` (a team's); here, bootstrap, or `ManagementAdministrator` in management |
-| `homelab-<account>-activate` | an activation | `Activate`, which tags `OrgTofuApply` with a run |
+| `homelab-<account>-activate` | an activation | `Activate`, which tags `OrgTofuApply` with a run; `ManagementActivate` in management |
 
 Locally, account access manager hands you the roles CI uses: `uv run homelab aws profiles`
 writes a profile for each you're entitled to (every `-plan` and `-activate`, your teams'
 `homelab-state-<team>`), fetched from one `aws sso login`. Each runs
 `~/.local/share/homelab/aws-credentials.py` with `python -I`: a copy of
 `tools/src/homelab/aws_credentials.py`, standard library only, so nothing `uv sync` installs runs
-with your token. It changes only when you run `profiles` again. Management's and every `-apply` are
-`ManagementAdministrator`'s:
+with your token. It changes only when you run `profiles` again. Management isn't account access
+manager's: its plans and activations are standing sets of their own, `ManagementPlan` and
+`ManagementActivate`, and management's own applies and every `-apply` are `ManagementAdministrator`'s:
 
 ```ini
 # ~/.aws/config
@@ -147,9 +148,19 @@ sso_session = homelab
 sso_account_id = <management>
 sso_role_name = ManagementAdministrator
 
+[profile homelab-management-planner]
+sso_session = homelab
+sso_account_id = <management>
+sso_role_name = ManagementPlan
+
 [profile homelab-management-plan]
 role_arn = arn:aws:iam::<management>:role/org/TofuPlan
-source_profile = homelab-management
+source_profile = homelab-management-planner
+
+[profile homelab-management-activate]
+sso_session = homelab
+sso_account_id = <management>
+sso_role_name = ManagementActivate
 
 [profile homelab-management-apply]
 sso_session = homelab
@@ -176,7 +187,7 @@ uv run homelab activate <run id>
 It downloads the run's plans artifact, the one the apply job takes, renders each plan with your
 own `tofu` at the run's commit, and lists the accounts they change. Once you agree, it tags
 `OrgTofuApply` in each with the run, its attempt and the artifact's sha256, as `Activate`, or
-`ManagementAdministrator` in management. The run refuses to apply plans whose digest isn't the one
+`ManagementActivate` in management. The run refuses to apply plans whose digest isn't the one
 you tagged, and clears the tags as it ends. A release is activated the same way, given its
 `images.yml` run: it checks the tag is signed by your key, names the run's commit and is on `main`,
 then tags `images-release` as bootstrap; the run clears them once it has signed. CI writes the same profile names from its OIDC token, so the layers don't

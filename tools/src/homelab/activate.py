@@ -1,7 +1,7 @@
 """Activates an org-tier apply once you've read its plans: each rendered here, by your own tofu at the
 run's commit, from the plans artifact the apply job takes, never from what the run printed. OrgTofuApply
 in each account they change is then tagged with the run, its attempt and the artifact's digest, which
-the apply job refuses to differ from its own, as Activate, or as ManagementAdministrator in management.
+the apply job refuses to differ from its own, as Activate, or as ManagementActivate in management.
 
 Or a release, once its tag is checked here: signed by your own signing key, naming the run's commit, on
 main. images-release is then tagged with the run and its attempt, as bootstrap.
@@ -87,7 +87,7 @@ def _org(root: Path, github: GitHub, run: dict) -> tuple[str, list]:
         _render(tree, plans)
     digest = hashlib.sha256(plans).hexdigest()
     return f"Plans sha256:{digest}\nActivates {' '.join(accounts)}", [
-        (slug, "homelab-management" if slug == "management" else f"homelab-{slug}-activate", "OrgTofuApply",
+        (slug, f"homelab-{slug}-activate", "OrgTofuApply",
          {"activation-plans": digest})
         for slug in accounts
     ]
