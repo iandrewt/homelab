@@ -8,33 +8,6 @@ resource "azuread_group_without_members" "this" {
   prevent_duplicate_names = true
 }
 
-# Owns the `aws` extension: provisioning's scoping filters can't test membership, but can read it
-resource "azuread_application" "directory" {
-  display_name            = "Homelab Directory"
-  sign_in_audience        = "AzureADMyOrg"
-  prevent_duplicate_names = true
-}
-
-resource "azuread_service_principal" "directory" {
-  client_id = azuread_application.directory.client_id
-}
-
-resource "msgraph_resource" "aws_extension" {
-  url = "applications/${azuread_application.directory.object_id}/extensionProperties"
-  body = {
-    name          = "aws"
-    dataType      = "String"
-    targetObjects = ["User", "Group"]
-  }
-
-  depends_on = [azuread_service_principal.directory]
-
-  # Graph reads the name back as extension_<client id>_aws, and an extension can't be updated
-  lifecycle {
-    ignore_changes = [body]
-  }
-}
-
 # Groups and apps are found by name, so only an admin may make them, consenting to an app
 # included, and an admin's password is reset by another admin. Set by hand: writing these takes
 # Policy.ReadWrite.Authorization, which the Azure CLI can't be granted.

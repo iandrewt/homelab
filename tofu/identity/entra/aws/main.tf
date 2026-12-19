@@ -10,29 +10,8 @@ module "groups" {
   names = keys(module.tenancy.groups)
 }
 
-data "azuread_application" "directory" {
-  display_name = "Homelab Directory"
-}
-
-data "msgraph_resource" "extensions" {
-  url                    = "applications/${data.azuread_application.directory.object_id}/extensionProperties"
-  response_export_values = { names = "value[].name" }
-}
-
 locals {
-  aws_sp        = data.azuread_service_principal.aws.object_id
-  aws_extension = one([for n in data.msgraph_resource.extensions.output.names : n if endswith(n, "_aws")])
-
-  # identity/aws/identity-center assigns every one of them
-  aws_users = toset(flatten(values(module.groups.users)))
-}
-
-resource "azuread_app_role_assignment" "aws" {
-  for_each = local.aws_users
-
-  app_role_id         = one([for r in data.azuread_service_principal.aws.app_roles : r.id if r.display_name == "User"])
-  principal_object_id = each.key
-  resource_object_id  = local.aws_sp
+  aws_sp = data.azuread_service_principal.aws.object_id
 }
 
 # Provisioning follows a group's assignment, and so does PIM's prompt push of an activation
@@ -42,40 +21,6 @@ resource "azuread_app_role_assignment" "aws_group" {
   app_role_id         = one([for r in data.azuread_service_principal.aws.app_roles : r.id if r.display_name == "User"])
   principal_object_id = each.value
   resource_object_id  = local.aws_sp
-}
-
-resource "msgraph_update_resource" "aws_groups" {
-  for_each = module.groups.object_ids
-
-  url                   = "groups/${each.value}"
-  body                  = { (local.aws_extension) = "true" }
-  read_query_parameters = { "$select" = [local.aws_extension] }
-}
-
-resource "msgraph_update_resource" "aws_users" {
-  for_each = local.aws_users
-
-  url                   = "users/${each.key}"
-  body                  = { (local.aws_extension) = "true" }
-  read_query_parameters = { "$select" = [local.aws_extension] }
-}
-
-# Destroying an update resource writes nothing, so leavers are found and cleared
-data "msgraph_resource" "aws_marked" {
-  url = "users"
-  query_parameters = {
-    "$filter" = ["${local.aws_extension} eq 'true'"]
-    "$select" = ["id"]
-  }
-  response_export_values = { ids = "value[].id" }
-}
-
-resource "msgraph_update_resource" "aws_unmarked" {
-  for_each = setsubtract(toset(data.msgraph_resource.aws_marked.output.ids), local.aws_users)
-
-  url                   = "users/${each.key}"
-  body                  = { (local.aws_extension) = "false" }
-  read_query_parameters = { "$select" = [local.aws_extension] }
 }
 
 data "msgraph_resource" "aws_jobs" {
@@ -117,58 +62,33 @@ data "msgraph_resource" "aws_schema" {
 }
 
 locals {
-  # PUT whole: what was read, with the scope, the mappings and the extension replaced
+  # PUT whole: what was read, with the scope and the mappings replaced
   aws_schema = data.msgraph_resource.aws_schema.output.all
 
-  aws_extension_attribute = {
-    anchor            = false
-    apiExpressions    = []
-    caseExact         = false
-    defaultValue      = null
-    flowNullValues    = false
-    metadata          = []
-    multivalued       = false
-    mutability        = "ReadWrite"
-    name              = local.aws_extension
-    referencedObjects = []
-    required          = false
-    type              = "String"
-  }
-
   aws_scope = {
+    # Members, not guests, whatever group they're in: userType can't be a scoping attribute
     User = [{
-      name = "LimitUsers"
-      clauses = [
-        { operatorName = "EQUALS", sourceOperandName = local.aws_extension, targetOperand = { values = ["true"] } },
-        # Members, not guests: userType can't be a scoping attribute
-        { operatorName = "NOT REGEX MATCH", sourceOperandName = "userPrincipalName", targetOperand = { values = ["#EXT#"] } },
-      ]
+      name    = "Members"
+      clauses = [{ operatorName = "NOT REGEX MATCH", sourceOperandName = "userPrincipalName", targetOperand = { values = ["#EXT#"] } }]
     }]
-    Group = [{
-      name    = "LimitGroups"
-      clauses = [{ operatorName = "EQUALS", sourceOperandName = local.aws_extension, targetOperand = { values = ["true"] } }]
-    }]
+    Group = []
   }
 
   # Nothing in AWS reads the rest, and it would be personal data copied out
   aws_user_attributes = ["userName", "active", "displayName", "name.givenName", "name.familyName", "emails[type eq \"work\"].value", "externalId"]
 }
 
-# A new scope starts a full sync, which disables whoever lacks the attribute
+# A new scope starts a full sync, which disables whoever falls outside it
 resource "msgraph_update_resource" "aws_schema" {
   url           = data.msgraph_resource.aws_schema.url
   update_method = "PUT"
-  depends_on    = [msgraph_update_resource.aws_groups, msgraph_update_resource.aws_users]
+  depends_on    = [azuread_app_role_assignment.aws_group]
   body = {
     directories = [
       for d in local.aws_schema.directories : merge(d, {
         objects = [
-          for o in d.objects : merge(o, {
-            attributes = concat(
-              [for a in o.attributes : a if a.name != local.aws_extension],
-              d.name == "Microsoft Entra ID" && contains(["User", "Group"], o.name) ? [local.aws_extension_attribute] : [],
-            )
-          })
+          # No directory extension: nothing scopes or maps by one
+          for o in d.objects : merge(o, { attributes = [for a in o.attributes : a if !startswith(a.name, "extension_")] })
         ]
       })
     ]

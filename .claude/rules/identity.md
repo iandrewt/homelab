@@ -13,7 +13,7 @@ paths:
 
 # Identity
 
-Entra ID Free: tokens carry groups as **object IDs**, and only users can be assigned to an app.
+Entra ID P2: tokens carry groups as **object IDs**.
 **Groups decide**: `Administrators` and one per team (`Security` is a team), made by
 `tofu/identity/entra/directory`. Each consumer looks groups up by display name at plan time and
 maps the IDs back itself: Proxmox gets a `<object id>-entra` group per grant, the apiserver a
@@ -27,9 +27,11 @@ permissions an app defines itself, never team membership.
 `directory` checks what it can read of them.
 
 AWS is ABAC: a permission set says what an entity can do, never who it is. `entra/aws` writes
-the AWS app's claims and SCIM's scope; membership is written onto users and groups as
-the `aws` directory extension, which the scoping filters read, always before the scope is saved
-(saving starts a sync that disables whoever is out of scope).
+the AWS app's claims and SCIM's schema, and assigns every group to it: provisioning's scope is
+assigned users and groups, set by hand, so a group's members reach Identity Center and no one
+else, and PIM pushes an activation promptly only for a group assigned. A filter keeps guests out
+whatever group they're in. A group is assigned before anything scopes by it, since a sync
+deletes a group out of scope from Identity Center, and its entitlements with it.
 
 The organisation and its accounts are Platform's (`platform/aws/org`), made from the account
 catalogue, which every layer reads for its accounts; what every account runs under - guardrails,
