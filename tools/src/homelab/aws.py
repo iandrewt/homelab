@@ -27,11 +27,12 @@ MANAGEMENT = "homelab-management"
 BOOTSTRAP = "OrganizationAccountAccessRole"
 
 # What each layer names, by the role it reaches: a plan profile per account, a state profile per team,
-# and what an activation runs as.
+# what an activation runs as, and an elevation.
 # Any other, a team's own, is homelab-<account>-<role>
 PROFILE_NAMES = {
     r"org/TofuPlan": "homelab-{account}-plan",
     r"org/Activate": "homelab-{account}-activate",
+    r"org/Operator": "homelab-{account}-operator",
     r"tofu-state/tofu-state-(?P<team>[a-z-]+)": "homelab-state-{team}",
     r"(?:.*/)?(?P<role>[^/]+)": "homelab-{account}-{role}",
 }

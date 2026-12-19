@@ -37,7 +37,7 @@ the trail, detection, the state bucket - is Security's (`security/aws/*`); Ident
 and assignments and its delegated administration (the Identity account) are Identity's.
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
 bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`,
-`OrgTofuApply` and `Activate`, and `TofuApply` in the team tier. What may federate is the `Identity` SCP's, so no team
+`OrgTofuApply` and `Activate`, `TofuApply` in the team tier, and `Operator` in the Sandbox OU's accounts. What may federate is the `Identity` SCP's, so no team
 but Platform's takes part in vending. **A new account is two applies**: `org` makes it, by
 hand, since making one moves it from the root,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
@@ -212,7 +212,7 @@ the first holds without propagation.
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `TofuPlan` in each member to
 its owner team and `Administrators`, `Activate` in each to `Administrators`, each team's state
-role to the team, and whatever a team
+role to the team, `Operator` in the Sandbox OU's accounts to the owner's `<Team> Operators`, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
 and the entitlement Identity's, since the `Identity` SCP lets only Identity's bootstrap or an activated run change who
@@ -227,7 +227,11 @@ without asking AAM, so outlive revoking. A role it hands out trusts it by `aws:S
 tag outranks a role's, so a state role's policy names its team.
 Simplified trusted identity propagation is on, so every person's session names them
 (`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
-bootstrap's included. Revoking an entitlement stops the next fetch, but credentials already
+bootstrap's included. **Elevation is PIM for Groups**: each team has a `<Team> Operators` group beside its
+own, which no one is a member of but for an hour, by an activation behind the `Elevation` authentication
+context (a YubiKey, every time). Its people are eligible, by hand, and so are PIM's settings, which the Azure
+CLI can't reach; SCIM carries an activation to Identity Center in minutes, and an early end may wait 40.
+Revoking an entitlement stops the next fetch, but credentials already
 fetched last their hour: revoke the role's sessions too.
 
 The three states apply in order, by blast radius: `directory`, `aws`, `apps`, each reading the

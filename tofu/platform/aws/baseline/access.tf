@@ -251,3 +251,61 @@ resource "aws_iam_role_policy_attachments_exclusive" "tofu_apply" {
   role_name   = aws_iam_role.tofu_apply[each.key].name
   policy_arns = [aws_iam_policy.tofu_apply[each.key].arn, "arn:aws:iam::aws:policy/ReadOnlyAccess"]
 }
+
+data "aws_organizations_organization" "this" {
+  provider = aws.account["management"]
+}
+
+data "aws_organizations_organizational_units" "top" {
+  provider = aws.account["management"]
+
+  parent_id = data.aws_organizations_organization.this.roots[0].id
+}
+
+data "aws_organizations_organizational_unit_descendant_accounts" "sandbox" {
+  provider = aws.account["management"]
+
+  parent_id = one([for ou in data.aws_organizations_organizational_units.top.children : ou.id if ou.name == "Sandbox"])
+}
+
+locals {
+  # By the OU's actual membership, as identity-center entitles it, so only an account under the
+  # Sandbox's controls is one
+  sandbox  = toset(data.aws_organizations_organizational_unit_descendant_accounts.sandbox.accounts[*].name)
+  elevated = { for slug, account in local.members : slug => account if contains(local.sandbox, account.name) }
+}
+
+# Standing but empty: account access manager hands it to the owner's operators, whom PIM makes
+# members for an hour behind a YubiKey
+resource "aws_iam_role" "operator" {
+  for_each = local.elevated
+  provider = aws.account[each.key]
+
+  name        = "Operator"
+  path        = "/org/"
+  description = "Administers the account while the ${each.value.owner} team's operators are elevated"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "AccountAccess"
+      Effect    = "Allow"
+      Principal = { Service = "account-access.amazonaws.com" }
+      Action    = ["sts:AssumeRole", "sts:SetContext", "sts:TagSession"]
+      Condition = {
+        StringEquals = {
+          "aws:SourceAccount" = module.account_access.application.account
+          "aws:SourceArn"     = module.account_access.application.arn
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachments_exclusive" "operator" {
+  for_each = local.elevated
+  provider = aws.account[each.key]
+
+  role_name   = aws_iam_role.operator[each.key].name
+  policy_arns = ["arn:aws:iam::aws:policy/AdministratorAccess"]
+}
