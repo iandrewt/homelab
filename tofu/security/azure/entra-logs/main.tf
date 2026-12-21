@@ -34,8 +34,7 @@ resource "azurerm_log_analytics_workspace" "this" {
   tags                = local.tags
 }
 
-# The record no one can alter: a workspace's data can be purged, a locked blob's can't. Unlocked
-# until the first logs land, since locking can't be undone and holds the account while blobs are held
+# The record no one can alter: a workspace's data can be purged, a locked blob's can't
 resource "azurerm_storage_account" "this" {
   name                             = "stentralogstitmuss"
   resource_group_name              = azurerm_resource_group.this.name
@@ -53,7 +52,7 @@ resource "azurerm_storage_account" "this" {
 
   # Entra appends to each hour's blob
   immutability_policy {
-    state                         = "Unlocked"
+    state                         = "Locked"
     period_since_creation_in_days = 90
     allow_protected_append_writes = true
   }
