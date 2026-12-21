@@ -77,7 +77,14 @@ member activates for themselves alone.
 
 **The groups `tofu/identity/entra/*` makes have no owners.** An owner changes a group's members
 around PIM, and a team's membership is its elevation. The provider makes its caller the owner of
-each group it creates and can't remove the last, so remove it by hand once the group exists.
+each group it creates, and Entra refuses to remove a group's last user owner, in the portal or
+alone through Graph; two removed in one request race past it. So once a group exists:
+
+1. Create a disabled, unlicensed cloud-only user, and add it as the group's second owner.
+2. Delete both owners in one `POST /beta/$batch`, two `DELETE /groups/{id}/owners/{owner}/$ref`.
+3. List the owners through `beta` (`v1.0` omits service principals) and repeat until there are
+   none, adding back a second user owner if one survived.
+4. Delete the user, then delete it again from `directory/deletedItems`.
 
 ## AWS IAM Identity Center's app
 
