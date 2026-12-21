@@ -25,7 +25,7 @@ provider "registry.opentofu.org/1password/onepassword" {
 
 provider "registry.opentofu.org/azure/azapi" {
   version     = "2.14.0"
-  constraints = "~> 2.0"
+  constraints = "~> 2.14"
   hashes = [
     "h1:0Whv77IEb9ucr33q5hByYEiJc1HE33tPgfudaownkSk=",
     "h1:3/7RIK4GPyXaQfUWiOmVHCj+vMLNfZkekN/4tr2DUOU=",
