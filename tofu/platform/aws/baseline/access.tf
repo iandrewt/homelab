@@ -216,7 +216,7 @@ resource "aws_iam_policy" "tofu_apply" {
   })
 }
 
-# CI's alone: a person applies only by break-glass, through bootstrap
+# CI's alone: a person reaches the same as Operator, elevated
 resource "aws_iam_role" "tofu_apply" {
   for_each = local.team_tier
   provider = aws.account[each.key]
@@ -271,19 +271,26 @@ data "aws_organizations_organizational_unit_descendant_accounts" "sandbox" {
 locals {
   # By the OU's actual membership, as identity-center entitles it, so only an account under the
   # Sandbox's controls is one
-  sandbox  = toset(data.aws_organizations_organizational_unit_descendant_accounts.sandbox.accounts[*].name)
-  elevated = { for slug, account in local.members : slug => account if contains(local.sandbox, account.name) }
+  sandbox = toset(data.aws_organizations_organizational_unit_descendant_accounts.sandbox.accounts[*].name)
+
+  # The lab's operators administer it; a team's reach what its applies do, so repairing by hand
+  # needs no more than a merge already has
+  operators = merge(
+    { for slug in keys(local.team_tier) : slug => [aws_iam_policy.tofu_apply[slug].arn, "arn:aws:iam::aws:policy/ReadOnlyAccess"] },
+    { for slug, account in local.members : slug => ["arn:aws:iam::aws:policy/AdministratorAccess"] if contains(local.sandbox, account.name) },
+  )
 }
 
 # Standing but empty: account access manager hands it to the owner's operators, whom PIM makes
 # members for an hour behind a YubiKey
 resource "aws_iam_role" "operator" {
-  for_each = local.elevated
+  for_each = local.operators
   provider = aws.account[each.key]
 
-  name        = "Operator"
-  path        = "/org/"
-  description = "Administers the account while the ${each.value.owner} team's operators are elevated"
+  name                 = "Operator"
+  path                 = "/org/"
+  description          = "Operates the account while the ${local.members[each.key].owner} team's operators are elevated"
+  permissions_boundary = try(aws_iam_policy.tenant_boundary[each.key].arn, null)
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -303,9 +310,9 @@ resource "aws_iam_role" "operator" {
 }
 
 resource "aws_iam_role_policy_attachments_exclusive" "operator" {
-  for_each = local.elevated
+  for_each = local.operators
   provider = aws.account[each.key]
 
   role_name   = aws_iam_role.operator[each.key].name
-  policy_arns = ["arn:aws:iam::aws:policy/AdministratorAccess"]
+  policy_arns = each.value
 }

@@ -151,7 +151,7 @@ module "account_access" {
 
 # The roles CI plans and keeps state as, for the people who'd otherwise chain to them: TofuPlan to
 # the owner and Administrators, and each team's state role to the team; Activate to Administrators;
-# Operator, in the lab, to the owner's operators, whom PIM elevates. And what a team asks for in
+# Operator, in the lab and the team tier, to the owner's operators, whom PIM elevates. And what a team asks for in
 # its file: a role it made in its own account, whose trust is its consent and the entitlement Identity's
 locals {
   requested = flatten([
@@ -179,7 +179,7 @@ locals {
     [
       for slug in local.members :
       { group = module.tenancy.operators[local.accounts[slug].owner], role = "arn:aws:iam::${local.account_ids[slug]}:role/org/Operator", account = slug, asked_by = null }
-      if contains(local.sandbox, local.account_ids[slug])
+      if contains(local.sandbox, local.account_ids[slug]) || local.accounts[slug].tier == "team"
     ],
     local.requested,
   )

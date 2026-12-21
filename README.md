@@ -131,7 +131,7 @@ A layer names its account by profile too, a different one to plan and to apply
 | `homelab-<account>-plan` | every plan | `TofuPlan` in that account, read-only; management's too |
 | `homelab-<account>-apply` | every apply | in CI, `OrgTofuApply` (the org job) or `TofuApply` (a team's); here, bootstrap, or `ManagementAdministrator` in management |
 | `homelab-<account>-activate` | an activation | `Activate`, which tags `OrgTofuApply` with a run; `ManagementActivate` in management |
-| `homelab-<account>-operator` | neither | `Operator`, the lab's for now, while PIM has you elevated in its owner's operators |
+| `homelab-<account>-operator` | a repair by hand | `Operator`, while PIM has you elevated in its owner's operators: the lab's administrator, or what a team-tier account's applies reach |
 
 Locally, account access manager hands you the roles CI uses: `uv run homelab aws profiles`
 writes a profile for each you're entitled to (every `-plan` and `-activate`, your teams'

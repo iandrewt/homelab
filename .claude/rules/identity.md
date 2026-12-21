@@ -39,7 +39,7 @@ the trail, detection, the state bucket - is Security's (`security/aws/*`); Ident
 and assignments and its delegated administration (the Identity account) are Identity's.
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
 bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`,
-`OrgTofuApply` and `Activate`, `TofuApply` in the team tier, and `Operator` in the Sandbox OU's accounts. What may federate is the `Identity` SCP's, so no team
+`OrgTofuApply` and `Activate`, `TofuApply` in the team tier, and `Operator` there and in the Sandbox OU's accounts. What may federate is the `Identity` SCP's, so no team
 but Platform's takes part in vending. **A new account is two applies**: `org` makes it, by
 hand, since making one moves it from the root,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
@@ -169,7 +169,7 @@ approve activations) get `TofuPlan` everywhere, and Administrator only in the Sa
 accounts, by its membership: the lab. Whatever a set says, `Identity`'s `IdentityCenterReads` holds it to
 reading outside Sandbox: each service a person reads is named in `guardrails` by its read verbs,
 since `NotAction` takes no wildcard service, and anything else they read as `TofuPlan`. Anywhere else a person's change is code, a narrow role of
-the team's own, or break-glass through bootstrap, which the tripwires mail. **An account is a
+the team's own, `Operator` while elevated, or break-glass through bootstrap, which the tripwires mail. **An account is a
 blast radius**: within the SCPs and RCPs a team may do what it likes in its own. `Organisation` refuses
 every member a commitment (reservations, Savings Plans, capacity blocks, Marketplace, domain
 registration, support plans), which management buys for all of them, and anyone, a person or not,
@@ -184,8 +184,9 @@ removes it, so a team's role may be wider than `TofuApply` but never outlasts it
 itself holds `ReadOnlyAccess` and `/org/tofu-apply`, the same in every account: everything but the
 organisation's services (`withheld`), and of IAM only what a team's own roles need. The plan job also checks a
 stack applying to one against `tofu/policy/tenant.rego`: each role bounded, nothing allowing
-everything or by `NotAction`, no trust in management. Its near-admin waits for the broker to elevate it, by a fresh
-factor and no second approver; bootstrap stays break-glass.
+everything or by `NotAction`, no trust in management. A person reaches what it does as `Operator`, the same policies under
+the same boundary, while PIM elevates the owner's operators, so a repair by hand needs no more than a merge has;
+bootstrap stays break-glass.
 It reads contents too, as drift and ephemeral values need: what a plan sees is scoped by who
 may assume it, never by action. A layer picks its profile by `terraform.applying`
 (`homelab-<account>-plan` or `-apply`, the tier's role in CI and bootstrap by hand), which the backend can't, so a plan
@@ -214,7 +215,7 @@ the first holds without propagation.
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `TofuPlan` in each member to
 its owner team and `Administrators`, `Activate` in each to `Administrators`, each team's state
-role to the team, `Operator` in the Sandbox OU's accounts to the owner's `<Team> Operators`, and whatever a team
+role to the team, `Operator` in the team tier and the Sandbox OU's accounts to the owner's `<Team> Operators`, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
 and the entitlement Identity's, since the `Identity` SCP lets only Identity's bootstrap or an activated run change who
