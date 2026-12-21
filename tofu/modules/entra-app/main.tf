@@ -21,9 +21,9 @@ variable "redirect_uris" {
   description = "Public-client redirect URIs: it signs in with PKCE, so has no secret."
 }
 
-variable "users" {
-  type        = set(string)
-  description = "Object IDs of the users who may sign in."
+variable "groups" {
+  type        = map(string)
+  description = "Object IDs, by display name, of the groups whose direct members may sign in."
 }
 
 resource "azuread_application" "this" {
@@ -32,7 +32,7 @@ resource "azuread_application" "this" {
   sign_in_audience        = "AzureADMyOrg"
   prevent_duplicate_names = true
 
-  # Object IDs: names need a group assigned to the app, which is P1
+  # Object IDs, which no rename changes
   group_membership_claims = ["SecurityGroup"]
 
   optional_claims {
@@ -62,12 +62,12 @@ resource "azuread_service_principal_delegated_permission_grant" "this" {
   claim_values                         = ["openid", "profile", "email", "offline_access"]
 }
 
-# Gates sign-in; groups grant. With P1, assign the groups instead.
+# Gates sign-in as a group's membership changes, with no apply; the groups claim grants
 resource "azuread_app_role_assignment" "this" {
-  for_each = var.users
+  for_each = var.groups
 
   app_role_id         = "00000000-0000-0000-0000-000000000000"
-  principal_object_id = each.key
+  principal_object_id = each.value
   resource_object_id  = azuread_service_principal.this.object_id
 }
 

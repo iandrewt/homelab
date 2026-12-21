@@ -41,5 +41,5 @@ module "app" {
   display_name  = each.key
   logo          = each.value.logo
   redirect_uris = each.value.redirect_uris
-  users         = toset(flatten([for g in each.value.groups : module.groups.users[g]]))
+  groups        = { for name, id in module.groups.object_ids : name => id if contains(each.value.groups, name) }
 }

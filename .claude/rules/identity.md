@@ -18,8 +18,8 @@ Entra ID P2: tokens carry groups as **object IDs**.
 `tofu/identity/entra/directory`. Each consumer looks groups up by display name at plan time and
 maps the IDs back itself: Proxmox gets a `<object id>-entra` group per grant, the apiserver a
 CEL map to `oidc:<team>`. **Assignments only gate**: each platform instance has its own app (its
-client ID the audience), *assignment required*, and `entra/apps` assigns the members of the
-groups it grants. Apps live there (`modules/entra-app`), so a rebuild keeps its client ID, and
+client ID the audience), *assignment required*, and `entra/apps` assigns the groups it grants,
+so a member signs in as soon as they join one. Apps live there (`modules/entra-app`), so a rebuild keeps its client ID, and
 each is consented for everyone, so no user may consent to anything. App roles are for
 permissions an app defines itself, never team membership.
 
