@@ -4,6 +4,10 @@ module "tenancy" {
   source = "../../../modules/tenancy"
 }
 
+module "runbook" {
+  source = "../../../modules/runbook"
+}
+
 locals {
   instance_arn      = one(data.aws_ssoadmin_instances.this.arns)
   identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
@@ -18,6 +22,54 @@ locals {
   permission_sets = {
     Administrator = { description = "Administers an account", managed = ["AdministratorAccess"] }
     SecurityAudit = { description = "Reads configuration and findings", managed = ["SecurityAudit"] }
+    Runbook = {
+      description = "Runs a team's own instances: power, console output and snapshots"
+      inline = jsonencode({
+        Version = "2012-10-17"
+        Statement = [
+          {
+            Sid      = "Read"
+            Effect   = "Allow"
+            Action   = ["ec2:Describe*", "ec2:GetConsoleOutput", "ec2:GetConsoleScreenshot"]
+            Resource = "*"
+          },
+          {
+            Sid      = "Power"
+            Effect   = "Allow"
+            Action   = ["ec2:RebootInstances", "ec2:StartInstances", "ec2:StopInstances"]
+            Resource = "arn:aws:ec2:*:*:instance/*"
+          },
+          {
+            Sid      = "SnapshotFrom"
+            Effect   = "Allow"
+            Action   = ["ec2:CreateSnapshot", "ec2:CreateSnapshots"]
+            Resource = ["arn:aws:ec2:*:*:instance/*", "arn:aws:ec2:*:*:volume/*"]
+          },
+          {
+            # Marked as its own as it's made, so it deletes only what it made
+            Sid       = "Snapshot"
+            Effect    = "Allow"
+            Action    = ["ec2:CreateSnapshot", "ec2:CreateSnapshots"]
+            Resource  = "arn:aws:ec2:*::snapshot/*"
+            Condition = { StringEquals = { "aws:RequestTag/managed-by" = "runbook" } }
+          },
+          {
+            Sid       = "TagAsMade"
+            Effect    = "Allow"
+            Action    = "ec2:CreateTags"
+            Resource  = "arn:aws:ec2:*::snapshot/*"
+            Condition = { StringEquals = { "ec2:CreateAction" = ["CreateSnapshot", "CreateSnapshots"] } }
+          },
+          {
+            Sid       = "DeleteOwn"
+            Effect    = "Allow"
+            Action    = "ec2:DeleteSnapshot"
+            Resource  = "arn:aws:ec2:*::snapshot/*"
+            Condition = { StringEquals = { "aws:ResourceTag/managed-by" = "runbook" } }
+          },
+        ]
+      })
+    }
     LogReader = {
       description = "Reads the organisation's trail"
       inline = jsonencode({
@@ -70,6 +122,10 @@ locals {
       ] if contains(local.sandbox, local.account_ids[slug])
     ]),
     [for slug in local.members : { set = "SecurityAudit", group = "Security", account = slug }],
+    [
+      for slug in local.members : { set = "Runbook", group = module.tenancy.teams[local.accounts[slug].owner].title, account = slug }
+      if local.accounts[slug].tier == "team"
+    ],
     [for slug in ["log-archive", "security-tooling"] : { set = "LogReader", group = "Security", account = slug }],
   )
 }

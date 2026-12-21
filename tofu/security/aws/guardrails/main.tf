@@ -9,6 +9,10 @@ module "regions" {
   source = "../../../modules/regions"
 }
 
+module "runbook" {
+  source = "../../../modules/runbook"
+}
+
 data "aws_organizations_organizational_units" "top" {
   parent_id = local.root_id
 }

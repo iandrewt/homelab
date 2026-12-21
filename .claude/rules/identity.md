@@ -172,9 +172,11 @@ for `ManagementPlan` and `tofu-plan-org`. Only your runs (`actor_id`)
 apply; yours and Dependabot's plan. **People hold standing read, never standing change**: the
 owner team and `Administrators` (the platform's operators, across every team, whose passkeys
 approve activations) get `TofuPlan` everywhere, and Administrator only in the Sandbox OU's
-accounts, by its membership: the lab. Whatever a set says, `Identity`'s `IdentityCenterReads` holds it to
+accounts, by its membership: the lab. The owner team holds `Runbook` in its team-tier accounts too: power,
+console output, and snapshots it tags `managed-by = runbook` as it makes them and alone may delete. Whatever a set says, `Identity`'s `IdentityCenterReads` holds it to
 reading outside Sandbox: each service a person reads is named in `guardrails` by its read verbs,
-since `NotAction` takes no wildcard service, and anything else they read as `TofuPlan`. Anywhere else a person's change is code, a narrow role of
+since `NotAction` takes no wildcard service, and anything else they read as `TofuPlan`; `Runbook`'s actions,
+from `modules/runbook`, pass too. Anywhere else a person's change is code, a narrow role of
 the team's own, `Operator` while elevated, or break-glass through bootstrap, which the tripwires mail. **An account is a
 blast radius**: within the SCPs and RCPs a team may do what it likes in its own. `Organisation` refuses
 every member a commitment (reservations, Savings Plans, capacity blocks, Marketplace, domain

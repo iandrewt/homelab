@@ -351,10 +351,10 @@ resource "aws_organizations_policy" "identity" {
         Resource = "*"
       },
       {
-        # A stolen session or a rogue set reads, and changes nothing: a change is Tofu's. Sandbox is the lab
+        # A stolen session or a rogue set reads and runs guests, and changes nothing else: a change is Tofu's. Sandbox is the lab
         Sid       = "IdentityCenterReads"
         Effect    = "Deny"
-        NotAction = flatten([for service, verbs in local.identity_center_reads : [for verb in verbs : "${service}:${verb}"]])
+        NotAction = concat(flatten([for service, verbs in local.identity_center_reads : [for verb in verbs : "${service}:${verb}"]]), module.runbook.aws_actions)
         Resource  = "*"
         Condition = merge({
           ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::*:role/aws-reserved/sso.amazonaws.com/*" }
