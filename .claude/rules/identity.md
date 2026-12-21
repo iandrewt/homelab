@@ -75,7 +75,11 @@ member (`AssumeRoot`), which only management may start. EC2 holding an account t
 daily in every region, is none. Each waits five minutes on a queue, then mails once per origin - a person,
 by trusted identity propagation, headed by any run they activated; a run, as its receipt; AWS services -
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
-person, as `Release` does its account's. The trail is under Object Lock in `COMPLIANCE`, which no one
+person, as `Release` does its account's. **Entra's own logs** (`security/azure/entra-logs`, applied by hand
+under `az login`) go to a workspace in Azure's Management subscription for 90 days and to storage under a
+time-based immutability policy for a year, which is locked once the first logs land, since locking can't
+be undone; Entra keeps them 30 days itself. It mails the same mailbox on a sign-in no Conditional Access
+policy applied to (an emergency account, or a gap) and on a change to the tenant's bounds; PIM mails its own activations. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run attempt**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is `images-release`'s, the same two (`activation-run`, `activation-attempt`),
 which its boundary, `platform/aws/signing`'s and outside `/org/`, matches against the session's `run_id`
