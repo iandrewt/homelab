@@ -76,6 +76,25 @@ def test_a_persons_sessions_are_one_mail_headed_by_what_they_activated(tripwires
     assert "identity: iam PutRolePolicy x1" in body
 
 
+def test_the_brokers_activation_is_its_receipt_only_in_a_release_account(tripwires, monkeypatch):
+    monkeypatch.setitem(tripwires._organisation, "release", {IDENTITY})
+    broker = {"type": "AssumedRole", "arn": f"arn:aws:sts::{IDENTITY}:assumed-role/ReleaseActivate/release-50290927855-1",
+              "sessionContext": {"sessionIssuer": {"arn": f"arn:aws:iam::{IDENTITY}:role/release/ReleaseActivate"}}}
+    tags = [{"key": "activation-run", "value": "50290927855"}, {"key": "activation-attempt", "value": "1"}]
+    records = [
+        event("TagRole", "iam", IDENTITY, identity=broker, request={"roleName": "images-release", "tags": tags}),
+        event("UpdateSchedule", "scheduler", IDENTITY, identity=broker),
+    ]
+    assert all(tripwires.guarded(r) for r in records)
+    [(subject, _)] = list(tripwires.mails(records))
+    assert subject == "Tripwires: the broker as ReleaseActivate: activated run 50290927855 attempt 1"
+
+    elsewhere = dict(broker, sessionContext={"sessionIssuer": {"arn": f"arn:aws:iam::{MANAGEMENT}:role/release/ReleaseActivate"}})
+    assert tripwires.origin(event("TagRole", "iam", identity=elsewhere))[0] == "alert"
+
+    assert not tripwires.guarded(event("CreateLogStream", "logs", IDENTITY, identity=broker))
+
+
 def test_a_run_is_its_receipt_but_never_through_bootstrap(tripwires):
     # The account a call reaches logs only the caller's principal ID
     elsewhere = {"type": "AWSAccount", "principalId": "AROAEXAMPLE:47982354701-1"}

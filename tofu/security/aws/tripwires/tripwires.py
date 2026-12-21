@@ -2,7 +2,7 @@
 
 The trail's log group hands `ingest` every write, which it narrows to what's guarded and queues; the
 queue hands `digest` five minutes of them at a time, so each origin's changes are one mail. Anything
-that is neither a person, a run nor an AWS service is an alert. Who's who is read from the organisation
+that is neither a person, a run, the broker nor an AWS service is an alert. Who's who is read from the organisation
 and its identity store as it's needed.
 """
 
@@ -56,6 +56,9 @@ WHOLE = {
 # Entra's own addresses in its AzureActiveDirectory service tag, which its provisioning calls SCIM from
 ENTRA = tuple(ipaddress.ip_network(n) for n in ("20.190.128.0/18", "40.126.0.0/18"))
 DIRECTORY = {"identitystore.amazonaws.com", "sso-directory.amazonaws.com"}
+
+# The broker's roles, which only a person makes in a release-tier account
+BROKER = (":role/release/", ":role/broker/")
 
 _organisation: dict = {"read": float("-inf"), "names": {}}
 _people: dict[str, str] = {}
@@ -127,6 +130,9 @@ def guarded(record: dict) -> bool:
     request = json.dumps(record.get("requestParameters") or {})
     account = record.get("recipientAccountId")
     org = organisation(account)
+    # A function's runtime opening its own stream
+    if source == "logs.amazonaws.com" and name == "CreateLogStream":
+        return False
     if account in org["release"] or source in WHOLE:
         return True
     if source == "sso.amazonaws.com":
@@ -189,7 +195,7 @@ def bootstrap(record: dict) -> bool:
 
 
 def origin(record: dict) -> tuple[str, str]:
-    """A person by trusted identity propagation, a run by its session, an AWS service, or neither."""
+    """A person by trusted identity propagation, a run by its session, the broker, an AWS service, or neither."""
     identity = record.get("userIdentity", {})
     person = (identity.get("onBehalfOf") or {}).get("userId")
     if person:
@@ -200,6 +206,8 @@ def origin(record: dict) -> tuple[str, str]:
     if bootstrap(record):
         # Nothing unattended uses it
         return "alert", principal(record)
+    if any(path in issuer for path in BROKER) and issuer.split(":")[4] in organisation()["release"]:
+        return "broker", issuer.rsplit("/", 1)[-1]
     if identity.get("type") in {"AssumedRole", "AWSAccount"} and re.fullmatch(r"\d+-\d+(?:-[a-z]+)?", session) and ":role/aws-service-role/" not in issuer:
         return "run", session.split("-")[0]
     if (identity.get("type") == "AWSService" or identity.get("invokedBy") or record.get("eventType") == "AwsServiceEvent"
@@ -293,8 +301,8 @@ def mails(records: list[dict]):
     activators = {}
     for (kind, who), rs in groups.items():
         for r in rs:
-            if (what := activation(r)) and kind == "person":
-                activators[what.split()[1]] = person_name(rs, who)
+            if (what := activation(r)) and kind in {"person", "broker"}:
+                activators[what.split()[1]] = person_name(rs, who) if kind == "person" else f"the broker, as {who}"
 
     for (kind, who), rs in groups.items():
         refused = sum(1 for r in rs if r.get("errorCode"))
@@ -305,10 +313,12 @@ def mails(records: list[dict]):
                    f"{detail(rs[0])}\n\nEvents:\n{listed}")
             continue
         activated = sorted({a for r in rs if (a := activation(r))})
+        headline = f"activated {', '.join(activated)}" if activated else f"{len(rs)} changes in {accounts_of(rs)}"
         if kind == "person":
             name = person_name(rs, who)
-            headline = f"activated {', '.join(activated)}" if activated else f"{len(rs)} changes in {accounts_of(rs)}"
             subject, head = f"Tripwires: {name}: {headline}", f"{name}, by trusted identity propagation ({who})"
+        elif kind == "broker":
+            subject, head = f"Tripwires: the broker as {who}: {headline}", f"The broker, as {who}"
         elif kind == "run":
             subject = f"Tripwires: run {who}: {len(rs)} changes in {accounts_of(rs)}"
             head = f"Run {who}{RUNS and f' ({RUNS}{who})'}, activated by {activators.get(who, 'an earlier mail')}"
@@ -336,7 +346,7 @@ def detail(record: dict) -> str:
     failed = record.get("errorCode")
     request = record.get("requestParameters")
     return "\n".join([
-        "Neither a person, a run nor an AWS service changed something guarded. The first:",
+        "Neither a person, a run, the broker nor an AWS service changed something guarded. The first:",
         "",
         f"{record['eventSource']} {record['eventName']}, at {record['eventTime']}",
         f"By:      {identity.get('arn') or identity.get('principalId', '?')} ({identity.get('type', '?')})",

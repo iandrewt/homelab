@@ -73,8 +73,9 @@ Security's vault names, on any change to the organisation,
 management's IAM or Identity Center (but Entra's own provisioning, by SCIM from Entra's addresses, which Entra audits), the tripwires themselves, the trail, or a release-tier account; on any
 use of bootstrap, which is break-glass, since nothing unattended assumes it; and on any root session in a
 member (`AssumeRoot`), which only management may start. EC2 holding an account to the declarative policy,
-daily in every region, is none. Each waits five minutes on a queue, then mails once per origin - a person,
-by trusted identity propagation, headed by any run they activated; a run, as its receipt; AWS services -
+daily in every region, and a function opening its own log stream, are none. Each waits five minutes on a queue, then mails once per origin - a person,
+by trusted identity propagation, headed by any run they activated; a run, as its receipt; the broker's roles,
+whose paths (`/release/`, `/broker/`) only a person makes in a release-tier account, as theirs; AWS services -
 and anything else, bootstrap used by no person included, as an alert. The `Tripwires` SCP leaves them to a
 person, as `Release` does its account's. **Entra's own logs** (`security/azure/entra-logs`, applied by hand
 under `az login`) go to a workspace in Azure's Management subscription for 90 days and to storage for a year,
