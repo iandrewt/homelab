@@ -31,17 +31,6 @@ resource "azuread_app_role_assignment" "aws_group" {
   resource_object_id  = local.aws_sp
 }
 
-# A group out of provisioning's scope is deleted from Identity Center, entitlements and all
-moved {
-  from = azuread_app_role_assignment.aws_group["Network Operators"]
-  to   = azuread_app_role_assignment.aws_group["Network AWS Operators"]
-}
-
-moved {
-  from = azuread_app_role_assignment.aws_group["Platform Operators"]
-  to   = azuread_app_role_assignment.aws_group["Platform AWS Operators"]
-}
-
 data "msgraph_resource" "aws_jobs" {
   url = "servicePrincipals/${local.aws_sp}/synchronization/jobs"
   response_export_values = {
