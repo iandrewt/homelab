@@ -116,10 +116,22 @@ resource "aws_account_region" "this" {
 
 data "aws_account_primary_contact" "management" {}
 
+module "tenancy" {
+  source = "../../../modules/tenancy"
+}
+
 locals {
   primary_contact = sensitive({
     for field, value in data.aws_account_primary_contact.management : field => value if value != ""
   })
+
+  security = module.tenancy.teams.security
+  owner    = { name = local.primary_contact.full_name, title = "Owner", email = local.management_email }
+  alternate_contacts = {
+    BILLING    = local.owner
+    OPERATIONS = local.owner
+    SECURITY   = { name = local.security.title, title = "Team", email = local.security.contact }
+  }
 }
 
 resource "aws_account_primary_contact" "members" {
@@ -150,9 +162,9 @@ resource "aws_account_alternate_contact" "this" {
 
   account_id             = each.value.account == "management" ? null : local.account_ids[each.value.account]
   alternate_contact_type = each.value.type
-  name                   = local.primary_contact.full_name
-  title                  = "Owner"
-  email_address          = local.management_email
+  name                   = local.alternate_contacts[each.value.type].name
+  title                  = local.alternate_contacts[each.value.type].title
+  email_address          = local.alternate_contacts[each.value.type].email
   phone_number           = local.primary_contact.phone_number
 
   depends_on = [aws_organizations_organization.this]
