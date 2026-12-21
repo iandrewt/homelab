@@ -8,13 +8,20 @@ data "azuread_application" "this" {
 locals {
   realm = "entra"
 
-  # A tenant's team gets what its tofu identity has
+  # A team runs its own guests; its operators, elevated, have what its tofu identity has; Platform's,
+  # the cell
+  operators = module.tenancy.operators.proxmox
   oidc_grants = merge(
     {
-      Administrators = [{ path = "/", role_id = "Administrator" }]
+      Administrators = [{ path = "/", role_id = "PVEAuditor" }]
       Security       = [{ path = "/", role_id = "PVEAuditor" }]
     },
-    { for tenant in keys(local.cluster.tenants) : module.tenancy.teams[tenant].title => local.tenant_identities["tenant-${tenant}"].acls },
+    {
+      for tenant in keys(local.cluster.tenants) :
+      module.tenancy.teams[tenant].title => [{ path = "/pool/${tenant}", role_id = proxmox_virtual_environment_role.runbook.role_id }]
+    },
+    { for tenant in keys(local.cluster.tenants) : local.operators[tenant] => local.tenant_identities["tenant-${tenant}"].acls },
+    { (local.operators.platform) = [{ path = "/", role_id = "Administrator" }] },
   )
 }
 

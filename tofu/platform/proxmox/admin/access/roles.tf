@@ -29,3 +29,15 @@ resource "proxmox_virtual_environment_role" "tofu_network_fetch" {
 
   privileges = ["Sys.AccessNetwork"]
 }
+
+# What a team does to its own guests without elevating: nothing a shell, a rollback or a restore would
+resource "proxmox_virtual_environment_role" "runbook" {
+  role_id = "Runbook"
+
+  privileges = [
+    "Pool.Audit",
+    "VM.Audit",
+    "VM.PowerMgmt",
+    "VM.Snapshot",
+  ]
+}

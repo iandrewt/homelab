@@ -244,6 +244,9 @@ context (a YubiKey, every time). The team's own group is eligible, so its member
 settings, which the Azure CLI can't reach. Only the AWS ones are assigned to the AWS app, so SCIM carries an activation to Identity Center in minutes, and an early end may wait 40.
 Revoking an entitlement stops the next fetch, but credentials already
 fetched last their hour: revoke the role's sessions too.
+In Proxmox a team holds `Runbook` on its pool (power and snapshots, no console), its Proxmox operators
+what its tofu identity has, Platform's the cell, and `Administrators` only read; Proxmox reads groups
+at sign-in alone and renews its ticket, so an elevation there lasts until the next sign-in.
 
 The three states apply in order, by blast radius: `directory`, `aws`, `apps`, each reading the
 others by name. **Nothing unattended applies them** (assignments need
