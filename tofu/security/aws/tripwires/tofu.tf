@@ -10,6 +10,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.66"
     }
+    onepassword = {
+      source  = "1Password/onepassword"
+      version = "~> 3.3"
+    }
   }
 
   backend "s3" {
@@ -66,3 +70,5 @@ provider "aws" {
     tags = { managed-by = "opentofu", layer = "security/aws/tripwires" }
   }
 }
+
+provider "onepassword" {}

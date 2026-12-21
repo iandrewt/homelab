@@ -344,7 +344,7 @@ secrets are declared in each tree's `inventory/onepassword.yml` and resolved by
 `vars_plugins/onepassword.py` in Ansible's own process, since a task's worker would ask again;
 `lookup('secret', ...)` is for the inventory alone.
 
-- **Vaults are access boundaries, by team**: `Platform`, `Network`, and `Break-glass`, which only
+- **Vaults are access boundaries, by team**: `Platform`, `Network`, `Security`, and `Break-glass`, which only
   tools run by hand read. `admin/access` writes a tenant's Proxmox token to its team's vault,
   and the cell's own to the cluster file's `onepassword_vault`.
 - **A tenant knows a cell only by what Platform vends to its vault**, never Platform's files:

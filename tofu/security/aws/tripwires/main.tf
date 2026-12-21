@@ -202,10 +202,19 @@ resource "aws_sns_topic" "tripwires" {
   name = "tripwires"
 }
 
+data "onepassword_vault" "security" {
+  name = "Security"
+}
+
+data "onepassword_item" "alerts" {
+  vault = data.onepassword_vault.security.uuid
+  title = "Security Mailbox - Alerts"
+}
+
 resource "aws_sns_topic_subscription" "tripwires" {
   topic_arn = aws_sns_topic.tripwires.arn
   protocol  = "email"
-  endpoint  = data.aws_organizations_organization.this.master_account_email
+  endpoint  = nonsensitive(data.onepassword_item.alerts.section_map["mailbox"].field_map["address"].value)
 }
 
 check "tripwires_confirmed" {

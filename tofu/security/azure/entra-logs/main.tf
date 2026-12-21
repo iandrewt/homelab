@@ -1,7 +1,14 @@
 # Entra's own logs, kept where its operator can't alter them, and mail on what changes the tenant's
 # bounds. Entra keeps them 30 days itself, and nothing else holds them
 
-data "aws_organizations_organization" "this" {}
+data "onepassword_vault" "security" {
+  name = "Security"
+}
+
+data "onepassword_item" "alerts" {
+  vault = data.onepassword_vault.security.uuid
+  title = "Security Mailbox - Alerts"
+}
 
 locals {
   location = "australiaeast"
@@ -100,8 +107,8 @@ resource "azurerm_monitor_action_group" "this" {
   tags                = local.tags
 
   email_receiver {
-    name                    = "organisation"
-    email_address           = data.aws_organizations_organization.this.master_account_email
+    name                    = "alerts"
+    email_address           = nonsensitive(data.onepassword_item.alerts.section_map["mailbox"].field_map["address"].value)
     use_common_alert_schema = false
   }
 }

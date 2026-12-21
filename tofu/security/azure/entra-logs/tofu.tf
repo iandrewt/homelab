@@ -6,9 +6,9 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 5.16"
     }
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 6.66"
+    onepassword = {
+      source  = "1Password/onepassword"
+      version = "~> 3.3"
     }
   }
 
@@ -53,8 +53,5 @@ provider "azurerm" {
   features {}
 }
 
-# The organisation's mailbox, which the tripwires mail too, read rather than written down
-provider "aws" {
-  region  = "ap-southeast-2"
-  profile = "homelab-management-plan"
-}
+# The alerts mailbox, which the tripwires mail too, read rather than written down
+provider "onepassword" {}
