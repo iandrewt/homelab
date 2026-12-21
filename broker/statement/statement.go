@@ -32,18 +32,6 @@ func (r Release) Text() (string, error) {
 	})
 }
 
-type Management struct {
-	Request, User, PermissionSet, Account, Until string
-}
-
-func (m Management) Text() (string, error) {
-	return text("management", [][]field{
-		{{"request", m.Request}},
-		{{"user", m.User}, {"set", m.PermissionSet}, {"account", m.Account}},
-		{{"until", m.Until}},
-	})
-}
-
 // Challenge is the WebAuthn challenge for a statement: its hash, length-prefixed so no statement is a prefix
 // of another's.
 func Challenge(text string) []byte {

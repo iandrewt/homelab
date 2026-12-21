@@ -168,15 +168,10 @@ func TestAnApprovalActivatesTheRunThatAsked(t *testing.T) {
 }
 
 func TestRefusedAtTheExecutor(t *testing.T) {
-	management, _ := statement.Management{Request: "r1", User: "u-1", PermissionSet: "ManagementAdministrator",
-		Account: "management", Until: "2026-12-15T10:00:00Z"}.Text()
 	for name, attack := range map[string]func(t *testing.T, w *world) error{
 		"an assertion over what the front showed instead": func(t *testing.T, w *world) error {
 			shown := strings.Replace(w.statement(t, "r1", "t1"), "attempt=2", "attempt=3", 1)
 			return w.Approve(context.Background(), w.approval("a1", "r1", shown, 1))
-		},
-		"a management assertion offered for a release": func(t *testing.T, w *world) error {
-			return w.Approve(context.Background(), w.approval("a1", "r1", management, 1))
 		},
 		"an expired request": func(t *testing.T, w *world) error {
 			w.now = w.now.Add(31 * time.Minute)

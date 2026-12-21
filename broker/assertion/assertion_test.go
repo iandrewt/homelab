@@ -16,9 +16,9 @@ const (
 	up, uv = assertiontest.UP, assertiontest.UV
 )
 
-var text, _ = statement.Management{
-	Request: "r1", User: "u-1", PermissionSet: "ManagementAdministrator", Account: "management",
-	Until: "2026-12-12T05:00:00Z",
+var text, _ = statement.Release{
+	Request: "r1", Stage: "promote", Kind: "family", Subject: "ymir", Version: "2026.12.6",
+	Tag: "ymir/2026.12.6", Signer: "keyring", Commit: "0123456789abcdef", Run: 100, Attempt: 2,
 }.Text()
 
 func check(k *assertiontest.Key, a assertiontest.Assertion, counters map[string]uint32) (assertion.Approver, uint32, error) {
@@ -35,7 +35,7 @@ func TestAnApproverSignsWhatTheySaw(t *testing.T) {
 func TestRefused(t *testing.T) {
 	k := assertiontest.New(t, "credential-1")
 	for name, a := range map[string]assertiontest.Assertion{
-		"another statement": {Text: strings.Replace(text, "ManagementAdministrator", "Administrator", 1), Counter: 7},
+		"another statement": {Text: strings.Replace(text, "attempt=2", "attempt=3", 1), Counter: 7},
 		"no PIN":            {Text: text, Flags: up, Counter: 7},
 		"a key that syncs":  {Text: text, Flags: up | uv | assertiontest.BE, Counter: 7},
 		"cross-origin":      {Text: text, Counter: 7, Client: map[string]any{"crossOrigin": true}},
