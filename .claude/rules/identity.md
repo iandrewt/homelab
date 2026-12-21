@@ -2,6 +2,7 @@
 paths:
   - "tofu/identity/**"
   - "tofu/platform/aws/**"
+  - "tofu/platform/azure/**"
   - "tofu/security/**"
   - "tofu/policy/**"
   - "tofu/modules/tofu-plan/**"
@@ -81,7 +82,9 @@ person, as `Release` does its account's. **Entra's own logs** (`security/azure/e
 under `az login`) go to a workspace in Azure's Management subscription for 90 days and to storage for a year,
 each blob held its first 90 days by a locked time-based immutability policy, as the trail's are by
 Object Lock; Entra keeps them 30 days itself. It mails the same mailbox on a sign-in no Conditional Access
-policy applied to (an emergency account, or a gap) and on a change to the tenant's bounds; PIM mails its own activations. The trail is under Object Lock in `COMPLIANCE`, which no one
+policy applied to (an emergency account, or a gap) and on a change to the tenant's bounds; PIM mails its own activations. **Azure's budget** (`platform/azure/billing`, by hand too) mails it as well, and is
+the billing profile's, seats included, since Cost Management leaves management groups out of a Microsoft Customer
+Agreement. The trail is under Object Lock in `COMPLIANCE`, which no one
 shortens, root included. **An activation opens a tier for one run attempt**: the org tier's is `OrgTofuApply`'s tags,
 below; a release's is `images-release`'s, the same two (`activation-run`, `activation-attempt`),
 which its boundary, `platform/aws/signing`'s and outside `/org/`, matches against the session's `run_id`

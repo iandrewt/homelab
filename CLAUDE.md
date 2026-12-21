@@ -279,7 +279,7 @@ What we write ourselves, a Pi's or an installer's:
 
 `.claude/rules/identity.md` holds Entra, the AWS organisation, GitHub's settings and how CI plans
 and applies, loaded with their files. **Nothing unattended applies Entra's states, the seed, the
-tripwires, Entra's logs or `security/github`**: they're applied by hand.
+tripwires, anything in Azure or `security/github`**: they're applied by hand.
 
 ## Layout
 
