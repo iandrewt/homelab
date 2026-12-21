@@ -659,9 +659,9 @@ locals {
   readers  = ["arn:aws:iam::*:role/org/TofuPlan", "arn:aws:iam::*:role/tofu-state/*"]
 }
 
-# Bootstrap's role, to everyone; what activates a run, the gate it opens, and what a pull request's run
-# reaches, to all but bootstrap; the organisation's other roles and policies, under /org/, to all but
-# bootstrap and an activated run. A team's others are its own
+# Bootstrap's role, and Identity Center's, to everyone; what activates a run, the gate it opens, and what
+# a pull request's run reaches, to all but bootstrap; the organisation's other roles and policies, under
+# /org/, to all but bootstrap and an activated run. A team's others are its own
 resource "aws_organizations_policy" "bootstrap_role" {
   name = "Fixed roles"
   type = "SERVICE_CONTROL_POLICY"
@@ -669,6 +669,14 @@ resource "aws_organizations_policy" "bootstrap_role" {
   content = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      {
+        # Its service-linked role writes them, which no SCP binds; and the guardrails exempt a set by
+        # this path, so a role made here could pass for one
+        Sid      = "IdentityCentersRolesAreFixed"
+        Effect   = "Deny"
+        Action   = concat(local.role_changes, ["iam:TagRole", "iam:UntagRole"])
+        Resource = "arn:aws:iam::*:role/aws-reserved/*"
+      },
       {
         Sid      = "BootstrapRoleIsFixed"
         Effect   = "Deny"

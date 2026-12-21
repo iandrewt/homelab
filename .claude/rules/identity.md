@@ -193,7 +193,8 @@ may assume it, never by action. A layer picks its profile by `terraform.applying
 shares its team's state role and the state bucket refuses a state write from any run but a `tofu-apply-*`
 environment's, by trusted identity propagation, which also has the bucket and its key refuse any session
 naming no one. `modules/tofu-plan` defines it once, for `baseline` and the seed. **A role or policy the organisation depends on is under `/org/`**, which
-`Fixed roles` lets only bootstrap and `OrgTofuApply` change; a team owns every other path in its account. **What a pull request's run reaches only bootstrap changes**: `TofuPlan` and the state roles, or one
+`Fixed roles` lets only bootstrap and `OrgTofuApply` change, and Identity Center's, under `aws-reserved/`, no one but its
+service-linked role, since the guardrails exempt a set by that path; a team owns every other path in its account. **What a pull request's run reaches only bootstrap changes**: `TofuPlan` and the state roles, or one
 activated run could hand its access to every pull request after it. The `Federation` RCP lets GitHub's
 tokens federate only from this repository's workflows at `main` or a tag, or at a pull request's merge
 ref to assume those alone, whatever environment a job names, since naming one makes it.
