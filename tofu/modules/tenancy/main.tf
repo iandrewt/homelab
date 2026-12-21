@@ -1,6 +1,24 @@
 locals {
   dir   = "${path.module}/../../identity/tenancy/teams"
   teams = { for f in fileset(local.dir, "*.yaml") : trimsuffix(f, ".yaml") => yamldecode(file("${local.dir}/${f}")) }
+
+  accounts_dir = "${path.module}/../../platform/aws/accounts"
+  accounts     = [for f in fileset(local.accounts_dir, "*.yaml") : yamldecode(file("${local.accounts_dir}/${f}"))]
+  cells_dir    = "${path.module}/../../platform/proxmox/clusters"
+  cells        = [for f in fileset(local.cells_dir, "*.yaml") : yamldecode(file("${local.cells_dir}/${f}"))]
+
+  # A team elevates only where it has something to elevate to: Operator in an account of its own in the
+  # team tier or the lab, and a cell it's a tenant of, or owns
+  elevates = {
+    aws     = toset([for a in local.accounts : a.owner if a.tier == "team" || a.organizational_unit == "Sandbox"])
+    proxmox = toset(concat(flatten([for c in local.cells : keys(c.tenants)]), length(local.cells) > 0 ? ["platform"] : []))
+  }
+  platforms = { aws = "AWS", proxmox = "Proxmox" }
+  operators = {
+    for platform, teams in local.elevates : platform => {
+      for team in teams : team => "${local.teams[team].title} ${local.platforms[platform]} Operators"
+    }
+  }
 }
 
 output "teams" {
@@ -15,16 +33,25 @@ output "teams" {
 }
 
 output "operators" {
-  description = "Each team's elevation group, by team: whom PIM makes its members for an hour."
-  value       = { for name, team in local.teams : name => "${team.title} Operators" }
+  description = "Each platform's elevation groups, by team: whom PIM makes its members for an hour, there alone."
+  value       = local.operators
+}
+
+output "aws_groups" {
+  description = "The groups Identity Center knows, by display name: Administrators, every team's, and its AWS operators."
+  value       = concat(["Administrators"], [for team in local.teams : team.title], values(local.operators.aws))
 }
 
 output "groups" {
-  description = "Every Entra group, by display name: Administrators, and two per team, its own and its operators."
+  description = "Every Entra group, by display name: Administrators, each team's own, and its operators on each platform it elevates on."
   value = merge(
     { Administrators = "Administers everything." },
     { for team in local.teams : team.title => team.comment },
-    { for team in local.teams : "${team.title} Operators" => "The ${team.title} team's operators, while elevated." },
+    merge([
+      for platform, groups in local.operators : {
+        for team, name in groups : name => "The ${local.teams[team].title} team's ${local.platforms[platform]} operators, while elevated."
+      }
+    ]...),
   )
 
   # A team of that name would be merged into it, with every grant Administrators has

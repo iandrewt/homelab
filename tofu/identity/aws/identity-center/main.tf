@@ -90,9 +90,9 @@ data "aws_organizations_organizational_unit_descendant_accounts" "sandbox" {
   parent_id = one([for ou in data.aws_organizations_organizational_units.top.children : ou.id if ou.name == "Sandbox"])
 }
 
-# Entra's, synced by SCIM: every group identity/entra makes, whose members it provisions
+# Entra's, synced by SCIM: every group assigned to the AWS app, whose members it provisions
 data "aws_identitystore_group" "this" {
-  for_each = module.tenancy.groups
+  for_each = toset(module.tenancy.aws_groups)
 
   identity_store_id = local.identity_store_id
 
@@ -178,7 +178,7 @@ locals {
     ],
     [
       for slug in local.members :
-      { group = module.tenancy.operators[local.accounts[slug].owner], role = "arn:aws:iam::${local.account_ids[slug]}:role/org/Operator", account = slug, asked_by = null }
+      { group = module.tenancy.operators.aws[local.accounts[slug].owner], role = "arn:aws:iam::${local.account_ids[slug]}:role/org/Operator", account = slug, asked_by = null }
       if contains(local.sandbox, local.account_ids[slug]) || local.accounts[slug].tier == "team"
     ],
     local.requested,

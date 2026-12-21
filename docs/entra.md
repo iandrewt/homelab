@@ -59,7 +59,8 @@ one.
 
 ## Elevation
 
-PIM for Groups, on each `<Team> Operators` group, for the Member role:
+PIM for Groups, on each `<Team> <Platform> Operators` group, for the Member role. `entra/directory` makes
+one where a team has something on that platform to elevate to, so a new one needs these by hand:
 
 | Setting | Value |
 | --- | --- |

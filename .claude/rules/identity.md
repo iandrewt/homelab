@@ -222,7 +222,7 @@ the first holds without propagation.
 **Account access manager hands people the roles CI uses**: its application is management's
 (`org`), administered from Identity, and `identity-center` entitles `TofuPlan` in each member to
 its owner team and `Administrators`, `Activate` in each to `Administrators`, each team's state
-role to the team, `Operator` in the team tier and the Sandbox OU's accounts to the owner's `<Team> Operators`, and whatever a team
+role to the team, `Operator` in the team tier and the Sandbox OU's accounts to the owner's `<Team> AWS Operators`, and whatever a team
 asks for under `roles` in its tenancy file: a role of its own, in an account it owns, trusting
 `modules/account-access/trust`'s statement (`octodns`, Network's). The trust is the owner's consent
 and the entitlement Identity's, since the `Identity` SCP lets only Identity's bootstrap or an activated run change who
@@ -237,10 +237,11 @@ without asking AAM, so outlive revoking. A role it hands out trusts it by `aws:S
 tag outranks a role's, so a state role's policy names its team.
 Simplified trusted identity propagation is on, so every person's session names them
 (`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
-bootstrap's included. **Elevation is PIM for Groups**: each team has a `<Team> Operators` group beside its
-own, which no one is a member of but for an hour, by an activation behind the `Elevation` authentication
+bootstrap's included. **Elevation is PIM for Groups, a platform at a time**: a team has a `<Team> <Platform> Operators`
+group beside its own for each platform it has something to elevate to (`modules/tenancy` reads which from the
+account catalogue and the cluster files), which no one is a member of but for an hour, by an activation behind the `Elevation` authentication
 context (a YubiKey, every time). The team's own group is eligible, so its members are, by hand, like PIM's
-settings, which the Azure CLI can't reach; SCIM carries an activation to Identity Center in minutes, and an early end may wait 40.
+settings, which the Azure CLI can't reach. Only the AWS ones are assigned to the AWS app, so SCIM carries an activation to Identity Center in minutes, and an early end may wait 40.
 Revoking an entitlement stops the next fetch, but credentials already
 fetched last their hour: revoke the role's sessions too.
 

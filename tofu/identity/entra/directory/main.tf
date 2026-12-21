@@ -8,6 +8,17 @@ resource "azuread_group_without_members" "this" {
   prevent_duplicate_names = true
 }
 
+# Renamed, not replaced: PIM's eligibility and settings are the group's
+moved {
+  from = azuread_group_without_members.this["Network Operators"]
+  to   = azuread_group_without_members.this["Network AWS Operators"]
+}
+
+moved {
+  from = azuread_group_without_members.this["Platform Operators"]
+  to   = azuread_group_without_members.this["Platform AWS Operators"]
+}
+
 # Groups and apps are found by name, so only an admin may make them, consenting to an app
 # included, and an admin's password is reset by another admin. Set by hand: writing these takes
 # Policy.ReadWrite.Authorization, which the Azure CLI can't be granted.

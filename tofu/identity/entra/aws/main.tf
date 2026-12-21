@@ -2,12 +2,20 @@
 # groups only, are set by hand.
 data "azuread_service_principal" "aws" {
   client_id = "63ae04d6-e810-4d36-90d1-45d95b2b8e77"
+
+  # A missing group would be unassigned, and provisioning would delete it from Identity Center
+  lifecycle {
+    postcondition {
+      condition     = length(setsubtract(module.tenancy.aws_groups, keys(module.groups.object_ids))) == 0
+      error_message = "Groups directory hasn't made: ${join(", ", setsubtract(module.tenancy.aws_groups, keys(module.groups.object_ids)))}. Apply directory first."
+    }
+  }
 }
 
 module "groups" {
   source = "../../../modules/entra-groups"
 
-  names = keys(module.tenancy.groups)
+  names = module.tenancy.aws_groups
 }
 
 locals {
@@ -21,6 +29,17 @@ resource "azuread_app_role_assignment" "aws_group" {
   app_role_id         = one([for r in data.azuread_service_principal.aws.app_roles : r.id if r.display_name == "User"])
   principal_object_id = each.value
   resource_object_id  = local.aws_sp
+}
+
+# A group out of provisioning's scope is deleted from Identity Center, entitlements and all
+moved {
+  from = azuread_app_role_assignment.aws_group["Network Operators"]
+  to   = azuread_app_role_assignment.aws_group["Network AWS Operators"]
+}
+
+moved {
+  from = azuread_app_role_assignment.aws_group["Platform Operators"]
+  to   = azuread_app_role_assignment.aws_group["Platform AWS Operators"]
 }
 
 data "msgraph_resource" "aws_jobs" {
