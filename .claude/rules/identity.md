@@ -69,7 +69,7 @@ organisation and which member administers each, which `org` applies by hand;
 `ManagementActivate`, which may only assume management's `TofuPlan` and tag its `OrgTofuApply`; and `BudgetActions`, which attaches `Spent` to Sandbox at its budget. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
 in Security Tooling beside the trail's log group, see every account at once, and read who's who
 from the organisation as they run. They mail the management mailbox on any change to the organisation,
-management's IAM or Identity Center, the tripwires themselves, the trail, or a release-tier account; on any
+management's IAM or Identity Center (but Entra's own provisioning, by SCIM from Entra's addresses, which Entra audits), the tripwires themselves, the trail, or a release-tier account; on any
 use of bootstrap, which is break-glass, since nothing unattended assumes it; and on any root session in a
 member (`AssumeRoot`), which only management may start. EC2 holding an account to the declarative policy,
 daily in every region, is none. Each waits five minutes on a queue, then mails once per origin - a person,

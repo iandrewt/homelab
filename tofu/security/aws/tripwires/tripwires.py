@@ -9,6 +9,7 @@ and its identity store as it's needed.
 import base64
 import collections
 import gzip
+import ipaddress
 import json
 import logging
 import os
@@ -51,6 +52,10 @@ WHOLE = {
     "cloudtrail.amazonaws.com", "guardduty.amazonaws.com", "identitystore.amazonaws.com",
     "organizations.amazonaws.com", "sso-directory.amazonaws.com",
 }
+
+# Entra's own addresses in its AzureActiveDirectory service tag, which its provisioning calls SCIM from
+ENTRA = tuple(ipaddress.ip_network(n) for n in ("20.190.128.0/18", "40.126.0.0/18"))
+DIRECTORY = {"identitystore.amazonaws.com", "sso-directory.amazonaws.com"}
 
 _organisation: dict = {"read": float("-inf"), "names": {}}
 _people: dict[str, str] = {}
@@ -109,6 +114,9 @@ def guarded(record: dict) -> bool:
     # EC2 holding an account to the organisation's declarative policy, every region, daily: only the policy changes it
     if (record.get("serviceEventDetails") or {}).get("managedBy") == "declarative-policy":
         return False
+    # Entra provisioning what Entra decided and audits; SCIM from anywhere else stays an alert
+    if source in DIRECTORY and identity.get("type") == "Unknown" and from_entra(record.get("sourceIPAddress", "")):
+        return False
     if identity.get("type") == "Root" and not identity.get("invokedBy") and record.get("eventType") != "AwsServiceEvent":
         return True
     if source == "sts.amazonaws.com":
@@ -164,6 +172,13 @@ def unique(records: list[dict]) -> list[dict]:
         if key not in kept or len(json.dumps(r.get("userIdentity"))) > len(json.dumps(kept[key].get("userIdentity"))):
             kept[key] = r
     return sorted(kept.values(), key=lambda r: r["eventTime"])
+
+
+def from_entra(address: str) -> bool:
+    try:
+        return any(ipaddress.ip_address(address) in network for network in ENTRA)
+    except ValueError:
+        return False
 
 
 def bootstrap(record: dict) -> bool:

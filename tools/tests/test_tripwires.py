@@ -55,6 +55,15 @@ def test_ec2_holding_a_release_account_to_the_declarative_policy_is_not_mailed(t
     assert tripwires.guarded(event("DisableImageBlockPublicAccess", "ec2", IDENTITY))
 
 
+def test_entras_provisioning_is_not_mailed_but_scim_from_elsewhere_is_an_alert(tripwires):
+    scim = {"type": "Unknown", "accountId": MANAGEMENT, "accessKeyId": "4f3459f6-0000-0000-0000-000000000000"}
+    entra = event("AddMemberToGroup", "sso-directory", identity=scim, sourceIPAddress="40.126.14.40")
+    elsewhere = event("AddMemberToGroup", "sso-directory", identity=scim, sourceIPAddress="203.0.113.7")
+    assert not tripwires.guarded(entra)
+    assert tripwires.guarded(elsewhere)
+    assert tripwires.origin(elsewhere)[0] == "alert"
+
+
 def test_a_persons_sessions_are_one_mail_headed_by_what_they_activated(tripwires):
     records = [
         event("TagRole", "iam", identity=person("Activate"),
