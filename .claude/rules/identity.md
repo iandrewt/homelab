@@ -231,8 +231,8 @@ Simplified trusted identity propagation is on, so every person's session names t
 (`aws:OriginIdentity/Issuer` the instance, `SubjectType` `user`) through every role it chains to,
 bootstrap's included. **Elevation is PIM for Groups**: each team has a `<Team> Operators` group beside its
 own, which no one is a member of but for an hour, by an activation behind the `Elevation` authentication
-context (a YubiKey, every time). Its people are eligible, by hand, and so are PIM's settings, which the Azure
-CLI can't reach; SCIM carries an activation to Identity Center in minutes, and an early end may wait 40.
+context (a YubiKey, every time). The team's own group is eligible, so its members are, by hand, like PIM's
+settings, which the Azure CLI can't reach; SCIM carries an activation to Identity Center in minutes, and an early end may wait 40.
 Revoking an entitlement stops the next fetch, but credentials already
 fetched last their hour: revoke the role's sessions too.
 

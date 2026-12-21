@@ -67,8 +67,17 @@ PIM for Groups, on each `<Team> Operators` group, for the Member role:
 | On activation, require | the `Elevation` authentication context |
 | Require justification | yes |
 | Require approval | no |
-| Eligible assignments | permanent; each team's people, by hand |
+| Eligible assignments | permanent: the team's own group, `<Team>`, and no one directly |
 | Active assignments | none |
+
+So a team's members are its operators: joining or leaving `<Team>` is the only change, and a
+member activates for themselves alone.
+
+## Groups
+
+**The groups `tofu/identity/entra/*` makes have no owners.** An owner changes a group's members
+around PIM, and a team's membership is its elevation. The provider makes its caller the owner of
+each group it creates and can't remove the last, so remove it by hand once the group exists.
 
 ## AWS IAM Identity Center's app
 
