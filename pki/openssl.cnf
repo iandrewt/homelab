@@ -56,6 +56,9 @@ permitted;DNS.2 = home.titmuss.zone
 permitted;DNS.3 = int.titmuss.zone
 permitted;URI.0 = none.invalid
 permitted;email.0 = none.invalid
+# Apple's verifier keeps any domain of the root's that an intermediate permits nothing under
+excluded;DNS.0 = titmuss.house
+excluded;DNS.1 = titmuss.au
 excluded;IP.0 = 0.0.0.0/0.0.0.0
 excluded;IP.1 = 0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0
 

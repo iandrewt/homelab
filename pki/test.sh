@@ -56,6 +56,7 @@ done
 leaf host hosts.root-a.crt hosts.key DNS:yggdrasil.alfheim.infra.titmuss.zone serverAuth
 leaf cluster hosts.root-a.crt hosts.key DNS:web.apps.shared.k8s.au1.sys.titmuss.zone serverAuth
 leaf public-name hosts.root-a.crt hosts.key DNS:www.titmuss.zone serverAuth
+leaf house hosts.root-a.crt hosts.key DNS:www.titmuss.house serverAuth
 leaf other-domain hosts.root-a.crt hosts.key DNS:www.example.com serverAuth
 leaf address hosts.root-a.crt hosts.key IP:10.0.0.1 serverAuth
 leaf address6 hosts.root-a.crt hosts.key IP:fd00::1 serverAuth
@@ -66,7 +67,7 @@ for root in a b; do
     for name in host cluster; do
         expect "root $root, $name" accepted "$(verdict "$name" "root-$root.crt" "hosts.root-$root.crt")"
     done
-    for name in public-name other-domain address address6 uri email client; do
+    for name in public-name house other-domain address address6 uri email client; do
         expect "root $root, $name" refused "$(verdict "$name" "root-$root.crt" "hosts.root-$root.crt")"
     done
 done
