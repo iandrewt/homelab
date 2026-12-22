@@ -439,7 +439,7 @@ routing_policies:
 # `tcp_md5`: a password on the group's listen ranges, which every speaker on them must be able
 # to sign with - a Raspberry Pi's kernel can't
 peer_groups:
-  SERVICES:
+  DNS:
     export_policies:
       - NOTHING
     extra_attributes:

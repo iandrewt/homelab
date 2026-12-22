@@ -150,12 +150,12 @@ purpose**. A **speaker group** shares an ASN: a DNS fleet, a Kubernetes cluster,
 **Only platforms speak BGP**: a tenant's routed address is a platform's load balancer.
 
 - The router **accepts a block** (`permit <block> le 32`) and **listens on a range** (`bgp listen
-  range`): Services, and one summary of every cluster's node network. A new speaker or cluster
+  range`): the `DNS` VLAN, and one summary of every cluster's node network. A new speaker or cluster
   needs only a session for its ASN.
 - **Acceptance is bound to the route, not the peer**: a peer group per listen range, `remote-as
   external`. A group whose `tcp_md5` is set has a password per site (`BGP Password - <site>
   <group>`, in Network), which every speaker on its ranges must sign with: a Raspberry Pi's
-  kernel can't, so Services has none. A route is accepted only from a group with a session on that range, inside
+  kernel can't, so `DNS` has none. A route is accepted only from a group with a session on that range, inside
   something it originates, *and* with it first in its AS path (`^<asn>_`) - so a node claiming
   the DNS fleet's ASN still can't originate the recursor, and a route Talos carries on from
   Cilium still names the cluster first. All generated from NetBox. No communities.
