@@ -36,8 +36,8 @@ verdict() {
 
 key() { openssl genpkey -algorithm EC -pkeyopt "ec_paramgen_curve:$2" -out "$1.key" 2>/dev/null; }
 
-key hosts P-384
-openssl req -new -key hosts.key -subj "/C=AU/O=Test/CN=Test Hosts" -out hosts.csr
+key server P-384
+openssl req -new -key server.key -subj "/C=AU/O=Test/CN=Test Server CA" -out server.csr
 key leaf P-256
 openssl req -new -key leaf.key -subj "/CN=leaf" -out leaf.csr
 
@@ -49,26 +49,26 @@ for root in a b; do
     pkcs11-tool --module "$PKCS11_MODULE" --login --pin 123456 --keypairgen --key-type EC:secp384r1 --id 02 \
         --always-auth >/dev/null 2>&1
     ceremony "$pin" "$root" root
-    ceremony "y\n$pin" "$root" sign hosts
+    ceremony "y\n$pin" "$root" sign server
     ceremony "$pin" "$root" crl
 done
 
-leaf host hosts.root-a.crt hosts.key DNS:yggdrasil.alfheim.infra.titmuss.zone serverAuth
-leaf cluster hosts.root-a.crt hosts.key DNS:web.apps.shared.k8s.au1.sys.titmuss.zone serverAuth
-leaf public-name hosts.root-a.crt hosts.key DNS:www.titmuss.zone serverAuth
-leaf house hosts.root-a.crt hosts.key DNS:www.titmuss.house serverAuth
-leaf other-domain hosts.root-a.crt hosts.key DNS:www.example.com serverAuth
-leaf address hosts.root-a.crt hosts.key IP:10.0.0.1 serverAuth
-leaf address6 hosts.root-a.crt hosts.key IP:fd00::1 serverAuth
-leaf uri hosts.root-a.crt hosts.key URI:spiffe://titmuss.zone/x serverAuth
-leaf email hosts.root-a.crt hosts.key email:a@titmuss.zone serverAuth
-leaf client hosts.root-a.crt hosts.key DNS:a.infra.titmuss.zone clientAuth
+leaf host server.root-a.crt server.key DNS:yggdrasil.alfheim.infra.titmuss.zone serverAuth
+leaf cluster server.root-a.crt server.key DNS:web.apps.shared.k8s.au1.sys.titmuss.zone serverAuth
+leaf public-name server.root-a.crt server.key DNS:www.titmuss.zone serverAuth
+leaf house server.root-a.crt server.key DNS:www.titmuss.house serverAuth
+leaf other-domain server.root-a.crt server.key DNS:www.example.com serverAuth
+leaf address server.root-a.crt server.key IP:10.0.0.1 serverAuth
+leaf address6 server.root-a.crt server.key IP:fd00::1 serverAuth
+leaf uri server.root-a.crt server.key URI:spiffe://titmuss.zone/x serverAuth
+leaf email server.root-a.crt server.key email:a@titmuss.zone serverAuth
+leaf client server.root-a.crt server.key DNS:a.infra.titmuss.zone clientAuth
 for root in a b; do
     for name in host cluster; do
-        expect "root $root, $name" accepted "$(verdict "$name" "root-$root.crt" "hosts.root-$root.crt")"
+        expect "root $root, $name" accepted "$(verdict "$name" "root-$root.crt" "server.root-$root.crt")"
     done
     for name in public-name house other-domain address address6 uri email client; do
-        expect "root $root, $name" refused "$(verdict "$name" "root-$root.crt" "hosts.root-$root.crt")"
+        expect "root $root, $name" refused "$(verdict "$name" "root-$root.crt" "server.root-$root.crt")"
     done
 done
 
@@ -89,12 +89,12 @@ leaf public6 any.crt any.key IP:2001:db8::1 serverAuth
 for name in ours private; do expect "a root alone, $name" accepted "$(verdict "$name" soft.crt any.crt)"; done
 for name in theirs public public6; do expect "a root alone, $name" refused "$(verdict "$name" soft.crt any.crt)"; done
 
-revoked() { openssl verify -crl_check -CAfile "root-$1.crt" -CRLfile "root-$1.crl" "hosts.root-$1.crt" 2>&1 || true; }
+revoked() { openssl verify -crl_check -CAfile "root-$1.crt" -CRLfile "root-$1.crl" "server.root-$1.crt" 2>&1 || true; }
 expect "before it's revoked" 0 "$(revoked a | grep -c 'certificate revoked')"
-ceremony "y\n$pin" a revoke hosts.root-a.crt
+ceremony "y\n$pin" a revoke server.root-a.crt
 ceremony "$pin" a crl
 expect "revoked at root a" 1 "$(revoked a | grep -c 'certificate revoked')"
-expect "not at root b" "hosts.root-b.crt: OK" "$(revoked b)"
+expect "not at root b" "server.root-b.crt: OK" "$(revoked b)"
 
-[ ! -d /out ] || cp root-?.crt root-?.crl hosts.root-?.crt /out
+[ ! -d /out ] || cp root-?.crt root-?.crl server.root-?.crt /out
 exit "$failed"

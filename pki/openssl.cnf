@@ -38,18 +38,18 @@ permitted;IP.1 = 172.16.0.0/255.240.0.0
 permitted;IP.2 = 192.168.0.0/255.255.0.0
 permitted;IP.3 = fc00:0:0:0:0:0:0:0/fe00:0:0:0:0:0:0:0
 
-[hosts]
+[server]
 basicConstraints = critical, CA:true, pathlen:0
 keyUsage = critical, keyCertSign, cRLSign
 extendedKeyUsage = serverAuth
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid:always
-nameConstraints = critical, @hosts_names
+nameConstraints = critical, @server_names
 authorityInfoAccess = caIssuers;URI:http://pki.titmuss.zone/root-${ENV::ROOT}.crt
 crlDistributionPoints = URI:http://pki.titmuss.zone/root-${ENV::ROOT}.crl
 
 # A kind of name with no constraint is unlimited, and a URI or an email can only be limited by permitting one
-[hosts_names]
+[server_names]
 permitted;DNS.0 = infra.titmuss.zone
 permitted;DNS.1 = sys.titmuss.zone
 permitted;DNS.2 = home.titmuss.zone

@@ -3,7 +3,7 @@
 # but for the attestation:
 #   ceremony.sh a key               a new key, on a YubiKey whose PIV is as it left the factory
 #   ceremony.sh a root              the root's own certificate, to the end of 2030
-#   ceremony.sh a sign hosts        hosts.csr, as hosts.root-a.crt, for 18 months
+#   ceremony.sh a sign server       server.csr, as server.root-a.crt, for 18 months
 #   ceremony.sh a revoke FILE       a certificate it signed, in its next CRL
 #   ceremony.sh a crl               its CRL, for 18 months
 set -eu

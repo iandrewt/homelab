@@ -1,8 +1,0 @@
----
-ansible_user: debian
-
-step_ca_purpose: hosts
-# Its key's own: a VM that replaces this one takes the next number
-step_ca_subject: /C=AU/O=Titmuss Homelab/CN=Titmuss Homelab Hosts au1-01
-# Its intermediate's, in pki/openssl.cnf
-step_ca_domains: [infra.titmuss.zone, sys.titmuss.zone, home.titmuss.zone, int.titmuss.zone]

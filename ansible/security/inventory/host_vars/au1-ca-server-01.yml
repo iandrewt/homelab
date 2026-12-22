@@ -1,0 +1,8 @@
+---
+ansible_user: debian
+
+step_ca_purpose: server
+# Its key's own: the next key, on this VM or another, takes the next number
+step_ca_subject: /C=AU/O=Titmuss Homelab/CN=Titmuss Homelab Server CA au1-01
+# Its intermediate's, in pki/openssl.cnf
+step_ca_domains: [infra.titmuss.zone, sys.titmuss.zone, home.titmuss.zone, int.titmuss.zone]
