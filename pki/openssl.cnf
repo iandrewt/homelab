@@ -26,6 +26,7 @@ distinguished_name = name
 basicConstraints = critical, CA:true
 keyUsage = critical, keyCertSign, cRLSign
 subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
 nameConstraints = critical, @root_names
 
 [root_names]
