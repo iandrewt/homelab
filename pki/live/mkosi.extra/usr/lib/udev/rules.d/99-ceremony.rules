@@ -1,0 +1,2 @@
+# A MacBook's USB controllers sleep and don't wake for what's plugged in. A driver allows it again as it binds
+ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{power/control}="on"
