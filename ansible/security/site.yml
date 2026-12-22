@@ -1,0 +1,44 @@
+---
+- name: Baseline
+  ansible.builtin.import_playbook: ../baseline.yml
+
+- name: Host firewall
+  tags: [firewall]
+  hosts: all
+  become: true
+  # A ruleset that cuts a host off cuts off one
+  serial: 1
+  max_fail_percentage: 0
+  roles:
+    - homelab.linux.host_firewall
+
+# Twice around a ceremony: the first run makes the key and its request, and the next serves what the roots signed
+- name: Certificate authorities
+  tags: [ca]
+  hosts: certificate_authority
+  become: true
+  roles:
+    - step_ca
+    - role: pki_publish
+      when: pki_publish_files | length > 0
+  post_tasks:
+    - name: Bring back the request, for the ceremony to sign
+      ansible.builtin.fetch:
+        src: /etc/step-ca/intermediate.csr
+        dest: "{{ pki_dir }}/{{ step_ca_purpose }}.csr"
+        flat: true
+      when: not step_ca_intermediate
+
+    - name: Read its key's fingerprint, to compare at the ceremony
+      ansible.builtin.shell:
+        cmd: set -o pipefail; openssl req -in /etc/step-ca/intermediate.csr -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum
+        executable: /bin/bash
+      register: fingerprint
+      changed_when: false
+      check_mode: false
+      when: not step_ca_intermediate
+
+    - name: Say what to sign
+      ansible.builtin.debug:
+        msg: "Take pki/{{ step_ca_purpose }}.csr to the ceremony. Its key is {{ fingerprint.stdout | split | first }}"
+      when: not step_ca_intermediate

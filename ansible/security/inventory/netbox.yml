@@ -1,0 +1,18 @@
+plugin: netbox.netbox.nb_inventory
+validate_certs: true
+
+token: "{{ lookup('secret', 'op://Security/NetBox API Token - Ansible/credential') }}"
+
+# What NetBox allocates to Security, as its tenant
+query_filters:
+  - status: active
+  - status: staged
+  - tag: ansible-managed
+  - tenant: security
+
+groups:
+  certificate_authority: "role is defined and role.slug == 'certificate-authority'"
+
+# By primary address: a CA is reached before anything it signs, and with DNS down
+ansible_host_dns_name: false
+interfaces: true

@@ -1,0 +1,3 @@
+---
+# What it serves at http://<host>/<name>: certificates (.crt) and CRLs (.crl) by name, each PEM, sent as DER
+pki_publish_files: {}

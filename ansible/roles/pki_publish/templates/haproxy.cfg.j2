@@ -1,0 +1,22 @@
+# Managed by Ansible (pki_publish role).
+global
+  log /dev/log local0
+  chroot /var/lib/haproxy
+  user haproxy
+  group haproxy
+  daemon
+
+defaults
+  log global
+  mode http
+  option httplog
+  timeout client 10s
+  timeout http-request 5s
+
+frontend pki
+  bind :80
+  bind [::]:80 v6only
+{% for name in pki_publish_files %}
+  http-request return status 200 content-type application/{{ 'pkix-crl' if name.endswith('.crl') else 'pkix-cert' }} file /run/pki-publish/{{ name }} if { path /{{ name }} }
+{% endfor %}
+  http-request return status 404

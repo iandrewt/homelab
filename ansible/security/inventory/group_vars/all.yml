@@ -1,0 +1,6 @@
+---
+host_firewall_services: "{{ netbox_site.services[inventory_hostname] | default({}) }}"
+host_firewall_rules: >-
+  {{ host_firewall_services.values()
+     | zip(host_firewall_services | map('community.general.dict_kv', 'name'))
+     | map('combine') | list }}

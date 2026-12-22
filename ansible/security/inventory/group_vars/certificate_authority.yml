@@ -1,0 +1,27 @@
+---
+extensions_enabled: [step-ca, haproxy]
+
+# An update is kept once it serves again: step-ca exits without its key
+host_upgrade_check: "{{ 'systemctl is-active --quiet step-ca.service haproxy.service' if step_ca_intermediate else none }}"
+
+host_firewall_needed:
+  - { protocol: tcp, port: 22 }
+  - { protocol: tcp, port: 80 }
+  - { protocol: tcp, port: 443 }
+
+# What the ceremony signed: pki/ceremony.sh
+pki_dir: "{{ inventory_dir }}/../../../pki"
+# The root whose chain is served. The other's certificate of the same intermediate stands by
+pki_root: a
+
+step_ca_roots: "{{ query('file', *(query('fileglob', pki_dir ~ '/root-?.crt') | sort)) }}"
+step_ca_intermediate: >-
+  {{ query('file', *query('fileglob', pki_dir ~ '/' ~ step_ca_purpose ~ '.root-' ~ pki_root ~ '.crt')) | first | default(none) }}
+step_ca_name: "{{ step_ca_purpose }}.ca.{{ netbox_site.region }}.sys.titmuss.zone"
+step_ca_issuer_url: http://pki.titmuss.zone/{{ step_ca_purpose }}.crt
+
+# By the names every intermediate and leaf carries
+pki_publish_files: >-
+  {{ dict((query('fileglob', pki_dir ~ '/root-?.crt', pki_dir ~ '/root-?.crl') | sort | map('basename'))
+          | zip(query('file', *(query('fileglob', pki_dir ~ '/root-?.crt', pki_dir ~ '/root-?.crl') | sort))))
+     | combine({step_ca_purpose ~ '.crt': step_ca_intermediate} if step_ca_intermediate else {}) }}

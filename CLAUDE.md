@@ -31,8 +31,8 @@ repo's, in `netbox/schema.yaml`, which `homelab netbox apply` enforces; its *dat
 - **A site is its slug** everywhere in the repo; its NetBox name is where it is, never committed.
 - Each consumer is a NetBox user of its own (`schema.yaml`'s `users`, applied with `--identity`
   and an admin's token), with a read-only token in an API Credential: `NetBox API Token -
-  Homelab` (the CLI; `NETBOX_ITEM_REF` overrides it), and `- Ansible` and `- Tofu` in both
-  `Platform` and `Network`. The token is `credential` and the URL `hostname`, since
+  Homelab` (the CLI; `NETBOX_ITEM_REF` overrides it), and `- Ansible` and `- Tofu` in each
+  of `Platform`, `Network` and `Security`. The token is `credential` and the URL `hostname`, since
   OpenTofu's ephemeral item reads no custom fields. `nb_inventory` alone also needs `NETBOX_API`.
 - Site facts reach Ansible as `netbox_site` (plus `netbox_sites`, `netbox_zones`): the model's
   own dicts, from one `model.load()` per run. So Ansible runs under `uv run`.
@@ -62,12 +62,13 @@ where NetBox has nothing, and points at a built-in object rather than a choice:
 | who may reach a destination | its audience: custom fields `audience` (→ zone Roles, and `internet`), `audience_tags`, `audience_sites`, on a prefix - the default for what's on it - or on a Service where a port needs another. `netbox-site`'s `audiences` and `model.sources` expand it alike |
 | a Service's ports | a Service Template |
 | an address many hosts serve | an FHRP group, protocol `other`: the anycast addresses on it, the interfaces serving them (`anycast0`) its members, its Services on it. The recursor, and each cluster's API |
-| a source narrower than a zone | a trust tag (`connector`, `breakglass`, `proxmox-api`, `nas-api`, `bmc-control`, `storage-client`) on a sub-pool, a VLAN, or a device or VM (covering its primary addresses): a rule names the tag, never an address |
+| a source narrower than a zone | a trust tag (`connector`, `breakglass`, `proxmox-api`, `nas-api`, `bmc-control`, `storage-client`, `acme-ca`) on a sub-pool, a VLAN, or a device or VM (covering its primary addresses): a rule names the tag, never an address |
 | a BMC | its device's `oob_ip`, named `idrac-<service tag>` |
 | a host's SSH host key | Device or VM, custom field `ssh_host_key`: made on the host, recorded by `homelab pin ssh` once checked. Ansible connects by primary address and takes no other key |
 | what a host admits | its Services, which `host_firewall` makes its nftables from; nothing else comes in |
 | a Service's certificate | Service, custom field `certificate`: made on the host, recorded by `homelab pin` from a fingerprint read over SSH. Its clients trust nothing else |
 | a resolver | Device or VM, role `dns-resolver`, holding its authoritative address per family, named `<host>.titmuss.zone` as its NS records name it; a VM's size, cluster, host and VLAN are what `network/dns` builds |
+| a CA | VM, role `certificate-authority`, tenant Security, its size, cluster, host and VLAN what `security/pki` builds |
 | the recursor | FHRP group `recursor`, the global `dns-recursor` pool's address, `dns.titmuss.zone`, originated by every fleet |
 | which view names an address | the view holding the longest prefix with any: `_default_` the home blocks, `public` the nameservers' and the recursor's pools, so their glue follows NetBox. netbox_dns writes a PTR only in its forward record's view, so those PTRs are stated |
 | what DHCP hands out | the DHCP plugin: a server per site router, a subnet per IPv4 network with its pool, lease time and options. No reservations: a rule names a host by its EUI-64 |
@@ -226,7 +227,8 @@ extension test --playbook`), each run twice, the second changing nothing; `image
 change touches what they read, and builds no image for a change only they and the extensions read.
 
 **`step_ca` is a CA whose key its TPM holds**, run twice around a ceremony: the first run makes the key and
-its request, and the next, given what the roots signed, serves. step-ca permits a name either its root
+its request, which `ansible/security` brings back to `pki/`, and the next, given what the roots signed there,
+serves. `pki_publish` serves the roots' certificates and CRLs over plain HTTP beside it, at `pki.titmuss.zone`. step-ca permits a name either its root
 or its intermediate does, so the certificate template refuses what the intermediate doesn't.
 
 `.claude/rules/images.md` holds how images and their extensions are built, released and
@@ -333,7 +335,7 @@ uv run homelab image extension test ymir-amd64-vm      # the image's build, taki
 uv run homelab image extension test ymir-amd64-vm --playbook ansible/tests/resolver-primary.yml   # and the roles over them
 uv run homelab image derive <image> <base> <yours> --playbook <yml>   # docs/images.md
 
-cd ansible/network && uv run ansible-playbook site.yml --limit <host>   # or ansible/platform
+cd ansible/network && uv run ansible-playbook site.yml --limit <host>   # or ansible/platform, ansible/security
 tofu -chdir=tofu/platform/proxmox/admin/cluster plan   # workspace alf-pve-01
 tofu -chdir=tofu/platform/kubernetes plan             # workspace au1-k8s-shared
 uv run homelab fleet resolve au1-k8s-shared           # the artifact its ring runs
@@ -363,7 +365,7 @@ secrets are declared in each tree's `inventory/onepassword.yml` and resolved by
 - Items tofu writes are tagged `homelab/managed-by-tofu`, Password items with a `token` section
   until the provider can write an API Credential.
 - A team signs in to its hosts with `SSH Key - <team>`: Platform's for root on Proxmox nodes,
-  Network's for its guests and ratatoskr; a team's Ansible tree offers ssh that key alone
+  Network's for its guests and ratatoskr, Security's for the CA; a team's Ansible tree offers ssh that key alone
   (`ssh_key`, with `IdentitiesOnly`). No key is ever in the repo, only its item's reference.
 
 ## Conventions

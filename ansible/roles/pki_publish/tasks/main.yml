@@ -1,0 +1,41 @@
+---
+# Plain HTTP, since checking a certificate can't depend on one
+- name: State each file, which systemd decodes at every boot
+  ansible.builtin.template:
+    src: tmpfiles.conf.j2
+    dest: /etc/tmpfiles.d/pki-publish.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: pki_publish_stated
+  notify: Restart haproxy
+
+- name: Decode them now  # noqa: no-handler
+  ansible.builtin.command:
+    cmd: systemd-tmpfiles --create /etc/tmpfiles.d/pki-publish.conf
+  changed_when: true
+  when: pki_publish_stated is changed
+
+- name: Make HAProxy's configuration directory
+  ansible.builtin.file:
+    path: /etc/haproxy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure HAProxy
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: root
+    mode: "0644"
+    validate: haproxy -c -f %s
+  notify: Restart haproxy
+
+- name: Run it
+  ansible.builtin.systemd_service:
+    name: haproxy
+    state: started
+    enabled: true

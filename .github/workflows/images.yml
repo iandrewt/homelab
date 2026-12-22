@@ -15,6 +15,7 @@ on:
       - ansible/roles/frr_bgp/**
       - ansible/roles/powerdns_resolver/**
       - ansible/roles/step_ca/**
+      - ansible/roles/pki_publish/**
       - ansible/tests/**
       - tools/src/homelab/image/**
       - tools/src/homelab/render/seed.py
@@ -132,7 +133,7 @@ jobs:
                                         r"|tools/src/homelab/image/|tools/src/homelab/render/seed\.py$|pyproject\.toml$"
                                         r"|uv\.lock$|\.github/workflows/images\.yml$)")
           # What the roles' tests run on: the roles, what a ymir host takes, and ymir and its extensions
-          roles_read = re.compile(r"ansible/(roles/(frr_bgp|powerdns_resolver|step_ca)/|tests/|baseline"
+          roles_read = re.compile(r"ansible/(roles/(frr_bgp|pki_publish|powerdns_resolver|step_ca)/|tests/|baseline"
                                       r"|collections/ansible_collections/homelab/linux/roles/(extensions|host|host_firewall)/)"
                                       r"|images/(extensions\.|vendors/|mkosi\.conf$|mkosi\.conf\.d/(debian|packages|ymir-vm)"
                                       r"|mkosi\.profiles/(ymir|vm|%s)/)"
@@ -922,7 +923,7 @@ jobs:
       - run: >-
           uv run homelab image extension test "$IMAGE"
           --playbook ansible/tests/resolver-primary.yml --playbook ansible/tests/resolver-secondary.yml
-          --playbook ansible/tests/step-ca.yml
+          --playbook ansible/tests/step-ca.yml --playbook ansible/tests/pki-publish.yml
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:

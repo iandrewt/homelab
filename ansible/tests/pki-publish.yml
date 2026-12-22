@@ -1,0 +1,85 @@
+---
+# What a CA publishes, from a booted ymir, with a throwaway root's certificate and CRL:
+#   uv run homelab image extension test ymir-amd64-vm --playbook ansible/tests/pki-publish.yml
+- name: Baseline
+  ansible.builtin.import_playbook: ../baseline.yml
+
+- name: A publisher
+  hosts: build
+  become: true
+  vars:
+    work: /var/lib/pki-publish-test
+  tasks:
+    - name: Make a root's directory
+      ansible.builtin.file:
+        path: "{{ work }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write its configuration
+      ansible.builtin.copy:
+        dest: "{{ work }}/openssl.cnf"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [req]
+          distinguished_name = dn
+          [dn]
+          [ca]
+          default_ca = crl
+          [crl]
+          database = index
+          default_md = sha256
+
+    - name: Make the root and its CRL
+      ansible.builtin.shell:
+        cmd: |
+          set -e
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes -days 30 -subj "/CN=Test Root" -config openssl.cnf \
+            -keyout root.key -out root.crt
+          : > index
+          openssl ca -gencrl -config openssl.cnf -cert root.crt -keyfile root.key -crldays 30 -out root.crl
+        chdir: "{{ work }}"
+        creates: "{{ work }}/root.crl"
+
+    - name: Read them
+      ansible.builtin.slurp:
+        src: "{{ work }}/{{ item }}"
+      register: made
+      loop: [root.crt, root.crl]
+
+    - name: Publish them
+      ansible.builtin.include_role:
+        name: pki_publish
+      vars:
+        pki_publish_files: "{{ dict(made.results | map(attribute='item') | zip(made.results | map(attribute='content') | map('b64decode'))) }}"
+
+    - name: Restart it now, if it changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Fetch each
+      ansible.builtin.get_url:
+        url: http://localhost/{{ item }}
+        dest: "{{ work }}/{{ item }}.der"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [root.crt, root.crl]
+
+    - name: Check the root's certificate and CRL are DER, and that it signed the CRL
+      ansible.builtin.shell:
+        cmd: >-
+          openssl x509 -inform DER -in root.crt.der -out root.pem &&
+          openssl crl -inform DER -in root.crl.der -noout -CAfile root.pem -verify 2>&1
+        chdir: "{{ work }}"
+      register: read
+      changed_when: false
+      failed_when: "'verify OK' not in read.stdout"
+
+    - name: Check it serves nothing else
+      ansible.builtin.uri:
+        url: http://localhost/root.key
+        status_code: 404

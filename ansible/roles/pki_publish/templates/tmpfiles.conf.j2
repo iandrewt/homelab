@@ -1,0 +1,5 @@
+# Managed by Ansible (pki_publish role).
+d /run/pki-publish 0755 root root
+{% for name, pem in pki_publish_files.items() %}
+f+~ /run/pki-publish/{{ name }} 0644 root root - {{ pem.split('-----')[2].split() | join }}
+{% endfor %}
