@@ -383,7 +383,7 @@ jobs:
           pattern: request-1-*
           path: requests
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -492,7 +492,7 @@ jobs:
           pattern: request-2-*
           path: requests
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -597,7 +597,7 @@ jobs:
         with:
           name: release-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -698,7 +698,7 @@ jobs:
                       if not any(form in data for data in files for form in forms):
                           sys.exit(f"::error::{subject}'s {name} signature is in nothing it publishes")
                       print(f"{subject}'s {name} is published")
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -745,7 +745,7 @@ jobs:
       - env:
           SIGNED: ${{ needs.sign-sums.outputs.signatures }}
         run: *answer
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -1126,7 +1126,7 @@ jobs:
           pattern: stable-*
           path: ahead
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -1192,7 +1192,7 @@ jobs:
         with:
           name: promoted
           path: requests
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -1230,7 +1230,7 @@ jobs:
           name: promoted
           path: promoted
       - if: env.MOVED != '[]'
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739  # v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
