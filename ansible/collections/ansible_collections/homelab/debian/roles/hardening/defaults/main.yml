@@ -26,6 +26,9 @@ hardening_cis:
   deb13cis_rule_1_1_2_7_3: false
   deb13cis_rule_1_1_2_7_4: false
 
+  # Installs sudo's SSSD plugin too, and sudo fails where there's no SSSD to ask: tasks/cis.yml
+  deb13cis_rule_5_2_1: false
+
   # users have no passwords
   deb13cis_rule_5_2_4: false
   deb13cis_rule_5_4_2_4: false
