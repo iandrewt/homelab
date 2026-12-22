@@ -40,6 +40,8 @@ BREAK_GLASS_PORT = 51821
 # Kept from the internet by a policy, not Internet Access: unticked, that counts every IPv6
 # destination outside UniFi's networks as the internet, break-glass and the recursor included
 OFFLINE = ("Default", "Network", "Out of Band", "Facilities")
+# Whoever may resolve a name may check a certificate for it: the zones the recursor serves
+RESOLVING = ("People", "Devices", "Infrastructure", "Appliances", "Provisioning", "Workloads", "Lab", "Dmz", "Vpn")
 
 
 class UnifiError(Exception):
@@ -71,7 +73,7 @@ def register(subparsers) -> None:
 
     apply = actions.add_parser("apply", help="one step of the runbook's policies")
     apply.add_argument("site")
-    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn"])
+    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca"])
     apply.add_argument("zone", nargs="?", help="gateway's: the zone whose way to the gateway it is")
     apply.add_argument("--apply", action="store_true", help="make the changes, rather than print them")
     apply.set_defaults(run=_apply)
@@ -176,7 +178,7 @@ def _apply(args) -> int:
             raise UnifiError("gateway takes a zone")
         c = Console(key, consoles[args.site])
         site = model["sites"][args.site]
-        steps = {"egress": egress, "ipv6": ipv6, "home": home, "gateway": gateway, "vpn": vpn}
+        steps = {"egress": egress, "ipv6": ipv6, "home": home, "gateway": gateway, "vpn": vpn, "ca": ca}
         wanted = steps[args.step](c, site, model["sites"], args.zone)
         c.ensure(wanted, apply=args.apply)
     return _run(run)
@@ -455,4 +457,15 @@ def vpn(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
     return [
         policy(c, "Block VPN to Guests", "BLOCK", side(c, "Vpn"), side(c, "Hotspot"), scope(None), states=NEW),
         *gateway(c, site, sites, "Vpn"),
+    ]
+
+
+def ca(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
+    """35 and 36: who may ask the private CA for a certificate, and who may fetch the roots and CRLs."""
+    def to(port: int) -> dict:
+        return side(c, "Workloads", networks=["Security"], port=ports(port))
+
+    return [
+        *(policy(c, "Allow ACME", "ALLOW", side(c, z), to(443), scope("TCP")) for z in ("Infrastructure", "Workloads")),
+        *(policy(c, "Allow PKI", "ALLOW", side(c, z), to(80), scope("TCP")) for z in RESOLVING),
     ]
