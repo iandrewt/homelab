@@ -754,6 +754,7 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       IMAGE: release
       SUBJECT: release
+      SHIPPED: ${{ needs.plan.outputs.kind == 'extension' && needs.plan.outputs.extensions || needs.plan.outputs.builds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
@@ -771,6 +772,10 @@ jobs:
       - run: |
           set -euo pipefail
           mkdir release
+          # download-artifact leaves out an artifact's directory where only one matches
+          if [ "$(jq length <<< "$SHIPPED")" = 1 ]; then
+            mv files only && mkdir files && mv only "files/files-$(jq -r '.[0].subject' <<< "$SHIPPED")"
+          fi
           for dir in files/files-*; do
             if [ "$KIND" = extension ]; then mv "$dir"/* release/; continue; fi
             image=${dir#files/files-}
