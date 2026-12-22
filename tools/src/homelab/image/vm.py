@@ -98,7 +98,9 @@ while data := sock.recv(65536):
 # A throwaway VM's host key is never pinned; IdentitiesOnly, since CIS's MaxAuthTries is less than
 # an agent's keys
 SSH_OPTIONS = ("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
-               "-o", "ConnectTimeout=5", "-o", "IdentitiesOnly=yes")
+               "-o", "ConnectTimeout=5", "-o", "IdentitiesOnly=yes",
+               # A VM reset under a session never closes it, and ssh would wait forever
+               "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8")
 
 # One JSON command per line in, one reply per line out
 AGENT_CLIENT = """
