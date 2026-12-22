@@ -19,7 +19,7 @@
   ansible.builtin.command:
     cmd: >-
       openssl req -provider tpm2 -provider default -propquery ?provider=tpm2
-      -new -key /etc/step-ca/intermediate.key -subj "/CN={{ step_ca_subject }}" -out /etc/step-ca/intermediate.csr
+      -new -key /etc/step-ca/intermediate.key -subj "{{ step_ca_subject }}" -out /etc/step-ca/intermediate.csr
     creates: /etc/step-ca/intermediate.csr
 
 - name: Serve, once its intermediate is signed

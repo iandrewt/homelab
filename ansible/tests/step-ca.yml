@@ -9,7 +9,7 @@
   become: true
   vars:
     step_ca_name: hosts.ca.test1.sys.example.test
-    step_ca_subject: Test Hosts
+    step_ca_subject: /C=AU/O=Test/CN=Test Hosts
     step_ca_domains: [infra.example.test, sys.example.test]
     step_ca_issuer_url: http://pki.example.test/hosts.crt
     work: /var/lib/step-ca-test

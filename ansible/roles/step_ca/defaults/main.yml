@@ -2,7 +2,7 @@
 # The name its clients reach it by, in full
 step_ca_name: ~
 
-# Its intermediate's common name
+# Its intermediate's whole subject, as OpenSSL writes one: /C=AU/O=Example/CN=Example Hosts 01
 step_ca_subject: ~
 
 # The domains whose names it signs, as its intermediate's name constraints permit
