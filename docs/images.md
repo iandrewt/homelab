@@ -14,8 +14,9 @@ of your own from one.
 verity-checked image, updated whole and A/B by systemd-sysupdate, rolled back if a version can't
 boot. A machine keeps only its own state, encrypted to its vTPM, and its writes to `/etc` override the
 image's. Nothing installs on it: what it runs comes as a signed system extension. It carries nftables,
-for a host's own firewall, and Python with cryptography, for Ansible to configure it. It starts on a
-4 GB disk, and `/var` takes whatever more its disk is grown by. A release's UKI, `/usr` and update
+for a host's own firewall, and Python with cryptography, for Ansible to configure it. It trusts the
+[private CA's roots](../pki), so one that's added or taken out reaches a machine with the next release.
+It starts on a 4 GB disk, and `/var` takes whatever more its disk is grown by. A release's UKI, `/usr` and update
 sums are signed by Platform's release key, which only a release can use, and which db trusts by
 [its certificate](../images/secure-boot/db.crt).
 

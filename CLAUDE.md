@@ -230,7 +230,7 @@ change touches what they read, and builds no image for a change only they and th
 `step_ca_keys` and its request, which `ansible/security` brings back to `pki/`, and the next, given what the roots
 signed there, serves with `step_ca_key`. A key is `<purpose>-<region>-<nn>`, and `pki/`, the VM's `/etc/step-ca` and
 the published certificate all name it so; the next key takes the next number, and none is deleted but by hand. **Whatever trusts it takes every root in `pki/`**: `homelab.linux.host` puts them in a mutable host's store
-(`host_trusted_roots`) and takes out any that's gone; a ymir host's are its image's to add. `pki_publish` serves the roots' certificates and CRLs over plain HTTP beside it, at `pki.titmuss.zone`. step-ca permits a name either its root
+(`host_trusted_roots`) and takes out any that's gone; a ymir host's are its image's, which every build lays out from `pki/`. `pki_publish` serves the roots' certificates and CRLs over plain HTTP beside it, at `pki.titmuss.zone`. step-ca permits a name either its root
 or its intermediate does, so the certificate template refuses what the intermediate doesn't.
 
 `.claude/rules/images.md` holds how images and their extensions are built, released and

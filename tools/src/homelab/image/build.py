@@ -313,8 +313,8 @@ def _baseline(root: Path, work: Path, ssh: list[str]) -> None:
 
 
 def _release(root: Path, image: Image, out: Path, version: str) -> None:
-    """What this image is, in os-release's format, for whatever re-asserts or derives from it, and the
-    extensions built for it, each a sysupdate component."""
+    """What this image is, in os-release's format, for whatever re-asserts or derives from it, the
+    extensions built for it, each a sysupdate component, and the private CA's roots."""
     git = ["git", "-C", str(root)]
     commit = run(*git, "rev-parse", "HEAD", capture=True).strip()
     dirty = run(*git, "status", "--porcelain", capture=True)
@@ -329,6 +329,11 @@ def _release(root: Path, image: Image, out: Path, version: str) -> None:
                 (tree / "usr" / "lib" / f"sysupdate.{name}.component").write_text(COMPONENT.format(name=name))
                 (tree / "usr" / "lib" / f"sysupdate.{name}.d").mkdir()
                 (tree / "usr" / "lib" / f"sysupdate.{name}.d" / f"{name}.transfer").write_text(TRANSFER.format(name=name))
+        # A distribution's place for its own, since /usr/local's are Ansible's to add and remove
+        trusted = tree / "usr" / "share" / "ca-certificates"
+        trusted.mkdir(parents=True)
+        for certificate in sorted((root / "pki").glob("root-?.crt")):
+            shutil.copy(certificate, trusted / f"homelab-{certificate.name}")
     release.write_text("".join(f"{key}={value}\n" for key, value in {
         "IMAGE_ID": image.name,
         "IMAGE_VERSION": version,

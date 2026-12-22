@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from ..bootstrap.shell import BootstrapError, run, say
+from ..repo import Repo
 from . import build, builder, card, images as catalog
 from .images import Image
 from .vm import LEASE_DOMAIN, Vm
@@ -238,6 +239,9 @@ def _contract_image_based(base: Image, vm: Vm, host_key: str) -> list[str]:
     url = os.environ.get("IMAGES_UPDATE_URL") or "https://images.invalid"
     paths = set(vm.ssh("grep -h '^Path=http' /usr/lib/sysupdate.d/*.transfer").split())
     failed += _check(f"sysupdate reads {url}'s stable channel", paths == {f"Path={url}/%M/stable/"}, str(paths))
+    for root in sorted((Repo.discover().root / "pki").glob("root-?.crt")):
+        trusted = vm.ssh("openssl verify 2>&1 || true", input=root.read_text())
+        failed += _check(f"it trusts {root.stem}", "OK" in trusted, trusted)
     if "qemu-guest-agent" in base.packages:
         failed += _agent(vm, host_key)
     return failed

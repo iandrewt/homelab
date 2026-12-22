@@ -17,6 +17,8 @@ on:
       - ansible/roles/step_ca/**
       - ansible/roles/pki_publish/**
       - ansible/tests/**
+      # Which ymir trusts
+      - pki/root-*.crt
       - tools/src/homelab/image/**
       - tools/src/homelab/render/seed.py
       - pyproject.toml
@@ -129,7 +131,7 @@ jobs:
                                    r"|ansible/roles/[^/]+/files/|tools/src/homelab/image/extension\.py$"
                                    % "|".join(map(re.escape, [*extensions, "sysext"])))
           inputs_of_images = re.compile(r"(images/|ansible/baseline|ansible/collections/|ansible/requirements\.yml$"
-                                        r"|ansible/roles/[^/]+/files/"
+                                        r"|ansible/roles/[^/]+/files/|pki/root-[^/]+\.crt$"
                                         r"|tools/src/homelab/image/|tools/src/homelab/render/seed\.py$|pyproject\.toml$"
                                         r"|uv\.lock$|\.github/workflows/images\.yml$)")
           # What the roles' tests run on: the roles, what a ymir host takes, and ymir and its extensions
