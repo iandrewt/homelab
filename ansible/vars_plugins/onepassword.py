@@ -4,7 +4,8 @@ Every task runs in a worker that Ansible detaches from the terminal, so a lookup
 a task asks for approval again each time. This resolves what an inventory's `onepassword.yml`
 declares before any worker starts, on the one SDK client the NetBox plugin also uses.
 A reference may name `{host}`, `{site}`, the host's slug in NetBox, and `{primary_site}`, the
-zones' primary's. It also writes the public half of the tree's SSH key where every host's ssh
+zones' primary's. One naming `{zone}` is a dict, of each zone written over RFC 2136, `{team}` the
+team that writes it. It also writes the public half of the tree's SSH key where every host's ssh
 looks for it, which with `IdentitiesOnly` is the one key the agent is asked for.
 """
 
@@ -72,17 +73,24 @@ class VarsModule(BaseVarsPlugin):
             try:
                 site = inventory.site_of(host.name, host.vars.get("sites"), item)
                 primary = inventory.dns_primary_site(item)
-                references = {
-                    name: reference.format(host=host.name, site=site and site["slug"],
-                                           primary_site=primary and primary["slug"])
-                    for name, reference in wanted.items()
-                }
-                missing = sorted(set(references.values()) - _resolved.keys())
+                facts = {"host": host.name, "site": site and site["slug"],
+                         "primary_site": primary and primary["slug"]}
+                references, by_zone = {}, {}
+                for name, reference in wanted.items():
+                    if "{zone}" in reference:
+                        by_zone[name] = {zone: reference.format(**facts, zone=zone, team=team)
+                                         for zone, team in inventory.update_zones(item).items()}
+                    else:
+                        references[name] = reference.format(**facts)
+                every = {*references.values(), *(ref for zones in by_zone.values() for ref in zones.values())}
+                missing = sorted(every - _resolved.keys())
                 if missing:
                     _resolved.update(zip(missing, secrets.resolve(*missing)))
             except (netbox.Unreachable, secrets.SecretError) as bad:
                 raise AnsibleError(f"{host.name}: {bad}") from None
             data.update({name: _resolved[ref] for name, ref in references.items()})
+            data.update({name: {zone: _resolved[ref] for zone, ref in zones.items()}
+                         for name, zones in by_zone.items()})
         return data
 
 

@@ -1,0 +1,85 @@
+---
+# A key alone lets nobody write: a zone takes updates only from the key its metadata names
+- name: Read the update keys it holds
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/tsigkeys"
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+  register: powerdns_resolver_update_keys_held
+  check_mode: false
+
+- name: Remove each whose zone has none any more
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/tsigkeys/{{ item }}"
+    method: DELETE
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+    status_code: [204]
+  loop: >-
+    {{ powerdns_resolver_update_keys_held.json | rejectattr('name', 'in', powerdns_resolver_update_keys)
+       | map(attribute='id') | list }}
+  changed_when: true
+
+- name: Read each zone's key
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/tsigkeys/{{ item }}."
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+    status_code: [200, 404]
+  loop: "{{ powerdns_resolver_update_keys.keys() | list }}"
+  register: powerdns_resolver_update_keys_read
+  check_mode: false
+  no_log: true
+
+- name: Install each it lacks, or whose key was rolled
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/tsigkeys{{ '' if item.status == 404 else '/' ~ item.item ~ '.' }}"
+    method: "{{ 'POST' if item.status == 404 else 'PUT' }}"
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+    body_format: json
+    body:
+      name: "{{ item.item }}"
+      algorithm: hmac-sha256
+      key: "{{ powerdns_resolver_update_keys[item.item] }}"
+    status_code: [200, 201]
+  loop: "{{ powerdns_resolver_update_keys_read.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  changed_when: true
+  no_log: true
+  when: item.json.key | default('') != powerdns_resolver_update_keys[item.item]
+
+- name: Read what each zone lets write it, and whether it tells the secondaries
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/zones/{{ item.0 }}./metadata/{{ item.1.kind }}"
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+  loop: "{{ powerdns_resolver_update_keys.keys() | product(powerdns_resolver_update_metadata) | list }}"
+  loop_control:
+    label: "{{ item.0 }} {{ item.1.kind }}"
+  register: powerdns_resolver_update_metadata_held
+  check_mode: false
+  vars:
+    powerdns_resolver_update_metadata:
+      - { kind: TSIG-ALLOW-DNSUPDATE, zone: true }
+      - { kind: NOTIFY-DNSUPDATE }
+
+- name: Let its own key write it, and tell the secondaries as it does
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/zones/{{ item.item.0 }}./metadata/{{ item.item.1.kind }}"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+    body_format: json
+    body:
+      kind: "{{ item.item.1.kind }}"
+      metadata: "{{ declared }}"
+    status_code: [200]
+  loop: "{{ powerdns_resolver_update_metadata_held.results }}"
+  loop_control:
+    label: "{{ item.item.0 }} {{ item.item.1.kind }}"
+  changed_when: true
+  vars:
+    declared: "{{ [item.item.0 if 'zone' in item.item.1 else '1'] }}"
+  when: item.json.metadata != declared

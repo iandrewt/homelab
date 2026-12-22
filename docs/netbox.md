@@ -149,7 +149,8 @@ its NetBox name is where it is, which the repo never needs.
 - Zones by who answers for the names in them: `<site>.infra` for what the cloud runs at a site,
   `<region>.sys` for its services, `<site>.home` and `clients.<site>.home` for the home's
   network, and `<team>.int` for each team, all under `titmuss.zone`, and a reverse zone per
-  block. One a team or external-dns writes itself is tagged `rfc2136`. A zone is signed while
+  block. One a team, a cluster or a NAS writes itself is tagged `rfc2136`, its tenant the
+  team whose vault has its key, and it's in `tofu/network/update-keys/zones.yaml` too. A zone is signed while
   its DNSSEC policy is active. A name is in one view, never both.
 - The reverse zone of the prefix an ISP delegates is `public`, and Route53's: PTRs for what's
   internet-facing, and an NS for each internal block's reverse zone, naming the nameservers.

@@ -10,6 +10,8 @@
   become: true
   vars:
     zone: resolver.test
+    owned: _acme-challenge.nas.resolver.test
+    owner_key: dGhlIGtleSBvZiB0aGUgdGVzdCdzIG93bmVkIHpvbmU=
     service: [192.0.2.53, "2001:db8::53"]
     anycast: [192.0.2.1, "2001:db8::1"]
     tunnel: "{{ ['ssh', '-i', ansible_ssh_private_key_file, '-p', ansible_port | string] + ansible_ssh_common_args.split() }}"
@@ -46,7 +48,13 @@
         soa: ns1.{{ zone }}. hostmaster.{{ zone }}. 1 10800 3600 604800 3600
         soa_ttl: 3600
         dnssec_keys: "{{ [{'keytype': 'csk', 'algorithm': 'ECDSAP256SHA256'}] if powerdns_resolver_role == 'primary' else [] }}"
+      - name: "{{ owned }}"
+        nameservers: ["ns1.{{ zone }}"]
+        soa: ns1.{{ zone }}. hostmaster.{{ zone }}. 1 10800 3600 604800 60
+        soa_ttl: 3600
+        dnssec_keys: []
     powerdns_resolver_health_internal: "{{ zone }}"
+    powerdns_resolver_update_keys: "{{ {owned: owner_key} }}"
   roles:
     - homelab.linux.host_firewall
     - frr_bgp
@@ -128,6 +136,31 @@
           register: elsewhere
           changed_when: false
           failed_when: "'forwarding failed' not in elsewhere.stderr"
+
+        - name: A zone's own key writes it over RFC 2136, and nothing else writes any
+          ansible.builtin.command:
+            argv: [nsupdate]
+            stdin: |
+              server {{ service[0] }}
+              zone {{ item.zone }}
+              {{ item.key }}
+              update delete {{ item.zone }} TXT
+              update add {{ item.zone }} 60 TXT {{ item.says }}
+              send
+          register: update
+          changed_when: false
+          failed_when: (update.rc == 0) != (item.says == 'proof') or (item.says != 'proof' and 'REFUSED' not in update.stderr)
+          loop:
+            - { zone: "{{ owned }}", key: "key hmac-sha256:{{ owned }} {{ owner_key }}", says: proof }
+            - { zone: "{{ owned }}", key: "", says: unsigned }
+            - { zone: "{{ zone }}", key: "key hmac-sha256:{{ owned }} {{ owner_key }}", says: trespass }
+            - { zone: "{{ zone }}", key: "", says: nobody }
+
+        - name: What it wrote is what's served
+          ansible.builtin.command: dig @{{ service[0] }} {{ owned }} TXT +short
+          register: proof
+          changed_when: false
+          failed_when: proof.stdout != '"proof"'
 
     - name: As a secondary with no primary, it holds its zone and withdraws the anycast addresses
       when: powerdns_resolver_role == 'secondary'

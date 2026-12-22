@@ -1,0 +1,16 @@
+#!/bin/sh
+# TrueNAS's shell ACME DNS authenticator: set|unset <domain> <record> <value>. The record is a zone of its
+# own, whose key is in update.key beside this
+set -eu
+
+case $1 in
+  set) change="add $3 60 TXT \"$4\"" ;;
+  unset) change="delete $3 TXT \"$4\"" ;;
+  *) echo "unknown action: $1" >&2; exit 2 ;;
+esac
+
+nsupdate -k "$(dirname "$0")/update.key" <<EOF
+zone $3
+update $change
+send
+EOF

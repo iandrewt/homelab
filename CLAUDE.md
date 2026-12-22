@@ -120,8 +120,10 @@ computes; what a prefix must satisfy is NetBox's own containment. The design is 
   pins; every other server replicates. Ansible only creates zones, with NetBox's SOA
   (octoDNS would use PowerDNS's default), so a new zone needs the resolvers play before its first
   sync. A zone tagged `rfc2136` is its owner's - a cluster's `apps.<name>.k8s.<region>.sys`, a
-  team's `<team>.int`, a site's `clients.<site>.home` - and `homelab dns` lists every other zone
-  by name, so octoDNS never sees it. A zone holding another's delegation publishes its DS, read
+  team's `<team>.int`, a site's `clients.<site>.home`, a NAS's `_acme-challenge` - and `homelab dns`
+  lists every other zone by name, so octoDNS never sees it. It's written with a key of its own, named
+  after it, which `network/update-keys` makes in its owner's vault and the resolvers play installs on the
+  primary; no update policy script, since PowerDNS drops its own checks for one. A zone holding another's delegation publishes its DS, read
   from the primary. The `public` view goes to Cloudflare (`titmuss.house`, `titmuss.zone`) and
   Route53 (`titmuss.au`), where the ownership processor leaves the platforms' names alone.
 - **A zone is signed while its DNSSEC policy is active.** PowerDNS honours only the policy's key
@@ -340,6 +342,7 @@ uv run homelab image derive <image> <base> <yours> --playbook <yml>   # docs/ima
 cd ansible/network && uv run ansible-playbook site.yml --limit <host>   # or ansible/platform, ansible/security
 tofu -chdir=tofu/platform/proxmox/admin/cluster plan   # workspace alf-pve-01
 tofu -chdir=tofu/platform/kubernetes plan             # workspace au1-k8s-shared
+tofu -chdir=tofu/network/update-keys apply -replace='onepassword_item.key["<zone>"]'   # roll a zone's key, then the resolvers play
 uv run homelab fleet resolve au1-k8s-shared           # the artifact its ring runs
 ```
 

@@ -49,6 +49,8 @@
             {'primary': true, 'webserver': true, 'webserver-address': '::1',
              'webserver-port': 8081, 'webserver-allow-from': '::1/128', 'api': true,
              'api-key': powerdns_resolver_api_key,
+             'dnsupdate': true, 'dnsupdate-require-tsig': true,
+             'allow-dnsupdate-from': '0.0.0.0/0,::/0',
              'also-notify': powerdns_resolver_peer_notify_addresses | join(','),
              'allow-axfr-ips': powerdns_resolver_peer_addresses | join(',')}
             if powerdns_resolver_role == 'primary' else

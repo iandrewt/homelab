@@ -39,6 +39,10 @@
   ansible.builtin.import_tasks: provision.yml
   when: powerdns_resolver_role == 'primary'
 
+- name: Let each zone's owner write it
+  ansible.builtin.import_tasks: updates.yml
+  when: powerdns_resolver_role == 'primary'
+
 # create-secondary-zone only runs while a zone doesn't exist, so a primary that moves never
 # reaches an existing one, which change-secondary-zone-primary does
 - name: Make each secondary zone, from the primary's current addresses

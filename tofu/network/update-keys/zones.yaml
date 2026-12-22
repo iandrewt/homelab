@@ -1,0 +1,8 @@
+# Each zone NetBox tags `rfc2136`, and the team that writes it, its tenant there
+_acme-challenge.mimir.alfheim.infra.titmuss.zone: platform
+_acme-challenge.saga.alfheim.infra.titmuss.zone: platform
+apps.shared.k8s.au1.sys.titmuss.zone: platform
+clients.alfheim.home.titmuss.zone: network
+clients.vanaheim.home.titmuss.zone: network
+network.int.titmuss.zone: network
+platform.int.titmuss.zone: platform

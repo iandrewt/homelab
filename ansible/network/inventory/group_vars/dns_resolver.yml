@@ -41,7 +41,7 @@ frr_bgp_anycast_check: >-
 dns_resolver_health:
   port: 5300
   internal: >-
-    {{ netbox_zones | rejectattr('dnssec_keys', 'eq', []) | map(attribute='name') | first | default('') }}
+    {{ netbox_zones | selectattr('octodns') | rejectattr('dnssec_keys', 'eq', []) | map(attribute='name') | first | default('') }}
   public: titmuss.zone
   roots: [198.41.0.4, "2001:503:ba3e::2:30", 193.0.14.129, "2001:7fd::1"]
 powerdns_resolver_health_port: "{{ dns_resolver_health.port }}"
@@ -69,6 +69,7 @@ powerdns_resolver_primary_api_key: "{{ powerdns_primary_api_key }}"
 powerdns_resolver_primary_host: "{{ dns_resolver_primary_name }}"
 
 powerdns_resolver_zones: "{{ netbox_zones }}"
+powerdns_resolver_update_keys: "{{ powerdns_update_keys }}"
 
 network_services:
   - "{{ netbox_site.services[inventory_hostname] | default({}) }}"

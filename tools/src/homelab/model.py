@@ -141,6 +141,7 @@ def _zones(snap: netbox.Snapshot) -> dict:
         zones[name] = {
             "name": name,
             "octodns": RFC2136_TAG not in _tags(raw),
+            "tenant": (raw.get("tenant") or {}).get("name"),
             "nameservers": sorted(ns["name"] for ns in raw["nameservers"]),
             "soa": soas[name]["value"],
             "soa_ttl": soas[name]["ttl"] or raw["default_ttl"],
