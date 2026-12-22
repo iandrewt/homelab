@@ -7,6 +7,7 @@ resource "proxmox_virtual_environment_vm" "this" {
   tags        = var.tags
   started     = var.started
   on_boot     = var.on_boot
+  protection  = var.protection
 
   bios       = "ovmf"
   machine    = "q35"

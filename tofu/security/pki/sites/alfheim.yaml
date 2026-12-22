@@ -1,0 +1,2 @@
+# The Proxmox cells the site's CAs may run on
+proxmox: [alf-pve-01]

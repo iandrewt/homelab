@@ -62,6 +62,12 @@ variable "enable_backup" {
   default = true
 }
 
+variable "protection" {
+  description = "Whether Proxmox refuses to destroy the VM or its disks."
+  type        = bool
+  default     = false
+}
+
 variable "pre_enrolled_keys" {
   description = "Whether to enroll the default Secure Boot keys into the EFI data."
   type        = bool

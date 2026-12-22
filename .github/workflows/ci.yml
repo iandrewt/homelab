@@ -57,7 +57,7 @@ jobs:
       - name: image libraries against their schema
         run: uvx check-jsonschema --schemafile tofu/platform/proxmox/images/schema.json tofu/platform/proxmox/images/*.yaml
       # A layer with workspaces is validated as each of its instances: a site for the image
-      # library and the resolvers, a Kubernetes cluster for its layer, a Proxmox cluster for the
+      # library, the resolvers and the CA, a Kubernetes cluster for its layer, a Proxmox cluster for the
       # rest. Init too,
       # since a provider's for_each can depend on the instance.
       - name: validate every layer
@@ -70,7 +70,7 @@ jobs:
             echo "::group::$layer"
             if grep -q workspace_key_prefix "$layer/tofu.tf"; then
               case "$layer" in
-                */admin/images | tofu/network/dns) instances=tofu/platform/proxmox/images/*.yaml ;;
+                */admin/images | tofu/network/dns | tofu/security/pki) instances=tofu/platform/proxmox/images/*.yaml ;;
                 tofu/platform/kubernetes) instances=tofu/platform/kubernetes/clusters/*.yaml ;;
                 *) instances=tofu/platform/proxmox/clusters/*.yaml ;;
               esac
