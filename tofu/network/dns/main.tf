@@ -1,46 +1,9 @@
-module "netbox" {
-  source = "../../modules/netbox-site"
+# NetBox is the record of each. Hardware is `bootstrap pi`'s
+module "resolvers" {
+  source = "../../modules/netbox-vms"
 
   site_slug = local.site
-}
-
-# NetBox is the record of each: where it runs, its size and its VLAN. Hardware is `bootstrap pi`'s.
-data "netbox_virtual_machines" "resolvers" {
-  filters = [
-    { name = "site", value = local.site },
-    { name = "role", value = "dns-resolver" },
-  ]
-}
-
-data "netbox_clusters" "all" {}
-
-data "netbox_devices" "site" {
-  filters = [{ name = "site", value = local.site }]
-}
-
-data "netbox_virtual_machine_interfaces" "resolver" {
-  for_each = { for vm in data.netbox_virtual_machines.resolvers.virtual_machines : vm.name => vm.id }
-
-  filters = [{ name = "virtual_machine_id", value = tostring(each.value) }]
-}
-
-locals {
-  clusters = { for c in data.netbox_clusters.all.clusters : c.id => c.name }
-  hosts    = { for d in data.netbox_devices.site.devices : d.id => d.name }
-  by_id    = { for name, v in module.netbox.vlans : v.id => v }
-
-  resolvers = {
-    for vm in data.netbox_virtual_machines.resolvers.virtual_machines : vm.name => {
-      proxmox   = local.clusters[vm.cluster_id]
-      host      = local.hosts[vm.device_id]
-      cores     = vm.vcpus
-      memory_mb = vm.memory_mb
-      disk_gb   = ceil(vm.disk_size_mb / 1024)
-      # The interface that's on a VLAN, besides lo and anycast0
-      vlan = local.by_id[one(compact(data.netbox_virtual_machine_interfaces.resolver[vm.name].virtual_machine_interfaces[*].untagged_vlan_id))]
-    }
-  }
-
+  role      = "dns-resolver"
 }
 
 data "onepassword_item" "library" {
@@ -60,7 +23,7 @@ data "onepassword_item" "ssh_key" {
 }
 
 resource "proxmox_virtual_environment_pool" "this" {
-  for_each = toset([for r in local.resolvers : r.proxmox])
+  for_each = toset([for r in module.resolvers.vms : r.proxmox])
   provider = proxmox.cluster[each.key]
 
   pool_id = "${local.team}/dns"
@@ -69,7 +32,7 @@ resource "proxmox_virtual_environment_pool" "this" {
 
 module "resolver" {
   source   = "../../modules/linux-vm"
-  for_each = local.resolvers
+  for_each = module.resolvers.vms
   providers = {
     proxmox = proxmox.cluster[each.value.proxmox]
   }
@@ -89,7 +52,7 @@ module "resolver" {
   memory_mb    = each.value.memory_mb
   disk_size_gb = each.value.disk_gb
 
-  vnet = each.value.vlan.vnet
+  vnet = each.value.vnet
 
   ssh_public_keys = [data.onepassword_item.ssh_key.public_key]
 }
