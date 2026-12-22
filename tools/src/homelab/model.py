@@ -380,8 +380,6 @@ def _services(hosts: list[dict], site_addresses: list[dict], snap: netbox.Snapsh
             "ports": svc["ports"],
             "addresses": [str(ipaddress.ip_interface(a).ip) for a in addresses],
             "sources": sources(wanted, snap) if wanted else None,
-            # What it serves, pinned by its clients
-            "certificate": (svc.get("custom_fields") or {}).get("certificate"),
         }
     return services
 

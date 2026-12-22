@@ -7,7 +7,7 @@ the plan still matches it, so what reaches PowerDNS is what was reviewed.
 import contextlib
 import json
 import os
-import ssl
+import socket
 import subprocess
 import sys
 import tempfile
@@ -18,12 +18,17 @@ from pathlib import Path
 
 import yaml
 
-from . import netbox, pins, secrets
+from . import netbox, secrets
 from .model import PRIMARY_TAG, load, unzoned
 from .repo import Repo
 
 POWERDNS = "octodns_powerdns.PowerDnsProvider"
 DELEGATIONS = "homelab.dns_sources.PowerDnsDelegations"
+# The primary's API listens on its loopback, reached over SSH as Ansible reaches it
+API_LISTENS = "[::1]:8081"
+LOOPBACK = "127.0.0.1"
+SSH_USER = "debian"
+SSH_KEY_REF = "op://Network/SSH Key - Network/public key"
 CLOUDFLARE_TOKEN_REF = "op://Network/Cloudflare API Token - octoDNS/credential"
 # The signing keys exist only on the primary, so they're kept where only tools run by hand read
 KEY_VAULT = "Break-glass"
@@ -37,15 +42,13 @@ class DnsError(Exception):
 
 @dataclass(frozen=True)
 class Api:
-    """The one primary's API, as its Service names it, and its pinned certificate's file."""
+    """The one primary's API, and the local port it's tunnelled to."""
     site: str
-    host: str
     port: int
-    cafile: str
 
     @property
     def base(self) -> str:
-        return f"https://{self.host}:{self.port}/api/v1/servers/localhost"
+        return f"http://{LOOPBACK}:{self.port}/api/v1/servers/localhost"
 
 
 def register(subparsers) -> None:
@@ -101,7 +104,7 @@ def _sync(*flags: str) -> int:
         print(f"UNZONED: {problem}", file=sys.stderr)
 
     try:
-        with _pinned(model) as api:
+        with _tunnel(model) as api:
             config = _config(model, api)
             env = _secrets(config)
             problems, signing = _unready(api, env[_env_name(config["providers"][api.site]["api_key"])],
@@ -126,35 +129,46 @@ def _sync(*flags: str) -> int:
 
 
 @contextlib.contextmanager
-def _pinned(model: dict):
-    """The one primary's API, held to the certificate NetBox pins for it, for as long as it's used."""
+def _tunnel(model: dict):
+    """The one primary's API, over SSH held to the host key NetBox pins, for as long as it's used."""
     primaries = [name for site in model["sites"].values()
                  for name, server in site["dns"]["servers"].items() if server["primary"]]
     if len(primaries) > 1:
         # Every resolver would replicate from whichever came first
         raise DnsError(f"{len(primaries)} servers are tagged {PRIMARY_TAG}; zones have one primary")
-    try:
-        slug, name, address, port, certificate = pins.api_endpoint(model)
-    except pins.PinError as bad:
-        raise DnsError(str(bad)) from bad
-    if not certificate:
-        raise DnsError(f"{name}'s {pins.API_SERVICE} has no pinned certificate: `homelab pin dns-api`")
-    with tempfile.NamedTemporaryFile("w", suffix=".pem") as cafile:
-        cafile.write(certificate)
-        cafile.flush()
-        yield Api(slug, f"[{address}]" if ":" in address else address, port, cafile.name)
+    slug, name, _ = _primary(model)
+    if (pin := model["sites"][slug]["host_keys"].get(name)) is None:
+        raise DnsError(f"{name} has no pinned host key: `homelab pin ssh {name}`")
+    with tempfile.TemporaryDirectory() as directory:
+        known, key, control = (Path(directory) / f for f in ("known_hosts", "key.pub", "control"))
+        known.write_text(f"{name} {pin['key']}\n")
+        key.write_text(secrets.resolve_one(SSH_KEY_REF).strip() + "\n")
+        with socket.create_server((LOOPBACK, 0)) as unused:
+            port = unused.getsockname()[1]
+        # -f returns once it's signed in and listening
+        ssh = ["ssh", "-f", "-N", "-M", "-S", str(control), "-L", f"{LOOPBACK}:{port}:{API_LISTENS}", "-i", str(key)]
+        for option in ("ExitOnForwardFailure=yes", "BatchMode=yes", "ConnectTimeout=5", "IdentitiesOnly=yes",
+                       "StrictHostKeyChecking=yes", f"UserKnownHostsFile={known}", f"HostKeyAlias={name}"):
+            ssh += ["-o", option]
+        if not any(subprocess.run([*ssh, f"{SSH_USER}@{address}"], check=False).returncode == 0
+                   for address in pin["addresses"]):
+            raise DnsError(f"no SSH to {name} at {' or '.join(pin['addresses'])}")
+        try:
+            yield Api(slug, port)
+        finally:
+            subprocess.run(["ssh", "-S", str(control), "-O", "exit", name], capture_output=True, check=False)
 
 
 def _config(model: dict, api: Api) -> dict:
-    """The committed config, plus the one primary NetBox tags, by its API's address: the internal
+    """The committed config, plus the one primary NetBox tags, by its tunnel: the internal
     zones' target, and where the delegations' DS come from. Each internal zone octoDNS writes is
     listed, and one holding another's delegation publishes its DS."""
     config = yaml.safe_load(Repo.discover().octodns_config.read_text())
     api_key = f"env/{api.site.upper()}_POWERDNS_API_KEY"
-    config["providers"][api.site] = {"class": POWERDNS, "host": api.host, "port": api.port, "scheme": "https",
-                                     "ssl_verify": api.cafile, "api_key": api_key, "enable_dynamic": False}
+    config["providers"][api.site] = {"class": POWERDNS, "host": LOOPBACK, "port": api.port, "scheme": "http",
+                                     "api_key": api_key, "enable_dynamic": False}
     config["providers"]["delegations"] = {
-        "class": DELEGATIONS, "url": api.base, "api_key": api_key, "ca_file": api.cafile,
+        "class": DELEGATIONS, "url": api.base, "api_key": api_key,
         # A zone's DS follows NetBox's policy, so it's withdrawn before the zone is unsigned
         "signed": sorted(f"{name}." for name, zone in model["zones"].items() if zone["dnssec_keys"]),
     }
@@ -226,7 +240,7 @@ def _unready(api: Api, key: str, zones: dict) -> tuple[list[str], list[str]]:
 
 def _backup(args) -> int:
     try:
-        with _pinned(load()) as api:
+        with _tunnel(load()) as api:
             return _write_keys(api, secrets.resolve_one(f"op://Network/PowerDNS API Key - {api.site}/credential"))
     except (netbox.Unreachable, secrets.SecretError, DnsError) as bad:
         print(f"FAIL: {bad}", file=sys.stderr)
@@ -292,7 +306,7 @@ def _primary(model: dict) -> tuple[str, str, dict]:
 def _api(api: Api, key: str, path: str):
     request = urllib.request.Request(api.base + path, headers={"X-API-Key": key})
     try:
-        with urllib.request.urlopen(request, timeout=10, context=ssl.create_default_context(cafile=api.cafile)) as response:
+        with urllib.request.urlopen(request, timeout=10) as response:
             return json.load(response)
     except (urllib.error.URLError, TimeoutError) as down:
         raise DnsError(f"{api.base}{path}: {down}") from down

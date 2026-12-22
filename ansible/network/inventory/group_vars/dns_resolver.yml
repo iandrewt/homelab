@@ -13,7 +13,7 @@ dns_resolver_peers: >-
 dns_resolver_vlan: "{{ netbox_site.vlans[dns_resolver.vlan] }}"
 
 # On an image-based host, what it runs
-extensions_enabled: [frr, pdns, pdns-recursor, dnsdist, haproxy]
+extensions_enabled: [frr, pdns, pdns-recursor, dnsdist]
 
 # An update is kept once this serves as anycast-check would have it serve
 host_upgrade_check: >-
@@ -63,14 +63,6 @@ powerdns_resolver_peer_addresses: >-
 powerdns_resolver_primary_addresses: "{{ [dns_resolver_primary.ipv4, dns_resolver_primary.ipv6] | select | list }}"
 
 powerdns_resolver_role: "{{ 'primary' if dns_resolver.primary else 'secondary' }}"
-
-dns_resolver_api: "{{ netbox_site.services[inventory_hostname]['PowerDNS API'] }}"
-powerdns_resolver_api_addresses: "{{ dns_resolver_api.addresses }}"
-powerdns_resolver_api_port: "{{ dns_resolver_api.ports | first }}"
-powerdns_resolver_api_allow_from: >-
-  {{ ['0.0.0.0/0', '::/0'] if dns_resolver_api.sources.internet
-     else dns_resolver_api.sources.ipv4 + dns_resolver_api.sources.ipv6 }}
-powerdns_resolver_api_pinned: "{{ dns_resolver_api.certificate }}"
 
 powerdns_resolver_api_key: "{{ powerdns_api_key }}"
 powerdns_resolver_primary_api_key: "{{ powerdns_primary_api_key }}"

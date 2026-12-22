@@ -15,7 +15,7 @@
     name: pdns-recursor
     state: restarted
 
-- name: Reload haproxy
+- name: Reload sshd for the tunnel
   ansible.builtin.systemd_service:
-    name: haproxy
+    name: ssh
     state: reloaded

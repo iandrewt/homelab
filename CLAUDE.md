@@ -66,7 +66,6 @@ where NetBox has nothing, and points at a built-in object rather than a choice:
 | a BMC | its device's `oob_ip`, named `idrac-<service tag>` |
 | a host's SSH host key | Device or VM, custom field `ssh_host_key`: made on the host, recorded by `homelab pin ssh` once checked. Ansible connects by primary address and takes no other key |
 | what a host admits | its Services, which `host_firewall` makes its nftables from; nothing else comes in |
-| a Service's certificate | Service, custom field `certificate`: made on the host, recorded by `homelab pin` from a fingerprint read over SSH. Its clients trust nothing else |
 | a resolver | Device or VM, role `dns-resolver`, holding its authoritative address per family, named `<host>.titmuss.zone` as its NS records name it; a VM's size, cluster, host and VLAN are what `network/dns` builds |
 | a CA | VM, role `certificate-authority`, tenant Security, its size, cluster, host and VLAN what `security/pki` builds |
 | the recursor | FHRP group `recursor`, the global `dns-recursor` pool's address, `dns.titmuss.zone`, originated by every fleet |
@@ -117,8 +116,8 @@ computes; what a prefix must satisfy is NetBox's own containment. The design is 
   `<slug>.infra.titmuss.zone`. Only the `_default_` view is internal; a zone of the same name in
   another view is somebody else's copy.
 - **octoDNS writes the records** (`homelab dns`) from the internal view to the one primary,
-  deletes included, through its API's HAProxy and the certificate NetBox pins (the API itself
-  is on loopback); every other server replicates. Ansible only creates zones, with NetBox's SOA
+  deletes included, through an SSH tunnel to its API, which is on loopback, held to the host key NetBox
+  pins; every other server replicates. Ansible only creates zones, with NetBox's SOA
   (octoDNS would use PowerDNS's default), so a new zone needs the resolvers play before its first
   sync. A zone tagged `rfc2136` is its owner's - a cluster's `apps.<name>.k8s.<region>.sys`, a
   team's `<team>.int`, a site's `clients.<site>.home` - and `homelab dns` lists every other zone

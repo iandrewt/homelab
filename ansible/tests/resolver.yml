@@ -12,13 +12,13 @@
     zone: resolver.test
     service: [192.0.2.53, "2001:db8::53"]
     anycast: [192.0.2.1, "2001:db8::1"]
+    tunnel: "{{ ['ssh', '-i', ansible_ssh_private_key_file, '-p', ansible_port | string] + ansible_ssh_common_args.split() }}"
     health: /usr/libexec/homelab/dns-health 5300 {{ zone }} . 198.41.0.4 193.0.14.129
 
     host_firewall_rules:
       - { name: ssh, protocol: tcp, ports: [22], addresses: [], sources: { internet: true } }
       - { name: dns, protocol: udp, ports: [53], addresses: [], sources: { internet: true } }
       - { name: dns, protocol: tcp, ports: [53], addresses: [], sources: { internet: true } }
-      - { name: api, protocol: tcp, ports: [8443], addresses: [], sources: { internet: true } }
 
     frr_bgp_local_asn: 4200000010
     frr_bgp_peer_asn: 4200000000
@@ -36,9 +36,6 @@
     powerdns_resolver_anycast_v6: "{{ anycast[1] }}"
     powerdns_resolver_acl: [10.0.2.0/24]
     powerdns_resolver_api_key: test
-    powerdns_resolver_api_addresses: ["{{ service[0] }}"]
-    powerdns_resolver_api_port: 8443
-    powerdns_resolver_api_allow_from: [127.0.0.0/8, 192.0.2.0/24]
     powerdns_resolver_primary_host: build
     powerdns_resolver_primary_api_key: test
     # A secondary's primary is nowhere: it makes its zones, and serves nothing
@@ -113,12 +110,24 @@
           retries: 12
           delay: 5
 
-        - name: Its API answers over TLS, through HAProxy
-          ansible.builtin.uri:
-            url: https://{{ service[0] }}:8443/api/v1/servers/localhost
-            headers:
-              X-Api-Key: test
-            validate_certs: false
+        - name: Its API answers through a tunnel, as octoDNS reaches it
+          ansible.builtin.command:
+            argv: "{{ tunnel + ['-W', '[::1]:8081', ansible_user ~ '@' ~ ansible_host] }}"
+            stdin: "GET /api/v1/servers/localhost HTTP/1.0\r\nX-API-Key: test\r\n\r\n"
+          delegate_to: localhost
+          become: false
+          register: tunnelled
+          changed_when: false
+          failed_when: "'200 OK' not in tunnelled.stdout"
+
+        - name: Nothing else does
+          ansible.builtin.command:
+            argv: "{{ tunnel + ['-W', '127.0.0.1:5300', ansible_user ~ '@' ~ ansible_host] }}"
+          delegate_to: localhost
+          become: false
+          register: elsewhere
+          changed_when: false
+          failed_when: "'forwarding failed' not in elsewhere.stderr"
 
     - name: As a secondary with no primary, it holds its zone and withdraws the anycast addresses
       when: powerdns_resolver_role == 'secondary'

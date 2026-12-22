@@ -14,14 +14,6 @@
       string "None" in pdns.conf. It comes from inventory/onepassword.yml.
   when: powerdns_resolver_role == 'primary'
 
-- name: Assert the primary's API has somewhere to listen
-  ansible.builtin.assert:
-    that: powerdns_resolver_api_addresses | length > 0
-    fail_msg: >-
-      The primary's PowerDNS API Service names no addresses in NetBox; give it the server's
-      authoritative ones, which HAProxy serves it on.
-  when: powerdns_resolver_role == 'primary'
-
 - name: Assert a signed zone for the health check to validate
   ansible.builtin.assert:
     that: powerdns_resolver_health_internal | length > 0
@@ -78,7 +70,7 @@
 - name: Configure the authoritative server, and provision its zones
   ansible.builtin.import_tasks: pdns.yml
 
-- name: The API, over TLS
+- name: The way to its API
   ansible.builtin.import_tasks: api.yml
   when: powerdns_resolver_role == 'primary'
 

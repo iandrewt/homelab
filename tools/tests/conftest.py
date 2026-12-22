@@ -147,7 +147,7 @@ def snapshot() -> netbox.Snapshot:
         vlans=[
             vlan(10, "network"),
             vlan(210, "san", vnet="san"),
-            vlan(300, "servers", tags=["dns-api"], vnet="servers"),
+            vlan(300, "servers", tags=["nas-api"], vnet="servers"),
             vlan(81, "k8s-1", vnet="k8s-1"),
             vlan(300, "servers", group=OTHER),
         ],

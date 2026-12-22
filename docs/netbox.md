@@ -167,7 +167,6 @@ its NetBox name is where it is, which the repo never needs.
   FHRP group, for anycast - with an audience where the port needs other than its prefix's. An
   Ansible host's own firewall admits exactly these, so each port it serves needs one: SSH, and
   on a resolver DNS on its authoritative addresses as well as the recursor's.
-- The primary's `PowerDNS API` Service, on its authoritative addresses, which HAProxy serves.
 - On a certificate authority, a VM with the role `certificate-authority`: `ACME`, and `PKI`, which serves
   the roots' certificates and CRLs to whoever checks one. It carries the trust tag `acme-ca`, the audience of
   port 80 on whatever proves its name to it.
@@ -179,8 +178,6 @@ your own token, so the changelog says who trusted it):
 
 - `homelab pin ssh <host>`: its Ed25519 host key, in `ssh_host_key`, if your known_hosts already
   holds it or it has the fingerprint its console shows. Again after a rebuild.
-- `homelab pin dns-api --fingerprint <sha256>`: the certificate its API serves, in the Service's
-  `certificate`, with the fingerprint the resolvers play printed.
 
 ## Keeping it
 

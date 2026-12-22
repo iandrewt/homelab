@@ -1,7 +1,7 @@
 ---
-- name: Install PowerDNS, dnsdist and HAProxy, dig for the health check, and what makes the API's key
+- name: Install PowerDNS and dnsdist, and dig for the health check
   ansible.builtin.apt:
-    name: [pdns-server, pdns-backend-lmdb, pdns-recursor, dnsdist, haproxy, bind9-dnsutils, python3-cryptography]
+    name: [pdns-server, pdns-backend-lmdb, pdns-recursor, dnsdist, bind9-dnsutils]
     state: present
 
 - name: Make the health check's directory

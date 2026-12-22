@@ -70,9 +70,9 @@ def test_a_host_name_at_two_sites_is_two_hosts(snapshot):
     """A device's name is unique only within its site, so a Service joins its host by ID."""
     elsewhere = device("ratatoskr", "dns-resolver", OTHER, id=1)
     sites = loads(snapshot, devices=[*snapshot.devices, elsewhere],
-                  services=[service("PowerDNS API", elsewhere, [8081])])["sites"]
+                  services=[service("SSH", elsewhere, [22])])["sites"]
     assert "ratatoskr" not in sites[SITE]["services"]
-    assert "PowerDNS API" in sites[OTHER]["services"]["ratatoskr"]
+    assert "SSH" in sites[OTHER]["services"]["ratatoskr"]
 
 
 def _named(raw: dict, host: str) -> bool:
@@ -118,7 +118,7 @@ def test_a_vlan_only_network_has_no_gateway_and_may_have_no_ipv4(snapshot):
 def test_trust_collects_tagged_sub_pools_and_vlans_alike(snapshot):
     """A firewall rule names a tag; whatever carries it is trusted, VLAN or pod pool."""
     assert sources({"zones": [], "tags": ["proxmox-api"], "sites": []}, snapshot)["ipv4"] == ["10.0.132.0/27"]
-    found = sources({"zones": [], "tags": ["dns-api"], "sites": []}, snapshot)
+    found = sources({"zones": [], "tags": ["nas-api"], "sites": []}, snapshot)
     assert (found["ipv4"], found["ipv6"]) == (["10.0.30.0/24"], ["2001:db8:1:1300::/64"])
 
 

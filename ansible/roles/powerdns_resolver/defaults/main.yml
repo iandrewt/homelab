@@ -1,20 +1,15 @@
 ---
 powerdns_resolver_role: ~  # "primary" or "secondary"
 
-# Whether to install PowerDNS, dnsdist, HAProxy and the health check, which an image's extensions may carry instead
+# Whether to install PowerDNS, dnsdist and the health check, which an image's extensions may carry instead
 powerdns_resolver_install: true
 
 powerdns_resolver_lmdb_shards: 1
 
 powerdns_resolver_api_key: ~
 
-# Where HAProxy serves the primary's API over TLS, and to whom, as CIDRs
-powerdns_resolver_api_addresses: []
-powerdns_resolver_api_port: 8081
-powerdns_resolver_api_allow_from: []
-powerdns_resolver_api_certificate: /etc/haproxy/powerdns-api.pem
-# The PEM NetBox pins for it; the play says what to pin while it differs
-powerdns_resolver_api_pinned: ~
+# Who may tunnel to the primary's API, over SSH
+powerdns_resolver_api_user: debian
 
 powerdns_resolver_dnssec_validation: validate
 

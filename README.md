@@ -267,7 +267,7 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 
 **NetBox data**
 
-- [x] Tag the primary resolver `dns-primary`, and the VLANs that may reach its API `dns-api`
+- [x] Tag the primary resolver `dns-primary`
 
 **OpenTofu / Proxmox**
 
