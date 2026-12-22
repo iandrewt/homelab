@@ -18,4 +18,6 @@ proxmox_node_datasets:
   tank/network:
     quota: 200G
   tank/platform:
-    quota: 1200G
+    quota: 1150G
+  tank/security:
+    quota: 50G

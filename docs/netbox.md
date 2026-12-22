@@ -29,8 +29,10 @@ which one changed what, and its token can do only what its groups can:
 | `homelab` | `readers` | read-only | `NetBox API Token - Homelab`, in Network |
 | `ansible-network` | `readers` | read-only | `NetBox API Token - Ansible`, in Network |
 | `ansible-platform` | `readers` | read-only | `NetBox API Token - Ansible`, in Platform |
+| `ansible-security` | `readers` | read-only | `NetBox API Token - Ansible`, in Security |
 | `tofu-network` | `readers` | read-only | `NetBox API Token - Tofu`, in Network |
 | `tofu-platform` | `readers` | read-only | `NetBox API Token - Tofu`, in Platform |
+| `tofu-security` | `readers` | read-only | `NetBox API Token - Tofu`, in Security |
 | `schema` | `readers`, `schema` | write | `NetBox API Token - Schema`, in Network |
 
 `readers` may view every type but users, groups, permissions and tokens; `schema` may change
@@ -166,6 +168,9 @@ its NetBox name is where it is, which the repo never needs.
   Ansible host's own firewall admits exactly these, so each port it serves needs one: SSH, and
   on a resolver DNS on its authoritative addresses as well as the recursor's.
 - The primary's `PowerDNS API` Service, on its authoritative addresses, which HAProxy serves.
+- On a certificate authority, a VM with the role `certificate-authority`: `ACME`, and `PKI`, which serves
+  the roots' certificates and CRLs to whoever checks one. It carries the trust tag `acme-ca`, the audience of
+  port 80 on whatever proves its name to it.
 
 **Pins**
 

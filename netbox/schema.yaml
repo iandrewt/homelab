@@ -232,6 +232,14 @@ tags:
       - ipam.prefix
       - ipam.vlan
       - virtualization.virtualmachine
+  acme-ca:
+    name: ACME CA
+    description: Validates names over HTTP
+    object_types:
+      - dcim.device
+      - ipam.prefix
+      - ipam.vlan
+      - virtualization.virtualmachine
 custom_fields:
   origin:
     object_types:
@@ -411,6 +419,14 @@ service_templates:
     protocol: tcp
     ports:
       - 50000
+  ACME:
+    protocol: tcp
+    ports:
+      - 443
+  PKI:
+    protocol: tcp
+    ports:
+      - 80
 dns_views:
   _default_:
     description: ''
@@ -462,10 +478,16 @@ users:
   ansible-platform:
     groups:
       - readers
+  ansible-security:
+    groups:
+      - readers
   tofu-network:
     groups:
       - readers
   tofu-platform:
+    groups:
+      - readers
+  tofu-security:
     groups:
       - readers
   schema:

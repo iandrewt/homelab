@@ -80,6 +80,10 @@ tenants:
       retention:
         keep-weekly: 4
 
+  # No backup: the CA's key is in its vTPM, and a copy of either would be another CA
+  security:
+    vnets: [security]
+
   platform:
     vnets: [shared, shrdsan]
     mappings: [arc-a40]

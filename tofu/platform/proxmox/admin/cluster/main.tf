@@ -114,7 +114,7 @@ resource "proxmox_storage_directory" "this" {
 }
 
 locals {
-  # A storage marked `tenants` is one per tenant, on the tenant's own dataset
+  # A storage marked `tenants` is one per tenant, on the tenant's own dataset: backups', for those backed up
   storages = { for split in flatten([
     for id, s in local.cluster.storages : [
       for tenant in try(s.tenants, false) ? keys(local.cluster.tenants) : [""] : {
@@ -122,6 +122,7 @@ locals {
         s      = s
         suffix = tenant == "" ? "" : "/${tenant}"
       }
+      if tenant == "" || id != local.cluster.backup.storage || can(local.cluster.tenants[tenant].backup)
     ]
   ]) : split.id => split }
 }
