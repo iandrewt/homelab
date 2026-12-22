@@ -151,7 +151,7 @@ def register(verbs) -> None:
     )
     published.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
     _add_image(published)
-    publish.add_stage(published)
+    publish.add_stage(published, "asks for stable's too, to promote it with")
     published.set_defaults(run=_publish)
 
     promoted = subverbs.add_parser(
@@ -161,7 +161,7 @@ def register(verbs) -> None:
     promoted.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
     promoted.add_argument("version", help="a version canary has, e.g. 5.4.9-1")
     _add_image(promoted)
-    publish.add_stage(promoted)
+    publish.add_stage(promoted, "asks for nothing where the answer its release was given still holds")
     promoted.set_defaults(run=_promote)
 
     test = subverbs.add_parser(
@@ -441,6 +441,7 @@ def _publish(args) -> int:
         signing.keys(images, out, "release")
         publish.stage(channel(image, extension.name), out, "canary", sums,
                       {name: f"extensions/{extension.name}/{name}" for name in publish.names(sums)})
+        publish.stage_ahead(channel(image, extension.name), out, sums)
     return 0
 
 

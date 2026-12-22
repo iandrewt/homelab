@@ -65,7 +65,7 @@ jobs:
       kind: ${{ steps.plan.outputs.kind }}
       family: ${{ steps.plan.outputs.family }}
       # The environment a release signs in, and what it publishes to a channel, each a subject of every round;
-      # the sums' round has the GitHub release's besides
+      # the sums' round has each one's stable besides, for its promotion, and the GitHub release's
       signing: ${{ steps.plan.outputs.signing }}
       signed: ${{ steps.plan.outputs.signed }}
       subjects: ${{ steps.plan.outputs.subjects }}
@@ -183,7 +183,7 @@ jobs:
                                  "bakes": json.dumps(bakes), "locks": json.dumps(locks),
                                  "extensions": json.dumps(released), "roles": json.dumps(roles),
                                  "signed": json.dumps(signed), "signing": signing, "subjects": json.dumps(subjects),
-                                 "sums": json.dumps(subjects + ["release"] if kind else [])}.items():
+                                 "sums": json.dumps([*subjects, *(f"{s}.stable" for s in subjects), "release"] if kind else [])}.items():
                   out.write(f"{key}={value}\n")
 
   # Cached by what a bake is a function of, so a change to a family or target doesn't bake again
@@ -398,7 +398,7 @@ jobs:
           signed='{}'
           for request in "${requests[@]}"; do
             subject=${request#requests/}; subject=${subject%%/*}
-            [[ $subject =~ ^[a-z0-9-]{1,64}(\.[a-z0-9-]{1,64})?$ ]] || { echo "::error::a request for $subject"; exit 1; }
+            [[ $subject =~ ^[a-z0-9-]{1,64}(\.[a-z0-9-]{1,64}){0,2}$ ]] || { echo "::error::a request for $subject"; exit 1; }
             digests=$(jq -ce '.digests | select(type == "object" and length <= 16)
               | with_entries(select((.key | test("^[a-z0-9-]{1,32}$")) and (.value | test("^[0-9a-f]{64}$"))))' "$request")
             [ "$(jq length <<< "$digests")" = "$(jq '.digests | length' "$request")" ] ||
@@ -566,7 +566,8 @@ jobs:
             ~/.cache/homelab/images/${{ matrix.image }}/keys/tree/usr/lib/systemd/import-pubring.pgp
           retention-days: 1
 
-  # The channel's sums with the release added, read through the publish role and checked against the release key
+  # Canary's sums with the release added, and stable's as they'll be once it's promoted, read through the publish
+  # role and checked against the release key
   stage:
     name: ${{ matrix.extension || matrix.image }} staged for ${{ matrix.image }}'s canary
     needs: [plan, assembled, extension-assembled]
@@ -612,6 +613,18 @@ jobs:
       - env:
           ASKING: sums
         run: *reroot
+      - env:
+          ASKING: sums
+          IMAGE: ${{ matrix.image }}/stable
+          SUBJECT: ${{ matrix.subject }}.stable
+        run: *reroot
+      - run: mkdir -p ahead && mv "$HOME/.cache/homelab/images/$IMAGE/stable" "ahead/$SUBJECT"
+      # As long as a promotion's approval may wait
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: stable-${{ matrix.subject }}
+          path: ahead/
+          retention-days: 31
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: request-sums-${{ matrix.subject }}
@@ -669,14 +682,14 @@ jobs:
 
           for answered in json.loads(os.environ["EARLIER"]):
               for subject, signatures in answered.items():
-                  sums = pathlib.Path("requests", subject, "signing", "SHA256SUMS")
-                  published = {name: digest for digest, name in
-                               (line.split(maxsplit=1) for line in sums.read_text().splitlines())} if sums.exists() else {}
+                  # Canary's, and stable's once it's promoted
+                  published = [{name: digest for digest, name in (line.split(maxsplit=1) for line in sums.read_text().splitlines())}
+                               for sums in (pathlib.Path("requests", s, "signing", "SHA256SUMS") for s in (subject, f"{subject}.stable"))]
                   files = []
                   for f in sorted(pathlib.Path("payload", subject).rglob("*")):
                       if f.is_file():
                           files.append(data := f.read_bytes())
-                          if published.get(f.name) != hashlib.sha256(data).hexdigest():
+                          if any(sums.get(f.name) != hashlib.sha256(data).hexdigest() for sums in published):
                               sys.exit(f"::error::{subject}'s {f.name} isn't what its sums publish")
                   for name, value in signatures.items():
                       raw = base64.b64decode(value)
@@ -1084,34 +1097,44 @@ jobs:
             aws iam untag-role --role-name images-release --tag-keys activation-run activation-attempt ||
             echo "::warning::images-release may still be activated for this run: untag it as bootstrap"
 
-  # Once canary has served it: approving this deployment stages stable's sums, which the run's next activation
-  # signs. The jobs after are in the release environment, so the one approval covers them. Each subject is staged
-  # in turn, and kept under its name, since a family's extensions share an image's cache
+  # Once canary has served it: approving this deployment writes stable, by the sums signed with the release. Where
+  # stable has moved since, as when two releases wait and one's promoted, those would drop what it gained: they're
+  # staged again, and the broker asked. The jobs after are in the release environment, so the one approval covers
+  # them. Each subject is taken in turn, since a family's extensions share an image's cache
   promote:
-    needs: [plan, release]
+    needs: [plan, sign-sums, release]
     if: >-
       !cancelled() && !failure() && needs.release.result == 'success' && needs.plan.outputs.signed != '[]'
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment: ${{ needs.plan.outputs.kind == 'extension' && 'extension-promote' || 'image-promote' }}
     permissions:
       contents: read
       id-token: write
     env:
       RELEASED: ${{ needs.plan.outputs.signed }}
-      STAGE: "yes"
+      SIGNED: ${{ needs.sign-sums.outputs.signatures }}
+    outputs:
+      moved: ${{ steps.promote.outputs.moved }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: stable-*
+          path: ahead
+          merge-multiple: true
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
           aws-profile: images-publish
-      - run: &promoted |
+      - id: promote
+        run: |
           set -euo pipefail
+          moved='[]'
           mapfile -t entries < <(jq -c '.[]' <<< "$RELEASED")
           for entry in "${entries[@]}"; do
             image=$(jq -r .image <<< "$entry")
@@ -1119,50 +1142,45 @@ jobs:
             version=$(jq -r .version <<< "$entry")
             subject=$(jq -r .subject <<< "$entry")
             cache=$HOME/.cache/homelab/images/$image
-            if [ -z "${STAGE:-}" ]; then
-              rm -rf "$cache/signing" "$cache/keys"
-              mkdir -p "$cache"
-              cp -R "promoted/$subject/signing" "promoted/$subject/keys" "$cache/"
-              jq -e --arg subject "$subject" '.[$subject]' <<< "$SIGNED" > "$cache/signing/signatures-sums.json"
-            fi
-            if [ -n "$extension" ]; then
-              uv run homelab image extension promote "$extension" "$version" --image "$image" ${STAGE:+--stage}
+            verb=(image promote "$image" "$version")
+            if [ -n "$extension" ]; then verb=(image extension promote "$extension" "$version" --image "$image"); fi
+            rm -rf "$cache/signing" "$cache/keys"
+            mkdir -p "$cache"
+            cp -R "ahead/$subject/signing" "ahead/$subject/keys" "$cache/"
+            jq -e --arg subject "$subject.stable" '.[$subject]' <<< "$SIGNED" > "$cache/signing/signatures-sums.json"
+            uv run homelab "${verb[@]}" --stage
+            if [ -f "$cache/signing/signatures-sums.json" ]; then
+              uv run homelab "${verb[@]}"
             else
-              uv run homelab image promote "$image" "$version" ${STAGE:+--stage}
-            fi
-            if [ -n "${STAGE:-}" ]; then
               mkdir -p "promoted/$subject"
               mv "$cache/signing" "$cache/keys" "promoted/$subject/"
+              moved=$(jq -c --argjson entry "$entry" '. + [$entry]' <<< "$moved")
             fi
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: promote-request
-          path: |
-            promoted/*/signing/request-sums.json
-            promoted/*/signing/SHA256SUMS
-          retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+          echo "moved=$moved" >> "$GITHUB_OUTPUT"
+      - if: steps.promote.outputs.moved != '[]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: promoted
           path: promoted/
           retention-days: 1
       # The promotion's own request, so what you approve says so: promote-sign only waits for it
       - name: approval
+        if: steps.promote.outputs.moved != '[]'
         env:
           WAIT: "false"
         run: *activation
 
   promote-sign:
     needs: [plan, promote]
-    if: ${{ !cancelled() && !failure() && needs.promote.result == 'success' }}
+    if: ${{ !cancelled() && !failure() && needs.promote.result == 'success' && needs.promote.outputs.moved != '[]' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     environment: ${{ needs.plan.outputs.signing }}
     permissions:
       id-token: write
     env:
-      SUBJECTS: ${{ needs.plan.outputs.subjects }}
+      SUBJECTS: ${{ toJSON(fromJSON(needs.promote.outputs.moved).*.subject) }}
     outputs:
       signatures: ${{ steps.sign.outputs.signatures }}
     steps:
@@ -1172,7 +1190,7 @@ jobs:
         run: *activation
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: promote-request
+          name: promoted
           path: requests
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
         with:
@@ -1184,10 +1202,12 @@ jobs:
         if: always()
         run: *deactivation
 
-  # Stable written, the GitHub release is no longer a pre-release
+  # Where stable had moved, written now it's signed again; then the GitHub release is no longer a pre-release
   promote-publish:
-    needs: [plan, promote-sign]
-    if: ${{ !cancelled() && !failure() && needs.promote-sign.result == 'success' }}
+    needs: [plan, promote, promote-sign]
+    if: >-
+      !cancelled() && !failure() && needs.promote.result == 'success' &&
+      (needs.promote-sign.result == 'success' || needs.promote.outputs.moved == '[]')
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     environment: ${{ needs.plan.outputs.signing }}
@@ -1195,22 +1215,42 @@ jobs:
       contents: write
       id-token: write
     env:
-      RELEASED: ${{ needs.plan.outputs.signed }}
+      MOVED: ${{ needs.promote.outputs.moved }}
       SIGNED: ${{ needs.promote-sign.outputs.signatures }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - if: env.MOVED != '[]'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - if: env.MOVED != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: promoted
           path: promoted
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - if: env.MOVED != '[]'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
           aws-profile: images-publish
-      - run: *promoted
+      - if: env.MOVED != '[]'
+        run: |
+          set -euo pipefail
+          mapfile -t entries < <(jq -c '.[]' <<< "$MOVED")
+          for entry in "${entries[@]}"; do
+            image=$(jq -r .image <<< "$entry")
+            extension=$(jq -r '.extension // ""' <<< "$entry")
+            version=$(jq -r .version <<< "$entry")
+            subject=$(jq -r .subject <<< "$entry")
+            cache=$HOME/.cache/homelab/images/$image
+            verb=(image promote "$image" "$version")
+            if [ -n "$extension" ]; then verb=(image extension promote "$extension" "$version" --image "$image"); fi
+            rm -rf "$cache/signing" "$cache/keys"
+            mkdir -p "$cache"
+            cp -R "promoted/$subject/signing" "promoted/$subject/keys" "$cache/"
+            jq -e --arg subject "$subject" '.[$subject]' <<< "$SIGNED" > "$cache/signing/signatures-sums.json"
+            uv run homelab "${verb[@]}"
+          done
       - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease=false

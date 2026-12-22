@@ -1,5 +1,8 @@
+import json
+
 import pytest
 from homelab.bootstrap.shell import BootstrapError
+from homelab.image import publish, signing
 from homelab.image.publish import image_channel, merge
 
 IMAGE = "ymir-amd64-vm"
@@ -22,3 +25,25 @@ def test_a_channel_holds_releases_alone():
         merge("", sums("dev"), image_channel(IMAGE))
     with pytest.raises(BootstrapError):
         merge(f"{'0' * 64}  debian-13-amd64-vm_2026.11.1.efi\n", sums("2026.11.2"), image_channel(IMAGE))
+
+
+def test_a_promotion_keeps_what_its_release_signed_only_while_stable_is_as_it_was(tmp_path, monkeypatch):
+    """Two releases can wait at once: the second's stable, signed before the first was promoted, would drop it"""
+    rings = {"canary": sums("2026.11.1", "2026.11.2"), "stable": ""}
+    monkeypatch.setenv("IMAGES_BUCKET", "updates")
+    monkeypatch.setattr(publish, "_read", lambda uri: rings[uri.split("/")[-2]])
+    monkeypatch.setattr(publish, "_signed", lambda out, prefix: rings[prefix.rpartition("/")[2]])
+    monkeypatch.setattr(signing, "request", lambda out, number, digests, body: (out / signing.WORK / "SHA256SUMS").write_bytes(body))
+    (tmp_path / signing.KEYS).mkdir()
+    publish.stage_ahead(image_channel(IMAGE), tmp_path, sums("2026.11.2"))
+    ahead = tmp_path / publish.AHEAD
+    answer = ahead / signing.WORK / publish.ANSWER
+    answer.write_text(json.dumps({}))
+
+    publish.promote(image_channel(IMAGE), "2026.11.2", ahead)
+    assert answer.exists()
+
+    rings["stable"] = sums("2026.11.1")
+    publish.promote(image_channel(IMAGE), "2026.11.2", ahead)
+    assert not answer.exists()
+    assert (ahead / signing.WORK / "SHA256SUMS").read_text() == sums("2026.11.1", "2026.11.2")

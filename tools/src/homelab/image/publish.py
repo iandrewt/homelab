@@ -4,7 +4,8 @@ a version from canary to stable; each channel keeps its newest versions.
 
 Each is two steps around a signature: `--stage` checks what the channel's sums hold now against the release key's
 keyring and asks for the sums with the release's added to be signed (`signing.py`); then, with the answer, the
-signature's checked, the channel's sums must be as they were staged, and the files go up before the sums."""
+signature's checked, the channel's sums must be as they were staged, and the files go up before the sums.
+A release stages stable with canary, so promoting it is already signed for, unless stable has moved since."""
 
 import hashlib
 import json
@@ -26,6 +27,9 @@ KEEP = 5
 # Platform's role, which writes the bucket; the release key signs elsewhere, in a job of its own
 PROFILE = "images-publish"
 STAGED = "channel.json"
+ANSWER = "signatures-sums.json"
+# Under a build's directory, stable as it'll be once the release is promoted
+AHEAD = "stable"
 # Where a GitHub release's sums are signed, as a request's subject: no image's name
 RELEASE = builder.CACHE / "release"
 
@@ -37,7 +41,7 @@ def register(verbs) -> None:
         f"keeping its newest {KEEP} versions. The bucket is IMAGES_BUCKET, written as AWS profile {PROFILE}.",
     )
     publish.add_argument("image", help="an image-based image in images/images.toml, e.g. ymir-amd64-vm")
-    add_stage(publish)
+    add_stage(publish, f"asks for stable's too, in {AHEAD}/{signing.WORK}/, to promote it with")
     publish.set_defaults(run=_publish)
 
     promote = verbs.add_parser(
@@ -47,7 +51,7 @@ def register(verbs) -> None:
     )
     promote.add_argument("image", help="an image-based image in images/images.toml, e.g. ymir-amd64-vm")
     promote.add_argument("version", help="a version canary has, e.g. 2026.11.2")
-    add_stage(promote)
+    add_stage(promote, "asks for nothing where the answer its release was given still holds")
     promote.set_defaults(run=_promote)
 
     sums = verbs.add_parser(
@@ -61,11 +65,11 @@ def register(verbs) -> None:
     sums.set_defaults(run=_release_sums)
 
 
-def add_stage(parser) -> None:
+def add_stage(parser, also: str) -> None:
     parser.add_argument("--stage", action="store_true",
                         help="check the channel and ask for its new sums to be signed, in "
                         f"{builder.CACHE}/<image>/signing/request-sums.json; without it, publish with the answer, "
-                        "signatures-sums.json")
+                        f"{ANSWER}. It {also}")
 
 
 @dataclass(frozen=True)
@@ -127,6 +131,7 @@ def _publish(args) -> int:
         sums += f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {disk}\n"
     signing.keys(images, out, "release")
     stage(image_channel(image.name), out, "canary", sums, files)
+    stage_ahead(image_channel(image.name), out, sums)
     return 0
 
 
@@ -175,14 +180,39 @@ def stage(channel: Channel, out: Path, ring: str, sums: str, sources: dict[str, 
         f"{out / signing.WORK / 'request-sums.json'}")
 
 
+def stage_ahead(channel: Channel, out: Path, sums: str) -> None:
+    """Stages stable with what's going to canary, so one signing covers both."""
+    shutil.copytree(out / signing.KEYS, out / AHEAD / signing.KEYS, dirs_exist_ok=True)
+    stage(channel, out / AHEAD, "stable", sums, _from_canary(channel, sums))
+
+
+def _from_canary(channel: Channel, sums: str) -> dict[str, str]:
+    return {name: f"s3://{_bucket()}/{channel.prefix}/canary/{name}" for name in names(sums)}
+
+
 def promote(channel: Channel, version: str, out: Path) -> None:
-    """Stages a version canary holds for stable."""
-    canary = f"s3://{_bucket()}/{channel.prefix}/canary"
-    sums = "".join(f"{line}\n" for line in _signed(out, canary).splitlines()
+    """Stages a version canary holds for stable, unless its release did and stable hasn't moved since."""
+    sums = "".join(f"{line}\n" for line in _signed(out, f"s3://{_bucket()}/{channel.prefix}/canary").splitlines()
                    if line.strip() and channel.version_of(line.split(maxsplit=1)[1]) == version)
     if not sums:
         raise BootstrapError(f"{channel.prefix}'s canary has no {version}")
-    stage(channel, out, "stable", sums, {name: f"{canary}/{name}" for name in names(sums)})
+    if _holds(channel, out, sums):
+        say(f"{channel.prefix}'s stable was signed with {version}'s release")
+        return
+    (out / signing.WORK / ANSWER).unlink(missing_ok=True)
+    stage(channel, out, "stable", sums, _from_canary(channel, sums))
+
+
+def _holds(channel: Channel, out: Path, sums: str) -> bool:
+    work = out / signing.WORK
+    if not (work / ANSWER).is_file():
+        return False
+    staged, merged = json.loads((work / STAGED).read_text()), (work / "SHA256SUMS").read_text()
+    prefix = f"s3://{_bucket()}/{channel.prefix}/stable"
+    # Already written, it's a re-run's, which finishes what the one before began
+    return (staged["prefix"] == prefix and staged["sources"] == _from_canary(channel, sums)
+            and set(sums.splitlines()) <= set(merged.splitlines())
+            and _read(f"{prefix}/SHA256SUMS") in (staged["old"], merged))
 
 
 def finish(out: Path) -> None:
@@ -195,7 +225,8 @@ def finish(out: Path) -> None:
         (work / "SHA256SUMS").write_bytes((out / signing.WORK / "SHA256SUMS").read_bytes())
         (work / "SHA256SUMS.gpg").write_bytes(signing.sums_signature(out, "sums"))
         _verify(out, work / "SHA256SUMS", work / "SHA256SUMS.gpg")
-        if _read(f"{prefix}/SHA256SUMS") != staged["old"]:
+        # Or as they'd be written, from a run that failed after
+        if _read(f"{prefix}/SHA256SUMS") not in (staged["old"], (work / "SHA256SUMS").read_text()):
             raise BootstrapError(f"{prefix}'s sums changed since they were staged: stage it again")
         say(f"publishing to {prefix}")
         for name, source in staged["sources"].items():

@@ -73,13 +73,13 @@ checks first: it builds and tests every image of the family at that commit, all 
 one GitHub release with their package manifests and `SHA256SUMS`, every file it names carrying the workflow's
 build provenance (`actions/attest`; `docs/images.md` says how to check one), and the sums signed by the release
 key, a mutable family's included, so every release was approved. A request's subject is what it's for: an image,
-an extension over one (`<image>.<extension>`), or `release`, the GitHub release's sums; each sign job signs exactly
+an extension over one (`<image>.<extension>`), either's stable (`<subject>.stable`), or `release`, the GitHub release's sums; each sign job signs exactly
 the plan's subjects, and a job's requests go up re-rooted under theirs, since a family's extensions share an image's
 cache. An image-based one is signed by the release key,
 `alias/images` in KMS, which only `images-release` may sign with: from `image-release`, or
 `extension-release` for an extension, once the broker tags it with the run's attempt, which its boundary
 checks: the first signing job of an attempt asks it, mailing you a page whose statement your YubiKey signs
-(`docs/approvals.md`), the promotion's own from `promote`, and `homelab activate <run>` still does it by hand.
+(`docs/approvals.md`), and `homelab activate <run>` still does it by hand.
 Each signing job waits for it before it takes credentials, and `deactivate` removes the tags
 once they've all ended. **What signs only signs**: a build (`--sign release`) leaves `request-<n>.json`, the
 digests each signature covers; a sign job, inline bash in `images.yml`, checks it with `jq` and signs each by
@@ -96,12 +96,13 @@ nothing that isn't published. Its release publishes its update files and its dis
 of the update bucket (`homelab image publish`), which a site's image library pins from `stable`,
 behind CloudFront on the Free flat-rate plan, whose WAF admits every site's public aggregates from NetBox.
 **Promoting to `stable` is the release run's last job**, in `image-promote` or `extension-promote`: you
-approve its deployment once canary has served, then activate the run again, since stable's sums are
-signed again, and its sign job removes it as it ends. The key, role, bucket and update URL are `images.yml`'s constants, and a release ships the
+approve its deployment once canary has served, and it writes stable by the sums `sign-sums` signed with canary's
+(subject `<subject>.stable`, kept 31 days as the artifact `stable-<subject>`), so a release takes one touch. Only where stable has moved
+since does `promote` stage it again and ask the broker, since those sums would drop what it gained. The key, role, bucket and update URL are `images.yml`'s constants, and a release ships the
 keyring its updates are checked by, `updates.pgp`. Each channel keeps five versions, its `SHA256SUMS`
 checked against the release key before anything's added. **An extension is released alike**, by
 `extension/<family>/<YYYY.MM.N>`, every extension over the family whose locked version no extension release
 on GitHub has an asset for (`<extension>-<version>-<image>.raw`), each at that version, tested on the family's
 newest release, into `<image>/extensions/<extension>/{canary,stable}/`; one approval releases the set, and one
 promotes it. **A release on GitHub is a pre-release while a channel holds it in canary**, a release once
-`promote-publish` writes stable, and never Latest, which the repository's families and the broker would share.
+stable has it, and never Latest, which the repository's families and the broker would share.
