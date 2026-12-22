@@ -1,0 +1,4 @@
+enable getty@.service
+enable pcscd.socket
+enable pki.mount
+disable *

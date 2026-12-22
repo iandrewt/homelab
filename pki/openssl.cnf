@@ -1,0 +1,72 @@
+# What each certificate of the private CA says. ceremony.sh names the root it's signing with as ROOT
+openssl_conf = init
+
+[init]
+providers = providers
+
+[providers]
+default = default_provider
+pkcs11 = pkcs11_provider
+
+[default_provider]
+activate = 1
+
+[pkcs11_provider]
+pkcs11-module-path = ${ENV::PKCS11_MODULE}
+# A module may crash as the provider closes it, once everything is signed
+pkcs11-module-quirks = no-deinit
+activate = 1
+
+[req]
+distinguished_name = name
+[name]
+
+# A root's names can never change, so it permits what an intermediate may ever need: our domains, private addresses
+[root]
+basicConstraints = critical, CA:true
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+nameConstraints = critical, @root_names
+
+[root_names]
+permitted;DNS.0 = titmuss.zone
+permitted;DNS.1 = titmuss.house
+permitted;DNS.2 = titmuss.au
+permitted;IP.0 = 10.0.0.0/255.0.0.0
+permitted;IP.1 = 172.16.0.0/255.240.0.0
+permitted;IP.2 = 192.168.0.0/255.255.0.0
+permitted;IP.3 = fc00:0:0:0:0:0:0:0/fe00:0:0:0:0:0:0:0
+
+[hosts]
+basicConstraints = critical, CA:true, pathlen:0
+keyUsage = critical, keyCertSign, cRLSign
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+nameConstraints = critical, @hosts_names
+authorityInfoAccess = caIssuers;URI:http://pki.titmuss.zone/root-${ENV::ROOT}.crt
+crlDistributionPoints = URI:http://pki.titmuss.zone/root-${ENV::ROOT}.crl
+
+# A kind of name with no constraint is unlimited, and a URI or an email can only be limited by permitting one
+[hosts_names]
+permitted;DNS.0 = infra.titmuss.zone
+permitted;DNS.1 = sys.titmuss.zone
+permitted;DNS.2 = home.titmuss.zone
+permitted;DNS.3 = int.titmuss.zone
+permitted;URI.0 = none.invalid
+permitted;email.0 = none.invalid
+excluded;IP.0 = 0.0.0.0/0.0.0.0
+excluded;IP.1 = 0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0
+
+[ca]
+default_ca = crl
+
+[crl]
+database = root-${ENV::ROOT}.index
+crlnumber = root-${ENV::ROOT}.crlnumber
+default_md = sha384
+unique_subject = no
+crl_extensions = crl_extensions
+
+[crl_extensions]
+authorityKeyIdentifier = keyid:always

@@ -1,0 +1,12 @@
+[Unit]
+Description=The stick the ceremony's files are on, labelled PKI
+
+[Mount]
+What=/dev/disk/by-label/PKI
+Where=/pki
+Type=vfat
+# Each signature is on the stick once it's made
+Options=sync,noatime
+
+[Install]
+WantedBy=dev-disk-by\x2dlabel-PKI.device
