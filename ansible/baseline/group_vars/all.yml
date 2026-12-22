@@ -1,0 +1,5 @@
+---
+# The private CA's: every root in pki/, by its file's name
+host_trusted_roots: >-
+  {{ dict(query('fileglob', inventory_dir ~ '/../../../pki/root-?.crt') | sort | map('basename') | map('splitext') | map('first')
+          | zip(query('file', *(query('fileglob', inventory_dir ~ '/../../../pki/root-?.crt') | sort)))) }}

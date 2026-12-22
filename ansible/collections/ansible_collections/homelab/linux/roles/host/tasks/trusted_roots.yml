@@ -1,0 +1,32 @@
+---
+- name: The OS's trust store
+  ansible.builtin.package:
+    name: ca-certificates
+    state: present
+  when: host_trusted_roots | length > 0
+
+- name: Trust each root
+  ansible.builtin.copy:
+    content: "{{ item.value }}"
+    dest: "{{ host_trusted_roots_dir }}/homelab-{{ item.key }}.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ host_trusted_roots | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Update the trust store
+
+- name: Find every root trusted before
+  ansible.builtin.find:
+    paths: "{{ host_trusted_roots_dir }}"
+    patterns: homelab-*.crt
+  register: host_trusted_roots_found
+
+- name: Stop trusting any other
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ host_trusted_roots_found.files | map(attribute='path') | sort }}"
+  when: item | basename | regex_replace('^homelab-|[.]crt$', '') not in host_trusted_roots
+  notify: Update the trust store

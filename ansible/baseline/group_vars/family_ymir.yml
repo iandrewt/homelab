@@ -14,3 +14,6 @@ powerdns_resolver_install: false
 
 # Its uplink is networkd's own default, which a host's netplan for it replaces
 frr_bgp_uplink_dhcp: true
+
+# Its image's to trust: its store is in /usr
+host_trusted_roots: {}

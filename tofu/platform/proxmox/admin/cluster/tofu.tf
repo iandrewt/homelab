@@ -81,7 +81,7 @@ module "netbox" {
   source = "../../../../modules/netbox-site"
 
   site_slug  = local.cluster.site
-  trust_tags = ["proxmox-api"]
+  trust_tags = ["proxmox-api", "acme-ca"]
   # The nodes' management network states who may manage them
   destinations = { management = split("/", one(data.netbox_ip_addresses.management.ip_addresses).ip_address)[0] }
 }

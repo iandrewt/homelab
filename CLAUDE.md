@@ -228,7 +228,8 @@ change touches what they read, and builds no image for a change only they and th
 
 **`step_ca` is a CA whose key its TPM holds**, run twice around a ceremony: the first run makes the key and
 its request, which `ansible/security` brings back to `pki/`, and the next, given what the roots signed there,
-serves. `pki_publish` serves the roots' certificates and CRLs over plain HTTP beside it, at `pki.titmuss.zone`. step-ca permits a name either its root
+serves. **Whatever trusts it takes every root in `pki/`**: `homelab.linux.host` puts them in a mutable host's store
+(`host_trusted_roots`) and takes out any that's gone; a ymir host's are its image's to add. `pki_publish` serves the roots' certificates and CRLs over plain HTTP beside it, at `pki.titmuss.zone`. step-ca permits a name either its root
 or its intermediate does, so the certificate template refuses what the intermediate doesn't.
 
 `.claude/rules/images.md` holds how images and their extensions are built, released and
@@ -239,7 +240,8 @@ firewall, storage definitions, access and guests are tofu's; the node's interfac
 apt and ZFS are Ansible's, since Proxmox's API makes no dataset. Ansible never reads a cluster
 file: a split storage's tenants are stated on both sides (its `tenants` in the cluster file, a
 dataset with a quota each in `proxmox_node_datasets`), and a missing one leaves the storage
-inactive. The SDN zone is the nodes' tagged bridge in NetBox, its name and MTU the same on every
+inactive. A node's certificate is ordered by `admin/root`, from the cell's `acme_directory`, and renewed by the node.
+The SDN zone is the nodes' tagged bridge in NetBox, its name and MTU the same on every
 node or the cluster layer fails. SDN owns `<bridge>.<vid>` for every VNet, so a node joins a
 VNet with an address on the VNet's bridge, and a host-only VLAN with a subinterface.
 

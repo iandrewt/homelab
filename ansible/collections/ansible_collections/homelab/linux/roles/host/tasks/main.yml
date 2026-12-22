@@ -14,3 +14,7 @@
 - name: Service accounts
   ansible.builtin.import_tasks: service_accounts.yml
   tags: [service_accounts]
+
+- name: Trusted roots
+  ansible.builtin.import_tasks: trusted_roots.yml
+  tags: [trusted_roots]

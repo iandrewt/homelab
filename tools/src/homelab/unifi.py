@@ -461,11 +461,14 @@ def vpn(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
 
 
 def ca(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
-    """35 and 36: who may ask the private CA for a certificate, and who may fetch the roots and CRLs."""
+    """35 to 37: who may ask the private CA for a certificate, who may fetch the roots and CRLs, and where it
+    checks who asked."""
     def to(port: int) -> dict:
         return side(c, "Workloads", networks=["Security"], port=ports(port))
 
     return [
         *(policy(c, "Allow ACME", "ALLOW", side(c, z), to(443), scope("TCP")) for z in ("Infrastructure", "Workloads")),
         *(policy(c, "Allow PKI", "ALLOW", side(c, z), to(80), scope("TCP")) for z in RESOLVING),
+        policy(c, "Allow ACME Challenge", "ALLOW", side(c, "Workloads", networks=["Security"]),
+               side(c, "Infrastructure", networks=["Infrastructure"], port=ports(80)), scope("TCP")),
     ]

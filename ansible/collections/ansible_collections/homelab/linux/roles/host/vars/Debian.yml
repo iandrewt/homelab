@@ -1,2 +1,4 @@
 ---
 host_os_upgrade_timer: apt-daily-upgrade.timer
+host_trusted_roots_dir: /usr/local/share/ca-certificates
+host_trusted_roots_update: update-ca-certificates

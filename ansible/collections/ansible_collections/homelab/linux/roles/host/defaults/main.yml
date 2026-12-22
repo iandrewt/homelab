@@ -12,3 +12,7 @@ host_upgrade_check_timeout: 300
 
 # Machine accounts: {name, ssh_key, comment?, shell?, sudo_commands?, directories?}.
 host_service_accounts: []
+
+# Certificate authorities the host trusts beside its OS's, each one's PEM by a name for its file. One no longer
+# here is no longer trusted
+host_trusted_roots: {}

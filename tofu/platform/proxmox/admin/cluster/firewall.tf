@@ -41,6 +41,18 @@ resource "proxmox_virtual_environment_firewall_ipset" "api" {
   }
 }
 
+resource "proxmox_virtual_environment_firewall_ipset" "acme_ca" {
+  name    = "acme-ca"
+  comment = "The CA, which checks a node's names on port 80. Managed by OpenTofu."
+
+  dynamic "cidr" {
+    for_each = module.netbox.trusted["acme-ca"]
+    content {
+      name = cidr.value
+    }
+  }
+}
+
 # Proxmox admits cluster traffic from it, and guesses it from the node's own address unless told
 resource "proxmox_virtual_environment_firewall_alias" "local_network" {
   name    = "local_network"
@@ -55,6 +67,17 @@ resource "proxmox_virtual_environment_firewall_rules" "cluster" {
     action  = "ACCEPT"
     source  = "+dc/${proxmox_virtual_environment_firewall_ipset.api.name}"
     dport   = "8006"
+    proto   = "tcp"
+    log     = "nolog"
+  }
+
+  # Nothing listens there but Proxmox's own ACME client, while it orders
+  rule {
+    comment = "ACME challenge"
+    type    = "in"
+    action  = "ACCEPT"
+    source  = "+dc/${proxmox_virtual_environment_firewall_ipset.acme_ca.name}"
+    dport   = "80"
     proto   = "tcp"
     log     = "nolog"
   }

@@ -8,3 +8,7 @@
 - name: Reload units
   ansible.builtin.systemd_service:
     daemon_reload: true
+
+- name: Update the trust store
+  ansible.builtin.command: "{{ host_trusted_roots_update }}"
+  changed_when: true

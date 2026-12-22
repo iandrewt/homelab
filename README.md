@@ -221,6 +221,12 @@ tofu -chdir=tofu/network/dns workspace select alfheim
 tofu -chdir=tofu/network/dns plan
 ```
 
+The provider checks Proxmox's certificate by your own trust store, so that needs the private CA's roots. On Arch:
+
+```
+sudo trust anchor --store pki/root-a.crt
+```
+
 The `root` layer is the exception: it authenticates as `root@pam` with the install
 password from `PROXMOX_VE_PASSWORD` rather than a token, so there is no bootstrap token
 to create by hand.

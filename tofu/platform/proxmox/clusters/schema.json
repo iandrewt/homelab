@@ -368,6 +368,11 @@
     "insecure": {
       "description": "Skip verifying the nodes' certificates: true until the private CA issues them.",
       "type": "boolean"
+    },
+    "acme_directory": {
+      "description": "The ACME directory the nodes order their certificates from. A cell that hosts the CA itself leaves it out until that runs.",
+      "type": "string",
+      "format": "uri"
     }
   }
 }

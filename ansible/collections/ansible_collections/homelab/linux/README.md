@@ -9,7 +9,7 @@ differs; a family without one fails.
 | `sshd` | key-only sshd, and any options a host adds |
 | `cloud_init` | which datasources a seed may come from |
 | `guest_agent` | the QEMU guest agent, allowing only what a Proxmox node calls |
-| `host` | what's true of one host: when it upgrades, its service accounts |
+| `host` | what's true of one host: when it upgrades, its service accounts, the roots it trusts |
 | `host_firewall` | nftables from a list of rules, rolled back unless Ansible can still connect |
 
 Families: Debian, RedHat. [`tests/linux.yml`](tests/linux.yml) applies every role to a systemd

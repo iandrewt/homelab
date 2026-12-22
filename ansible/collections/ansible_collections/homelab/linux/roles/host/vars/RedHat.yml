@@ -1,2 +1,4 @@
 ---
 host_os_upgrade_timer: dnf-automatic.timer
+host_trusted_roots_dir: /etc/pki/ca-trust/source/anchors
+host_trusted_roots_update: update-ca-trust
