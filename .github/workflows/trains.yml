@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  # A train's index alone, which needs no tree: whether any package the lock holds of it is another version there
+  # Each train's index alone, which needs no tree: whether apt would take another version of any package the lock
+  # holds, by the build's own sources, keys and pins
   check:
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -24,34 +25,41 @@ jobs:
       - id: check
         shell: python3 {0}
         run: |
-          import datetime, os, pathlib, subprocess, tomllib, urllib.request
+          import datetime, os, pathlib, re, subprocess, tempfile, tomllib
 
-          catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
-          extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
-          lock = tomllib.loads(pathlib.Path("images/extensions.lock").read_text())
+          images = pathlib.Path("images").resolve()
+          catalog = tomllib.loads((images / "images.toml").read_text())
+          extensions = tomllib.loads((images / "extensions.toml").read_text())
+          lock = tomllib.loads((images / "extensions.lock").read_text())
           debian = {"x86-64": "amd64", "arm64": "arm64"}
+          for vendor in (images / "vendors").iterdir():
+              subprocess.run(["sudo", "cp", "-r", f"{vendor}/.", "/"], check=True)
 
-          def stanzas(path):
-              for stanza in path.read_text().strip().split("\n\n"):
-                  yield dict(line.split(": ", 1) for line in stanza.splitlines())
+          def candidates(etc, architecture, packages):
+              with tempfile.TemporaryDirectory() as work:
+                  options = [f"Dir::State={work}", "Dir::State::status=/dev/null", f"Dir::Cache={work}",
+                             "Dir::Etc::SourceList=/dev/null", f"Dir::Etc::SourceParts={etc}/sources.list.d",
+                             "Dir::Etc::Preferences=/dev/null", f"Dir::Etc::PreferencesParts={etc}/preferences.d",
+                             f"APT::Architecture={architecture}", f"APT::Architectures::={architecture}",
+                             "APT::Update::Error-Mode=any"]
+                  options = [a for option in options for a in ("-o", option)]
+                  subprocess.run(["apt-get", "-qq", *options, "update"], check=True)
+                  policy = subprocess.run(["apt-cache", *options, "policy", *packages], check=True,
+                                          capture_output=True, text=True).stdout
+              return dict(re.findall(r"^(\S+):\n.*\n  Candidate: (?!\(none\))(\S+)", policy, re.MULTILINE))
 
           moved = []
           for name, entry in extensions.items():
-              sources = pathlib.Path(f"images/mkosi.profiles/{name}/sandbox/etc/apt/sources.list.d")
-              for image in entry["images"]:
-                  locked = dict(line.split("=", 1) for line in lock[name][image]["packages"])
-                  for path in sorted(sources.glob("*.sources")):
-                      for source in stanzas(path):
-                          for suite in source["Suites"].split():
-                              for component in source["Components"].split():
-                                  url = (f"{source['URIs']}/dists/{suite}/{component}/"
-                                         f"binary-{debian[catalog[image]['architecture']]}/Packages")
-                                  index = urllib.request.urlopen(url, timeout=30).read().decode()
-                                  for package in index.split("\n\n"):
-                                      fields = dict(l.split(": ", 1) for l in package.splitlines() if ": " in l and l[0] != " ")
-                                      if fields.get("Package") in locked and fields["Version"] != locked[fields["Package"]]:
-                                          print(f"{name} over {image}: {fields['Package']} {locked[fields['Package']]} -> {fields['Version']}")
-                                          moved.append(name)
+              etc = images / "mkosi.profiles" / name / "sandbox/etc/apt"
+              for image in entry["images"] if etc.exists() else []:
+                  locked = dict(line.split(" ")[0].split("=", 1) for line in lock[name][image]["packages"])
+                  offered = candidates(etc, debian[catalog[image]["architecture"]], locked)
+                  if not offered:
+                      raise SystemExit(f"::error::{name}'s train has none of its packages")
+                  for package, version in offered.items():
+                      if version != locked[package]:
+                          print(f"{name} over {image}: {package} {locked[package]} -> {version}")
+                          moved.append(name)
           branch = f"extensions/{datetime.datetime.now(datetime.UTC):%Y%m%d}"
           if moved and subprocess.run(["git", "ls-remote", "--exit-code", "--heads", "origin", branch],
                                       capture_output=True).returncode == 0:

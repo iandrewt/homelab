@@ -41,8 +41,8 @@ console, as the extension test does with each extension laid in its `/var`, so n
 with the `sysext` one, built `Overlay=yes` over the image's tree (`--format directory`, no boot chain),
 so it holds only what it adds, named in `extensions.toml`. A vendor's train has no snapshot, so its
 source is let through only signed by a key in `images/vendors/`. **`extensions.lock` is what each was
-last released from**, per image: what apt adds over the tree, every bundled package at its version, and
-its own files' hash. Only a moved lock rebuilds one, at upstream's version and a count (`5.4.9-2`, as
+last released from**, per image: what apt adds over the tree, every bundled package at its version and
+its file's hash, and its own files'. Only a moved lock rebuilds one, at upstream's version and a count (`5.4.9-2`, as
 Arch's pkgrel): the base's libraries move with the base, under Debian's ABI and the release file's
 `VERSION_ID`, but a bundled one is a copy. A build refuses a lock that no longer resolves, and an
 extension that installs anything else; CI checks the lock on every change, and `trains.yml` locks a

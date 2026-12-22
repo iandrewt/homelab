@@ -92,7 +92,8 @@ service keeps the one it started with until it restarts.
 
 **A version is upstream's and a rebuild count**, `5.4.9-2`, as Arch's `pkgrel`. It's rebuilt
 only when [`images/extensions.lock`](../images/extensions.lock) moves: what apt would add over the
-image, every bundled library at its version, and the hash of what its build reads. What it takes
+image, every bundled package at its version and its file's hash, and the hash of what its build
+reads. A build that installs any other file fails before it's signed. What it takes
 from the base moves with the base, whose ABI Debian holds within a release, and an extension names
 the release it was built for (`ID=debian`, `VERSION_ID=13`), so systemd refuses it on another. A
 library it bundles is a copy, which only a rebuild updates.

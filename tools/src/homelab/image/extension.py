@@ -2,10 +2,12 @@
 `sysext` profile and the extension's own, and released at a cadence of their own.
 
 The lock records what each was last released from, for each image it's built over: the hash of what its build
-reads, and the packages it adds, as apt resolves them over the image's tree. Only a moved lock rebuilds one, at
-upstream's version and a rebuild count, as Arch's pkgrel: a dependency the base provides moves with the base,
-under Debian's ABI, while one the extension bundles is a copy only a rebuild updates."""
+reads, and the packages it adds, as apt resolves them over the image's tree, each at its file's hash. Only a
+moved lock rebuilds one, at upstream's version and a rebuild count, as Arch's pkgrel: a dependency the base
+provides moves with the base, under Debian's ABI, while one the extension bundles is a copy only a rebuild
+updates."""
 
+import hashlib
 import json
 import os
 import re
@@ -40,10 +42,10 @@ apt() {
   apt-get -q -o Dir::State::status=/base/var/lib/dpkg/status -o Dir::State=/work/state -o Dir::Cache=/work/cache \
     -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/work/sources -o Dir::Etc::Parts=/work/parts \
     -o APT::Architecture="$architecture" -o APT::Architectures::="$architecture" -o Debug::NoLocking=1 -o APT::Sandbox::User=root \
-    -o APT::Install-Recommends=false "$@"
+    -o APT::Install-Recommends=false -o Acquire::ForceHash=SHA256 "$@"
 }
 apt update >&2
-apt --simulate install "$@" | sed -n 's/^Inst \([^ ]*\) \(\[[^]]*\] \)\{0,1\}(\([^ ]*\) .*/\1=\3/p'
+apt --yes --print-uris install "$@" | grep "^'"
 """
 
 # A machine taking the extension, as it would its release's, from a test's channel instead
@@ -256,7 +258,7 @@ def _base_inputs(images: Path) -> list[str]:
 
 
 def resolve(images: Path, extension: Extension, image: Image) -> list[str]:
-    """What building the extension over the image's tree would add, as `package=version`."""
+    """What building the extension over the image's tree would add, as `package=version sha256`."""
     base = tree(images, image)
     work = builder.CACHE / "resolve" / extension.name
     if work.exists():
@@ -276,7 +278,10 @@ def resolve(images: Path, extension: Extension, image: Image) -> list[str]:
               **{t: f"/trees/{i}:ro" for i, t in enumerate(extension.sandbox_trees)}}
     added = builder.run_in(mounts, "sh", "-c", RESOLVE, "resolve", DEBIAN_ARCHITECTURES[image.architecture],
                            *extension.packages, capture=True)
-    return sorted(added.split())
+    # 'URI' name_version_architecture.deb size SHA256:hash
+    files = [line.split()[1:] for line in added.splitlines()]
+    return sorted(f"{name}={version.replace('%3a', ':')} {digest.removeprefix('SHA256:')}"
+                  for file, _, digest in files for name, version, _ in [file.split("_")])
 
 
 def entry(images: Path, extension: Extension, image: Image) -> dict:
@@ -297,7 +302,7 @@ def next_version(extension: Extension, locked: dict, entries: dict[str, dict]) -
 def _upstream(package: str, packages: list[str]) -> str:
     """Upstream's version of the package, without Debian's epoch or revision."""
     for line in packages:
-        name, version = line.split("=", 1)
+        name, version = line.split(" ")[0].split("=", 1)
         if name == package:
             return re.sub(r"^\d+:", "", version).rsplit("-", 1)[0]
     raise BootstrapError(f"{package} isn't among what it adds: {packages}")
@@ -378,8 +383,10 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
     beneath = builder.run_in({base: "/base:ro"}, "dpkg-query", "--admindir=/base/var/lib/dpkg", "--show",
                              "--showformat", "${Package}=${Version}\n", capture=True).split()
     added = sorted(built - set(beneath))
-    if added != packages:
-        raise BootstrapError(f"{extension.name} added {sorted(set(added) ^ set(packages))} other than its lock says")
+    if added != (named := [p.split(" ")[0] for p in packages]):
+        raise BootstrapError(f"{extension.name} added {sorted(set(added) ^ set(named))} other than its lock says")
+    _check_downloads(builder.CACHE / "packages" / "cache" / "apt" / "archives", packages,
+                     DEBIAN_ARCHITECTURES[image.architecture])
     listed.unlink()
     assemble.prepare_extension(out, extension.name)
     if sign == "test":
@@ -387,6 +394,17 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
         _assembled(images, extension, image, version, packages, sign)
     else:
         say(f"built {extension.name}, unsigned: {out / signing.WORK / 'request-1.json'} asks for its signature")
+
+
+def _check_downloads(archives: Path, packages: list[str], architecture: str) -> None:
+    """What the build installed is what was locked: a vendor's index can change between the two, and its key may
+    not be its own."""
+    for line in packages:
+        package, sha256 = line.split(" ")
+        stem = package.replace("=", "_", 1).replace(":", "%3a")
+        files = [f for a in (architecture, "all") if (f := archives / f"{stem}_{a}.deb").is_file()]
+        if not files or any(hashlib.sha256(f.read_bytes()).hexdigest() != sha256 for f in files):
+            raise BootstrapError(f"{package} isn't the file its lock names: {files or f'nothing in {archives}'}")
 
 
 def _assemble(args) -> int:
