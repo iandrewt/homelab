@@ -21,24 +21,31 @@
     - step_ca
     - role: pki_publish
       when: pki_publish_files | length > 0
+  vars:
+    # Not yet by the root that's served, that is
+    unsigned: >-
+      {{ step_ca_keys | reject('in', query('fileglob', pki_dir ~ '/*.root-' ~ pki_root ~ '.crt') | map('basename')
+                                     | map('replace', '.root-' ~ pki_root ~ '.crt', '')) | list }}
   post_tasks:
-    - name: Bring back the request, for the ceremony to sign
+    - name: Bring back each unsigned request, for the ceremony
       ansible.builtin.fetch:
-        src: /etc/step-ca/intermediate.csr
-        dest: "{{ pki_dir }}/{{ step_ca_purpose }}.csr"
+        src: /etc/step-ca/{{ item }}.csr
+        dest: "{{ pki_dir }}/{{ item }}.csr"
         flat: true
-      when: not step_ca_intermediate
+      loop: "{{ unsigned }}"
 
-    - name: Read its key's fingerprint, to compare at the ceremony
+    - name: Read each one's key's fingerprint, to compare at the ceremony
       ansible.builtin.shell:
-        cmd: set -o pipefail; openssl req -in /etc/step-ca/intermediate.csr -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum
+        cmd: set -o pipefail; openssl req -in /etc/step-ca/{{ item }}.csr -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum
         executable: /bin/bash
-      register: fingerprint
+      register: fingerprints
       changed_when: false
       check_mode: false
-      when: not step_ca_intermediate
+      loop: "{{ unsigned }}"
 
     - name: Say what to sign
       ansible.builtin.debug:
-        msg: "Take pki/{{ step_ca_purpose }}.csr to the ceremony. Its key is {{ fingerprint.stdout | split | first }}"
-      when: not step_ca_intermediate
+        msg: "Take pki/{{ item.item }}.csr to the ceremony. Its key is {{ item.stdout | split | first }}"
+      loop: "{{ fingerprints.results }}"
+      loop_control:
+        label: "{{ item.item }}"

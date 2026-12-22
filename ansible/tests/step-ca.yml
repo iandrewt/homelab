@@ -9,16 +9,20 @@
   become: true
   vars:
     step_ca_name: server.ca.test1.sys.example.test
-    step_ca_subject: /C=AU/O=Test/CN=Test Server CA
+    # The key before, and the one it signs with
+    step_ca_keys:
+      server-01: /C=AU/O=Test/CN=Test Server CA 01
+      server-02: /C=AU/O=Test/CN=Test Server CA 02
+    step_ca_key: server-02
     step_ca_domains: [infra.example.test, sys.example.test]
-    step_ca_issuer_url: http://pki.example.test/server.crt
+    step_ca_issuer_url: http://pki.example.test/server-02.crt
     work: /var/lib/step-ca-test
     signed: [host.site.infra.example.test, web.apps.shared.k8s.test1.sys.example.test]
     # The roots permit it, and its intermediate doesn't
     refused: [www.example.test]
     pems: "{{ certificates.results | map(attribute='content') | map('b64decode') | list }}"
   tasks:
-    - name: Make the key and its request
+    - name: Make each key and its request
       ansible.builtin.include_role:
         name: step_ca
 
@@ -62,10 +66,10 @@
         creates: "{{ work }}/root-{{ item }}.crt"
       loop: [a, b]
 
-    - name: Sign the request with each
+    - name: Sign the second's request with each
       ansible.builtin.command:
         cmd: >-
-          openssl x509 -req -in /etc/step-ca/intermediate.csr -CA root-{{ item }}.crt -CAkey root-{{ item }}.key -days 540
+          openssl x509 -req -in /etc/step-ca/server-02.csr -CA root-{{ item }}.crt -CAkey root-{{ item }}.key -days 540
           -extfile openssl.cnf -extensions intermediate -out intermediate-{{ item }}.crt
         chdir: "{{ work }}"
         creates: "{{ work }}/intermediate-{{ item }}.crt"

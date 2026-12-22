@@ -3,7 +3,7 @@
 # but for the attestation:
 #   ceremony.sh a key               a new key, on a YubiKey whose PIV is as it left the factory
 #   ceremony.sh a root              the root's own certificate, to the end of 2030
-#   ceremony.sh a sign server       server.csr, as server.root-a.crt, for 18 months
+#   ceremony.sh a sign CA           CA.csr, as CA.root-a.crt, for 18 months: server-au1-01 is the Server CA's
 #   ceremony.sh a revoke FILE       a certificate it signed, in its next CRL
 #   ceremony.sh a crl               its CRL, for 18 months
 set -eu
@@ -48,7 +48,7 @@ sign)
     echo "its key: $(openssl req -in "$3.csr" -noout -pubkey | openssl pkey -pubin -outform DER | sha256sum | cut -d' ' -f1)"
     confirm "Is that what the CA shows?"
     openssl x509 -req -in "$3.csr" -CA "root-$ROOT.crt" -CAkey "$KEY" -sha384 -days "$DAYS" \
-        -extfile openssl.cnf -extensions "$3" -out "$3.root-$ROOT.crt"
+        -extfile openssl.cnf -extensions "${3%%-*}" -out "$3.root-$ROOT.crt"
     openssl x509 -in "$3.root-$ROOT.crt" -noout -text
     openssl verify -x509_strict -CAfile "root-$ROOT.crt" "$3.root-$ROOT.crt"
     ;;

@@ -1,0 +1,9 @@
+---
+ansible_user: debian
+
+step_ca_purpose: server
+step_ca_keys:
+  server-au1-02: /C=AU/O=Titmuss Homelab/CN=Titmuss Homelab Server CA au1-02
+step_ca_key: server-au1-02
+# Its intermediate's, in pki/openssl.cnf
+step_ca_domains: [infra.titmuss.zone, sys.titmuss.zone, home.titmuss.zone, int.titmuss.zone]

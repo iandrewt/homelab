@@ -36,8 +36,8 @@ verdict() {
 
 key() { openssl genpkey -algorithm EC -pkeyopt "ec_paramgen_curve:$2" -out "$1.key" 2>/dev/null; }
 
-key server P-384
-openssl req -new -key server.key -subj "/C=AU/O=Test/CN=Test Server CA" -out server.csr
+key server-au1-01 P-384
+openssl req -new -key server-au1-01.key -subj "/C=AU/O=Test/CN=Test Server CA" -out server-au1-01.csr
 key leaf P-256
 openssl req -new -key leaf.key -subj "/CN=leaf" -out leaf.csr
 
@@ -49,26 +49,26 @@ for root in a b; do
     pkcs11-tool --module "$PKCS11_MODULE" --login --pin 123456 --keypairgen --key-type EC:secp384r1 --id 02 \
         --always-auth >/dev/null 2>&1
     ceremony "$pin" "$root" root
-    ceremony "y\n$pin" "$root" sign server
+    ceremony "y\n$pin" "$root" sign server-au1-01
     ceremony "$pin" "$root" crl
 done
 
-leaf host server.root-a.crt server.key DNS:yggdrasil.alfheim.infra.titmuss.zone serverAuth
-leaf cluster server.root-a.crt server.key DNS:web.apps.shared.k8s.au1.sys.titmuss.zone serverAuth
-leaf public-name server.root-a.crt server.key DNS:www.titmuss.zone serverAuth
-leaf house server.root-a.crt server.key DNS:www.titmuss.house serverAuth
-leaf other-domain server.root-a.crt server.key DNS:www.example.com serverAuth
-leaf address server.root-a.crt server.key IP:10.0.0.1 serverAuth
-leaf address6 server.root-a.crt server.key IP:fd00::1 serverAuth
-leaf uri server.root-a.crt server.key URI:spiffe://titmuss.zone/x serverAuth
-leaf email server.root-a.crt server.key email:a@titmuss.zone serverAuth
-leaf client server.root-a.crt server.key DNS:a.infra.titmuss.zone clientAuth
+leaf host server-au1-01.root-a.crt server-au1-01.key DNS:yggdrasil.alfheim.infra.titmuss.zone serverAuth
+leaf cluster server-au1-01.root-a.crt server-au1-01.key DNS:web.apps.shared.k8s.au1.sys.titmuss.zone serverAuth
+leaf public-name server-au1-01.root-a.crt server-au1-01.key DNS:www.titmuss.zone serverAuth
+leaf house server-au1-01.root-a.crt server-au1-01.key DNS:www.titmuss.house serverAuth
+leaf other-domain server-au1-01.root-a.crt server-au1-01.key DNS:www.example.com serverAuth
+leaf address server-au1-01.root-a.crt server-au1-01.key IP:10.0.0.1 serverAuth
+leaf address6 server-au1-01.root-a.crt server-au1-01.key IP:fd00::1 serverAuth
+leaf uri server-au1-01.root-a.crt server-au1-01.key URI:spiffe://titmuss.zone/x serverAuth
+leaf email server-au1-01.root-a.crt server-au1-01.key email:a@titmuss.zone serverAuth
+leaf client server-au1-01.root-a.crt server-au1-01.key DNS:a.infra.titmuss.zone clientAuth
 for root in a b; do
     for name in host cluster; do
-        expect "root $root, $name" accepted "$(verdict "$name" "root-$root.crt" "server.root-$root.crt")"
+        expect "root $root, $name" accepted "$(verdict "$name" "root-$root.crt" "server-au1-01.root-$root.crt")"
     done
     for name in public-name house other-domain address address6 uri email client; do
-        expect "root $root, $name" refused "$(verdict "$name" "root-$root.crt" "server.root-$root.crt")"
+        expect "root $root, $name" refused "$(verdict "$name" "root-$root.crt" "server-au1-01.root-$root.crt")"
     done
 done
 
@@ -89,12 +89,12 @@ leaf public6 any.crt any.key IP:2001:db8::1 serverAuth
 for name in ours private; do expect "a root alone, $name" accepted "$(verdict "$name" soft.crt any.crt)"; done
 for name in theirs public public6; do expect "a root alone, $name" refused "$(verdict "$name" soft.crt any.crt)"; done
 
-revoked() { openssl verify -crl_check -CAfile "root-$1.crt" -CRLfile "root-$1.crl" "server.root-$1.crt" 2>&1 || true; }
+revoked() { openssl verify -crl_check -CAfile "root-$1.crt" -CRLfile "root-$1.crl" "server-au1-01.root-$1.crt" 2>&1 || true; }
 expect "before it's revoked" 0 "$(revoked a | grep -c 'certificate revoked')"
-ceremony "y\n$pin" a revoke server.root-a.crt
+ceremony "y\n$pin" a revoke server-au1-01.root-a.crt
 ceremony "$pin" a crl
 expect "revoked at root a" 1 "$(revoked a | grep -c 'certificate revoked')"
-expect "not at root b" "server.root-b.crt: OK" "$(revoked b)"
+expect "not at root b" "server-au1-01.root-b.crt: OK" "$(revoked b)"
 
-[ ! -d /out ] || cp root-?.crt root-?.crl server.root-?.crt /out
+[ ! -d /out ] || cp root-?.crt root-?.crl server-au1-01.root-?.crt /out
 exit "$failed"

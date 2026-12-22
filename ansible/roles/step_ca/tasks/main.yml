@@ -8,20 +8,24 @@
     mode: "0755"
 
 # Under the storage key systemd keeps in the TPM: the file is useless with any other
-- name: Make the intermediate's key in the TPM
+- name: Make each key in the TPM
   ansible.builtin.command:
     cmd: >-
       openssl genpkey -provider tpm2 -provider default -propquery ?provider=tpm2
-      -algorithm EC -pkeyopt group:P-384 -pkeyopt parent:0x81000001 -out /etc/step-ca/intermediate.key
-    creates: /etc/step-ca/intermediate.key
+      -algorithm EC -pkeyopt group:P-384 -pkeyopt parent:0x81000001 -out /etc/step-ca/{{ item }}.key
+    creates: /etc/step-ca/{{ item }}.key
+  loop: "{{ step_ca_keys | list }}"
 
-- name: Make its request, for the roots to sign
+- name: Make each one's request, for the roots to sign
   ansible.builtin.command:
     cmd: >-
       openssl req -provider tpm2 -provider default -propquery ?provider=tpm2
-      -new -key /etc/step-ca/intermediate.key -subj "{{ step_ca_subject }}" -out /etc/step-ca/intermediate.csr
-    creates: /etc/step-ca/intermediate.csr
+      -new -key /etc/step-ca/{{ item.key }}.key -subj "{{ item.value }}" -out /etc/step-ca/{{ item.key }}.csr
+    creates: /etc/step-ca/{{ item.key }}.csr
+  loop: "{{ step_ca_keys | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
 
-- name: Serve, once its intermediate is signed
+- name: Serve, once its key's intermediate is signed
   ansible.builtin.import_tasks: serve.yml
   when: step_ca_intermediate is not none

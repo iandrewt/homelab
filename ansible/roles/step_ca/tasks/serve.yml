@@ -21,6 +21,16 @@
     mode: "0644"
   notify: Restart step-ca
 
+# Where its unit loads the key from
+- name: Sign with its key
+  ansible.builtin.file:
+    src: "{{ step_ca_key }}.key"
+    dest: /etc/step-ca/intermediate.key
+    state: link
+    owner: root
+    group: root
+  notify: Restart step-ca
+
 - name: Write what it signs
   ansible.builtin.template:
     src: leaf.tpl.j2

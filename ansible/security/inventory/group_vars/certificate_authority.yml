@@ -9,19 +9,21 @@ host_firewall_needed:
   - { protocol: tcp, port: 80 }
   - { protocol: tcp, port: 443 }
 
-# What the ceremony signed: pki/ceremony.sh
+# What the ceremony signed, pki/ceremony.sh: <key>.csr, as <key>.root-<root>.crt
 pki_dir: "{{ inventory_dir }}/../../../pki"
-# The root whose chain is served. The other's certificate of the same intermediate stands by
+# The root whose chains are served. The other's certificate of each intermediate stands by
 pki_root: a
 
 step_ca_roots: "{{ query('file', *(query('fileglob', pki_dir ~ '/root-?.crt') | sort)) }}"
 step_ca_intermediate: >-
-  {{ query('file', *query('fileglob', pki_dir ~ '/' ~ step_ca_purpose ~ '.root-' ~ pki_root ~ '.crt')) | first | default(none) }}
+  {{ query('file', *query('fileglob', pki_dir ~ '/' ~ step_ca_key ~ '.root-' ~ pki_root ~ '.crt')) | first | default(none) }}
 step_ca_name: "{{ step_ca_purpose }}.ca.{{ netbox_site.region }}.sys.titmuss.zone"
-step_ca_issuer_url: http://pki.titmuss.zone/{{ step_ca_purpose }}.crt
+step_ca_issuer_url: http://pki.titmuss.zone/{{ step_ca_key }}.crt
 
-# By the names every intermediate and leaf carries
+# By the names every intermediate and leaf carries: each root's, and every CA's intermediate as <key>.crt, the
+# one before included, since what it signed names it until that expires
 pki_publish_files: >-
   {{ dict((query('fileglob', pki_dir ~ '/root-?.crt', pki_dir ~ '/root-?.crl') | sort | map('basename'))
           | zip(query('file', *(query('fileglob', pki_dir ~ '/root-?.crt', pki_dir ~ '/root-?.crl') | sort))))
-     | combine({step_ca_purpose ~ '.crt': step_ca_intermediate} if step_ca_intermediate else {}) }}
+     | combine(dict(pki_intermediates | map('basename') | map('replace', '.root-' ~ pki_root, '') | zip(query('file', *pki_intermediates)))) }}
+pki_intermediates: "{{ query('fileglob', pki_dir ~ '/*.root-' ~ pki_root ~ '.crt') | sort }}"

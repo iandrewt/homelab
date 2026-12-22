@@ -2,14 +2,18 @@
 # The name its clients reach it by, in full
 step_ca_name: ~
 
-# Its intermediate's whole subject, as OpenSSL writes one: /C=AU/O=Example/CN=Example Server CA 01
-step_ca_subject: ~
+# Every key it holds by name, with its intermediate's whole subject as OpenSSL writes one:
+#   server-01: /C=AU/O=Example/CN=Example Server CA 01
+# One no longer here stays on the host, since deleting the wrong one takes a ceremony to undo
+step_ca_keys: {}
+# The one it signs with. The rest wait for their intermediates
+step_ca_key: ~
 
 # The domains whose names it signs, as its intermediate's name constraints permit
 step_ca_domains: []
 
-# Each root's certificate, and the intermediate's from the one it serves, all PEM. Without an intermediate, the
-# role stops once it has made the request to sign
+# Each root's certificate, and from the root it serves, that of its key's intermediate, all PEM. Without an
+# intermediate, the role stops once it has made each request to sign
 step_ca_roots: []
 step_ca_intermediate: ~
 

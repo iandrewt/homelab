@@ -226,9 +226,10 @@ roles write PowerDNS's configuration themselves, no galaxy role between. `ansibl
 extension test --playbook`), each run twice, the second changing nothing; `images.yml` runs them where a
 change touches what they read, and builds no image for a change only they and the extensions read.
 
-**`step_ca` is a CA whose key its TPM holds**, run twice around a ceremony: the first run makes the key and
-its request, which `ansible/security` brings back to `pki/`, and the next, given what the roots signed there,
-serves. **Whatever trusts it takes every root in `pki/`**: `homelab.linux.host` puts them in a mutable host's store
+**`step_ca` is a CA whose keys its TPM holds**, run twice around a ceremony: the first run makes each of
+`step_ca_keys` and its request, which `ansible/security` brings back to `pki/`, and the next, given what the roots
+signed there, serves with `step_ca_key`. A key is `<purpose>-<region>-<nn>`, and `pki/`, the VM's `/etc/step-ca` and
+the published certificate all name it so; the next key takes the next number, and none is deleted but by hand. **Whatever trusts it takes every root in `pki/`**: `homelab.linux.host` puts them in a mutable host's store
 (`host_trusted_roots`) and takes out any that's gone; a ymir host's are its image's to add. `pki_publish` serves the roots' certificates and CRLs over plain HTTP beside it, at `pki.titmuss.zone`. step-ca permits a name either its root
 or its intermediate does, so the certificate template refuses what the intermediate doesn't.
 
