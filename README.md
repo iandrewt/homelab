@@ -271,7 +271,8 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 
 **OpenTofu / Proxmox**
 
-- [ ] Drop `insecure` from each Proxmox cluster file once the private CA issues the nodes' certificates
+- [x] Drop `insecure` from each Proxmox cluster file once the private CA issues the nodes' certificates
+- [ ] Give Proxmox CCM the private CA's roots: its image trusts only public ones, and it verifies the cell's API
 - [ ] Replace the Kubernetes layer's `external` fleet read: an antipattern
 - [x] Backups: an NFS storage of their own on mimir, on a dataset of their own - not `images`, and not `local`, which every tenant can delete from
 - [ ] proxmox-csi: a `csi` entry in au1-k8s-shared's `proxmox_integrations` (`pool: [VM.Audit, VM.Config.Disk]`, `storages: {nvme: [Datastore.Allocate, Datastore.AllocateSpace, Datastore.Audit]}`)

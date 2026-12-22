@@ -366,7 +366,7 @@
       "format": "uri"
     },
     "insecure": {
-      "description": "Skip verifying the nodes' certificates: true until the private CA issues them.",
+      "description": "Skip verifying the nodes' certificates: true for a new cell, until `admin/root` has ordered them.",
       "type": "boolean"
     },
     "acme_directory": {

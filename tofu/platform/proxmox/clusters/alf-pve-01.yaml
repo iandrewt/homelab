@@ -2,8 +2,6 @@
 site: alfheim
 # Substrate, so by site: a record per node in NetBox, and a client takes whichever answers
 endpoint: https://alf-pve-01.alfheim.infra.titmuss.zone:8006/
-# Until its nodes have their certificates
-insecure: true
 acme_directory: https://server.ca.au1.sys.titmuss.zone/acme/acme/directory
 
 onepassword_vault: Platform

@@ -401,8 +401,8 @@ them unsigned). A bot's lands the same way: Dependabot's commits are signed by G
   without them (a `|` block for a trailing newline, `select`/`reject` for a backreference).
 - The `root` layer authenticates as `root@pam` with `PROXMOX_VE_PASSWORD`: nothing less can
   create `tofu@pve`.
-- Proxmox's certificates are self-signed until the private CA exists, so its cluster file says
-  `insecure`. Its endpoint is the cell's name, `<cell>.<site>.infra.titmuss.zone`, a record per
+- A new cell's certificates are self-signed, so its cluster file says `insecure` until `admin/root` has ordered
+  the CA's, as it would again if they expired with the CA down. Its endpoint is the cell's name, `<cell>.<site>.infra.titmuss.zone`, a record per
   node in NetBox (a CNAME while there's one), served by ratatoskr, so the DNS fleet's primary is built
   first. A down node fails a plan until its record goes.
 - `ansible/roles/DEBIAN13-CIS` is a galaxy install, gitignored.
