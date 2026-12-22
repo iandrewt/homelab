@@ -1,0 +1,27 @@
+---
+- name: Its configuration's directory
+  ansible.builtin.file:
+    path: /etc/step-ca
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Under the storage key systemd keeps in the TPM: the file is useless with any other
+- name: Make the intermediate's key in the TPM
+  ansible.builtin.command:
+    cmd: >-
+      openssl genpkey -provider tpm2 -provider default -propquery ?provider=tpm2
+      -algorithm EC -pkeyopt group:P-384 -pkeyopt parent:0x81000001 -out /etc/step-ca/intermediate.key
+    creates: /etc/step-ca/intermediate.key
+
+- name: Make its request, for the roots to sign
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -provider tpm2 -provider default -propquery ?provider=tpm2
+      -new -key /etc/step-ca/intermediate.key -subj "/CN={{ step_ca_subject }}" -out /etc/step-ca/intermediate.csr
+    creates: /etc/step-ca/intermediate.csr
+
+- name: Serve, once its intermediate is signed
+  ansible.builtin.import_tasks: serve.yml
+  when: step_ca_intermediate is not none

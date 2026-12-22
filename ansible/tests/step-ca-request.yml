@@ -1,0 +1,46 @@
+---
+- name: Make a key for {{ requested }}
+  community.crypto.openssl_privatekey:
+    path: "{{ work }}/{{ requested }}.key"
+    type: ECC
+    curve: secp256r1
+
+- name: Make its request
+  community.crypto.openssl_csr:
+    path: "{{ work }}/{{ requested }}.csr"
+    privatekey_path: "{{ work }}/{{ requested }}.key"
+    subject_alt_name: DNS:{{ requested }}
+
+- name: Order it
+  community.crypto.acme_certificate: &order
+    account_key_src: "{{ work }}/account.key"
+    acme_directory: https://{{ step_ca_name }}/acme/acme/directory
+    acme_version: 2
+    csr: "{{ work }}/{{ requested }}.csr"
+    dest: "{{ work }}/{{ requested }}.crt"
+    terms_agreed: true
+  environment: &trust
+    SSL_CERT_FILE: "{{ work }}/root-a.crt"
+  register: ordered
+  changed_when: ordered is changed and requested in signed
+
+- name: Answer and finish it
+  when: ordered is changed or requested in refused
+  block:
+    - name: Answer its challenge
+      ansible.builtin.copy:
+        content: "{{ ordered.challenge_data[requested]['http-01'].resource_value }}"
+        dest: "{{ work }}/www/{{ ordered.challenge_data[requested]['http-01'].resource }}"
+        owner: root
+        group: root
+        mode: "0644"
+      changed_when: false
+
+    - name: Finish it
+      community.crypto.acme_certificate:
+        <<: *order
+        data: "{{ ordered }}"
+      environment: *trust
+      register: finished
+      changed_when: requested in signed
+      failed_when: (finished is failed) != (requested in refused)

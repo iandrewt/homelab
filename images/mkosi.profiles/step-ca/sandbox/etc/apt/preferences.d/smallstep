@@ -1,0 +1,4 @@
+Explanation: its release candidates are in the same suite
+Package: step-ca
+Pin: version /~rc/
+Pin-Priority: -1

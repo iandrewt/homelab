@@ -73,6 +73,7 @@ image's `/usr` and holding only what they add, its verity signed by the release 
 | `dnsdist` | dnsdist | `repo.powerdns.com`, the 2.1 train |
 | `frr` | FRR | `deb.frrouting.org`, the 10.7 train |
 | `haproxy` | HAProxy | Debian, at the image's snapshot |
+| `step-ca` | step-ca, and OpenSSL's TPM 2.0 provider | `packages.smallstep.com`, never a release candidate |
 
 **Each is a sysupdate component, disabled until a machine takes it**, and then updated on its own
 version, from the same update service as the image:

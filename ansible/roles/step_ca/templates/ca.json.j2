@@ -1,0 +1,24 @@
+{
+  "root": [{% for root in step_ca_roots %}"/etc/step-ca/root-{{ loop.index0 }}.crt"{{ '' if loop.last else ', ' }}{% endfor %}],
+  "crt": "/etc/step-ca/intermediate.crt",
+  "key": "tpmkms:path=/run/credentials/step-ca.service/intermediate.key",
+  "kms": {"type": "tpmkms", "uri": "tpmkms:device=/dev/tpmrm0"},
+  "address": ":443",
+  "dnsNames": [{{ step_ca_name | to_json }}],
+  "db": {"type": "badgerv2", "dataSource": "/var/lib/step-ca/db"},
+  "logger": {"format": "json"},
+  "authority": {
+    "provisioners": [
+      {
+        "type": "ACME",
+        "name": "acme",
+        "challenges": ["http-01", "dns-01"],
+        "claims": {
+          "defaultTLSCertDuration": {{ step_ca_lifetime | to_json }},
+          "maxTLSCertDuration": {{ step_ca_lifetime | to_json }}
+        },
+        "options": {"x509": {"templateFile": "/etc/step-ca/leaf.tpl"}}
+      }
+    ]
+  }
+}

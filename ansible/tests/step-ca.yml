@@ -1,0 +1,154 @@
+---
+# The CA's role on a booted ymir, its intermediate signed by two throwaway roots as a ceremony would:
+#   uv run homelab image extension test ymir-amd64-vm --playbook ansible/tests/step-ca.yml
+- name: Baseline
+  ansible.builtin.import_playbook: ../baseline.yml
+
+- name: A CA
+  hosts: build
+  become: true
+  vars:
+    step_ca_name: hosts.ca.test1.sys.example.test
+    step_ca_subject: Test Hosts
+    step_ca_domains: [infra.example.test, sys.example.test]
+    step_ca_issuer_url: http://pki.example.test/hosts.crt
+    work: /var/lib/step-ca-test
+    signed: [host.site.infra.example.test, web.apps.shared.k8s.test1.sys.example.test]
+    # The roots permit it, and its intermediate doesn't
+    refused: [www.example.test]
+    pems: "{{ certificates.results | map(attribute='content') | map('b64decode') | list }}"
+  tasks:
+    - name: Make the key and its request
+      ansible.builtin.include_role:
+        name: step_ca
+
+    - name: Make the ceremony's directory
+      ansible.builtin.file:
+        path: "{{ work }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write its extensions
+      ansible.builtin.copy:
+        dest: "{{ work }}/openssl.cnf"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [req]
+          distinguished_name = dn
+          [dn]
+          [root]
+          basicConstraints = critical, CA:true
+          keyUsage = critical, keyCertSign, cRLSign
+          subjectKeyIdentifier = hash
+          nameConstraints = critical, permitted;DNS:example.test
+          [intermediate]
+          basicConstraints = critical, CA:true, pathlen:0
+          keyUsage = critical, keyCertSign, cRLSign
+          extendedKeyUsage = serverAuth
+          subjectKeyIdentifier = hash
+          authorityKeyIdentifier = keyid
+          nameConstraints = critical, permitted;DNS:infra.example.test, permitted;DNS:sys.example.test
+
+    - name: Make each root
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -nodes -days 1400 -subj "/CN=Test Root {{ item }}"
+          -config openssl.cnf -extensions root -keyout root-{{ item }}.key -out root-{{ item }}.crt
+        chdir: "{{ work }}"
+        creates: "{{ work }}/root-{{ item }}.crt"
+      loop: [a, b]
+
+    - name: Sign the request with each
+      ansible.builtin.command:
+        cmd: >-
+          openssl x509 -req -in /etc/step-ca/intermediate.csr -CA root-{{ item }}.crt -CAkey root-{{ item }}.key -days 540
+          -extfile openssl.cnf -extensions intermediate -out intermediate-{{ item }}.crt
+        chdir: "{{ work }}"
+        creates: "{{ work }}/intermediate-{{ item }}.crt"
+      loop: [a, b]
+
+    - name: Read what they signed
+      ansible.builtin.slurp:
+        src: "{{ work }}/{{ item }}.crt"
+      register: certificates
+      loop: [root-a, root-b, intermediate-a]
+
+    - name: Serve
+      ansible.builtin.include_role:
+        name: step_ca
+      vars:
+        step_ca_roots: "{{ pems[:2] }}"
+        step_ca_intermediate: "{{ pems[2] }}"
+
+    - name: Restart it now, if it changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Name what it serves and signs
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: 127.0.0.1 {{ ([step_ca_name] + signed + refused) | join(' ') }}
+
+    - name: Wait until it serves
+      ansible.builtin.wait_for:
+        port: 443
+        timeout: 30
+
+    - name: Make where challenges are answered
+      ansible.builtin.file:
+        path: "{{ work }}/www/.well-known/acme-challenge"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Answer them
+      ansible.builtin.command:
+        cmd: systemd-run --unit acme-test python3 -m http.server --directory {{ work }}/www 80
+        creates: /run/systemd/transient/acme-test.service
+
+    - name: Make an account's key
+      community.crypto.openssl_privatekey:
+        path: "{{ work }}/account.key"
+        type: ECC
+        curve: secp256r1
+
+    - name: Request certificates from it, each name's challenge answered on port 80
+      ansible.builtin.include_tasks: step-ca-request.yml
+      loop: "{{ signed + refused }}"
+      loop_control:
+        loop_var: requested
+
+    - name: Check its template is what refused the others
+      ansible.builtin.command:
+        cmd: journalctl --unit step-ca --quiet --grep "{{ item }} is no name of this CA's"
+      changed_when: false
+      loop: "{{ refused }}"
+
+    - name: Read what it signed
+      ansible.builtin.command:
+        cmd: openssl x509 -in {{ work }}/{{ item }}.crt -noout -enddate -ext extendedKeyUsage,authorityInfoAccess -checkend 2500000
+      register: issued
+      changed_when: false
+      loop: "{{ signed }}"
+
+    - name: Check it's for servers alone, names its issuer, and lasts 30 days
+      ansible.builtin.assert:
+        that:
+          - "'TLS Web Server Authentication' in item.stdout"
+          - "'Client Authentication' not in item.stdout"
+          - step_ca_issuer_url in item.stdout
+      loop: "{{ issued.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Check either root verifies each, through the intermediate it signed
+      ansible.builtin.command:
+        cmd: >-
+          openssl verify -CAfile {{ work }}/root-{{ item[1] }}.crt -untrusted {{ work }}/intermediate-{{ item[1] }}.crt
+          -purpose sslserver -verify_hostname {{ item[0] }} {{ work }}/{{ item[0] }}.crt
+      changed_when: false
+      loop: "{{ signed | product(['a', 'b']) | list }}"

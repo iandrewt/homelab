@@ -19,3 +19,7 @@ package = "pdns-server"
 [pdns-recursor]
 images = ["ymir-amd64-vm", "ymir-arm64-raspi3"]
 package = "pdns-recursor"
+
+[step-ca]
+images = ["ymir-amd64-vm"]
+package = "step-ca"

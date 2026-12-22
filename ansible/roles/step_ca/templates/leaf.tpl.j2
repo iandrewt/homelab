@@ -1,0 +1,16 @@
+#jinja2: variable_start_string:'[[', variable_end_string:']]'
+{{- /* step-ca permits what either its root or its intermediate does, so the intermediate's names are checked here */ -}}
+{{- range .SANs }}
+{{- $permitted := false }}
+{% for domain in step_ca_domains %}
+{{- if and (eq .Type "dns") (hasSuffix ".[[ domain ]]" .Value) }}{{ $permitted = true }}{{ end }}
+{% endfor %}
+{{- if not $permitted }}{{ fail (printf "%s is no name of this CA's" .Value) }}{{ end }}
+{{- end }}
+{
+  "subject": {{ toJson .Subject }},
+  "sans": {{ toJson .SANs }},
+  "keyUsage": ["digitalSignature"{{ if typeIs "*rsa.PublicKey" .Insecure.CR.PublicKey }}, "keyEncipherment"{{ end }}],
+  "extKeyUsage": ["serverAuth"],
+  "issuingCertificateURL": [[ [step_ca_issuer_url] | to_json ]]
+}

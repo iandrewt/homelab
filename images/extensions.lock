@@ -196,3 +196,16 @@ packages = [
     "pdns-recursor=5.4.9-1pdns.debian13 93d9dfa46473d3d961b8aecb64c3f0bdeb8f0ba3a3884732711fa10a4730ecf7",
     "perl-modules-5.40=5.40.1-6+deb13u1 4c46cdd8f3135aa1c95f07e817f8e5d9be590687441ac1c27e3a8c49400f35ce",
 ]
+
+[step-ca]
+version = "0.31.0-1"
+
+[step-ca.ymir-amd64-vm]
+inputs = "b463c712492299f072cd764dc209f563405ca936f3ab77691feb958152633d79"
+packages = [
+    "libtss2-tcti-libtpms0t64=4.1.3-1.2 f120a59a8850c187cc9183b239fa3c4c1f17d34150fbe52ce7403be9865ea232",
+    "libtss2-tcti-spi-helper0t64=4.1.3-1.2 d558847e9299d75378056c438a7315409bccfb26229d54a2dfb0994dbaa39298",
+    "libtss2-tctildr0t64=4.1.3-1.2 90a301083c38ae92c16fab7d5bfc2d1f3874a09a33f500d289308bdbb12e135d",
+    "step-ca=0.31.0-1 21287ff89ce087fe59134e87e0b5514a126697bead5aa1f057441e1e4348030c",
+    "tpm2-openssl=1.3.0-1 ce4447d8d2a75207e4710700c7c69588626f376982b93fbb44e0e75d47ce4845",
+]

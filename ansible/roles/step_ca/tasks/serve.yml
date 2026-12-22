@@ -1,0 +1,46 @@
+---
+- name: Write the roots' certificates
+  ansible.builtin.copy:
+    content: "{{ item | trim }}\n"
+    dest: /etc/step-ca/root-{{ index }}.crt
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ step_ca_roots }}"
+  loop_control:
+    index_var: index
+    label: root-{{ index }}
+  notify: Restart step-ca
+
+- name: Write the intermediate's certificate
+  ansible.builtin.copy:
+    content: "{{ step_ca_intermediate | trim }}\n"
+    dest: /etc/step-ca/intermediate.crt
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart step-ca
+
+- name: Write what it signs
+  ansible.builtin.template:
+    src: leaf.tpl.j2
+    dest: /etc/step-ca/leaf.tpl
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart step-ca
+
+- name: Write its configuration
+  ansible.builtin.template:
+    src: ca.json.j2
+    dest: /etc/step-ca/ca.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart step-ca
+
+- name: Run it
+  ansible.builtin.systemd_service:
+    name: step-ca
+    state: started
+    enabled: true

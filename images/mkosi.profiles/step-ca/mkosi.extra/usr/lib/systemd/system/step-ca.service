@@ -1,0 +1,39 @@
+[Unit]
+Description=step-ca certificate authority
+Wants=network-online.target
+After=network-online.target tpm2.target
+ConditionPathExists=/etc/step-ca/ca.json
+
+[Service]
+ExecStart=/usr/bin/step-ca /etc/step-ca/ca.json
+ExecReload=/bin/kill --signal HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+DynamicUser=yes
+SupplementaryGroups=tss
+LoadCredential=intermediate.key:/etc/step-ca/intermediate.key
+StateDirectory=step-ca
+StateDirectoryMode=0700
+# It reads both, and exits without a home
+Environment=HOME=/var/lib/step-ca STEPPATH=/var/lib/step-ca
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+DevicePolicy=closed
+DeviceAllow=/dev/tpmrm0 rw
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
