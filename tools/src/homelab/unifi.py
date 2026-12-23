@@ -37,6 +37,10 @@ GATEWAY_MDNS = ("People", "Devices", "Infrastructure")
 # API takes no VPN server as a destination
 BREAK_GLASS_FROM = ("People",)
 BREAK_GLASS_PORT = 51821
+# Its name, which is all the API tells one server from another by
+BREAK_GLASS_SERVER = "WireGuard Server"
+# The Kubernetes API, and Talos's: a node has no SSH
+KUBERNETES_PORTS = [6443, 50000]
 # Kept from the internet by a policy, not Internet Access: unticked, that counts every IPv6
 # destination outside UniFi's networks as the internet, break-glass and the recursor included
 OFFLINE = ("Default", "Network", "Out of Band", "Facilities")
@@ -335,7 +339,7 @@ def scope(protocol: str | None, version: str = "IPV4_AND_IPV6") -> dict:
             "protocolFilter": {"type": "NAMED_PROTOCOL", "protocol": {"name": protocol}, "matchOpposite": False}}
 
 
-def side(c: Console, zone: str, *, networks=None, addresses=None, port=None) -> dict:
+def side(c: Console, zone: str, *, networks=None, addresses=None, servers=None, port=None) -> dict:
     out = {"zoneId": c.zone(zone)}
     match = {}
     if networks:
@@ -344,6 +348,8 @@ def side(c: Console, zone: str, *, networks=None, addresses=None, port=None) -> 
     elif addresses:
         match = {"type": "IP_ADDRESS", "ipAddressFilter": {"type": "IP_ADDRESSES", "matchOpposite": False, "items": [
             {"type": "SUBNET" if "/" in a else "IP_ADDRESS", "value": a} for a in addresses]}}
+    elif servers:
+        match = {"type": "VPN_SERVER", "vpnServerFilter": {"vpnServerIds": servers, "matchOpposite": False}}
     if port:
         match = {**match, "type": match.get("type", "PORT"), "portFilter": port}
     if match:
@@ -453,8 +459,11 @@ def gateway(c: Console, site: dict, sites: dict, zone: str) -> list[dict]:
 
 
 def vpn(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
-    """31, and VPN's way to the gateway (57, 69)."""
+    """22a, 31, and VPN's way to the gateway (57, 69)."""
+    servers = [v["id"] for v in c.every("vpn/servers") if v["name"] == BREAK_GLASS_SERVER]
     return [
+        *([policy(c, "Allow Break-Glass Kubernetes", "ALLOW", side(c, "Vpn", servers=servers),
+                  side(c, "Workloads", port=ports(*KUBERNETES_PORTS)), scope("TCP"), log=True)] if servers else []),
         policy(c, "Block VPN to Guests", "BLOCK", side(c, "Vpn"), side(c, "Hotspot"), scope(None), states=NEW),
         *gateway(c, site, sites, "Vpn"),
     ]
