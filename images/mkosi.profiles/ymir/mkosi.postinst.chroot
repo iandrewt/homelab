@@ -78,6 +78,10 @@ for target in multi-user.target.wants boot-complete.target.requires; do
 done
 # A Pi has no clock until chrony steps it: a window computed before then has already passed
 ln -sfn ../chrony-wait.service /usr/lib/systemd/system/multi-user.target.wants/chrony-wait.service
+# Here, not in mkosi.extra: a link that dangles in the repository fails every `$/` action (actions/runner#4626)
+for unit in systemd-sysext.service systemd-confext.service; do
+  ln -sfn "../$unit" "/usr/lib/systemd/system/sysinit.target.wants/$unit"
+done
 # What `systemctl enable chrony` would alias it as, which chrony-wait requires
 ln -sfn chrony.service /usr/lib/systemd/system/chronyd.service
 
