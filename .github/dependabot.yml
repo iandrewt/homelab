@@ -23,6 +23,9 @@ updates:
     directory: "/broker"
     schedule:
       interval: "weekly"
+    groups:
+      aws-sdk:
+        patterns: ["github.com/aws/*"]
 
   - package-ecosystem: "uv"
     directory: "/"
