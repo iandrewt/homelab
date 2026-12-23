@@ -18,6 +18,40 @@
   when: proxmox_node_gpu_blacklist | length == 0
   notify: Rebuild the initramfs
 
+- name: Install what enlarges the GPU's memory window
+  ansible.builtin.copy:
+    src: gpu-rebar.sh
+    dest: /usr/local/sbin/gpu-rebar
+    mode: "0755"
+  when: proxmox_node_gpu_blacklist | length > 0
+
+- name: Install its unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/gpu-rebar.service
+    content: |
+      [Unit]
+      Description=Enlarge each GPU's memory window
+      Before=pve-guests.service
+      # It takes the card off the bus, so never under a running guest
+      RefuseManualStart=yes
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/gpu-rebar
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  when: proxmox_node_gpu_blacklist | length > 0
+
+- name: Enlarge it from the next boot
+  ansible.builtin.systemd_service:
+    name: gpu-rebar
+    enabled: true
+    daemon_reload: true
+  when: proxmox_node_gpu_blacklist | length > 0
+
 - name: Rebuild the initramfs before any reboot
   ansible.builtin.meta: flush_handlers
 
