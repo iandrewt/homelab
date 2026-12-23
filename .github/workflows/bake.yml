@@ -7,8 +7,8 @@ on:
     branches: [main]
   workflow_call:
     inputs:
-      ref:
-        description: What to bake, if not the run's own commit
+      snapshot:
+        description: Debian's snapshot, in place of the one pinned
         type: string
 
 permissions:
@@ -17,23 +17,20 @@ permissions:
 jobs:
   bake:
     name: ${{ matrix.architecture }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { architecture: x86-64, runner: ubuntu-26.04 }
-          - { architecture: arm64, runner: ubuntu-24.04-arm }
+        architecture: [x86-64, arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
       - id: images
         uses: ./.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
           bake: look
+          snapshot: ${{ inputs.snapshot }}
       # The bake boots it under KVM where the runner offers it, emulated where it doesn't
       - if: steps.images.outputs.baked != 'true'
         run: |
@@ -47,7 +44,7 @@ jobs:
         with:
           path: ${{ steps.images.outputs.bake-path }}
           key: ${{ steps.images.outputs.bake-key }}
-      - if: steps.images.outputs.baked != 'true'
+      - if: steps.images.outputs.baked != 'true' && steps.images.outputs.packaged != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ steps.images.outputs.packages-path }}

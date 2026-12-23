@@ -1,0 +1,157 @@
+name: pins
+
+# What the images pin, moved in a PR you land: Debian's snapshot weekly, with each extension's lock where a
+# library it bundles moved, and a vendor's train daily, which moves its lock alone. There's one PR of each, brought
+# up to date while it's open, whose checks wait for you to approve them, as GITHUB_TOKEN opened it
+on:
+  schedule:
+    - cron: "0 18 * * 0"
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: Debian's snapshot, not only the locks
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  BRANCH: ${{ (inputs.snapshot || github.event.schedule == '0 18 * * 0') && 'pins/snapshot' || 'pins/extensions' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.plan.outputs.images }}
+      snapshot: ${{ steps.plan.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - id: plan
+        shell: python3 {0}
+        run: |
+          import json, os, pathlib, re, tomllib, urllib.request
+
+          catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
+          extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
+          images = [{"image": i, "architecture": catalog[i]["architecture"]}
+                    for i in sorted({i for e in extensions.values() for i in e["images"]})]
+          snapshot = ""
+          if os.environ["BRANCH"] == "pins/snapshot":
+              conf = pathlib.Path("images/mkosi.conf.d/debian/mkosi.conf").read_text()
+              pinned = re.search(r"^Snapshot=(\S+)$", conf, re.MULTILINE)[1]
+              with urllib.request.urlopen(
+                      f"https://snapshot.debian.org/mr/timestamp/?archive=debian&after={pinned}", timeout=60) as answer:
+                  since = json.load(answer)["result"]["debian"]
+              snapshot = since[-1] if since else pinned
+              if not re.fullmatch(r"\d{8}T\d{6}Z", snapshot):
+                  raise SystemExit(f"::error::{snapshot!r} is no snapshot")
+              if snapshot == pinned:
+                  print(f"{pinned} is the latest snapshot")
+                  images = []
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"images={json.dumps(images)}\nsnapshot={snapshot}\n")
+
+  bake:
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    uses: ./.github/workflows/bake.yml
+    with:
+      snapshot: ${{ needs.plan.outputs.snapshot }}
+
+  # On a runner of its image's architecture, whose tree it lays out to resolve against
+  lock:
+    name: lock / ${{ matrix.image }}
+    needs: [plan, bake]
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: ./.github/actions/images
+        with:
+          architecture: ${{ matrix.architecture }}
+          snapshot: ${{ needs.plan.outputs.snapshot }}
+      - run: uv run homelab image extension lock --image "${{ matrix.image }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: lock-${{ matrix.image }}
+          path: images/extensions.lock
+          retention-days: 1
+
+  pr:
+    needs: [plan, lock]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: lock-*
+          path: ${{ runner.temp }}/locks
+      # Each image's entries from its own runner's lock, and the version from whichever moved: every runner bumps
+      # from the same lock, so two that moved agree
+      - id: join
+        shell: uv run python {0}
+        env:
+          LOCKS: ${{ runner.temp }}/locks
+        run: |
+          import os, pathlib, sys, tomllib
+          from homelab.image.extension import read_lock, write_lock
+
+          images = pathlib.Path("images")
+          lock = read_lock(images)
+          moved = {}
+          for path in sorted(pathlib.Path(os.environ["LOCKS"]).glob("lock-*/extensions.lock")):
+              image = path.parent.name.removeprefix("lock-")
+              for name, theirs in tomllib.loads(path.read_text()).items():
+                  ours = lock.setdefault(name, {})
+                  if image not in theirs or theirs[image] == ours.get(image):
+                      continue
+                  if moved.setdefault(name, theirs["version"]) != theirs["version"]:
+                      sys.exit(f"::error::{name}'s images moved it to {moved[name]} and {theirs['version']}")
+                  ours.update(version=theirs["version"], **{image: theirs[image]})
+          if moved:
+              write_lock(images, lock)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"moved={' '.join(sorted(moved))}\n")
+      - env:
+          MOVED: ${{ steps.join.outputs.moved }}
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SNAPSHOT" ]; then sed -i "s/^Snapshot=.*/Snapshot=$SNAPSHOT/" images/mkosi.conf.d/debian/mkosi.conf; fi
+          if git diff --quiet; then echo "nothing moved"; exit 0; fi
+          # Pushed again it would lose its checks, and one you closed would open again
+          if git fetch -q --depth=1 origin "$BRANCH" 2>/dev/null && git diff --quiet FETCH_HEAD -- images; then
+            echo "$BRANCH says so already"
+            exit 0
+          fi
+          rebuilt="$MOVED will be rebuilt, released together by the next \`extension/ymir/<YYYY.MM.N>\` tag."
+          if [ -n "$SNAPSHOT" ]; then
+            title="chore(images): Debian snapshot $SNAPSHOT"
+            body="Every image's packages from Debian's snapshot of $SNAPSHOT: both architectures bake again.${MOVED:+ $rebuilt}"
+          else
+            title="chore(images): lock $MOVED again"
+            body="A vendor's train moved, so $rebuilt"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "$title"
+          git push -q --force origin "HEAD:refs/heads/$BRANCH"
+          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$title" --body "$body"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"
+          fi

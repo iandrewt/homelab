@@ -60,7 +60,6 @@ jobs:
           catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
           extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
           lock = tomllib.loads(pathlib.Path("images/extensions.lock").read_text())
-          runners = {"x86-64": "ubuntu-26.04", "arm64": "ubuntu-24.04-arm"}
           kind, _, release = os.environ["GITHUB_REF_NAME"].partition("/")
           family, _, version = release.rpartition("/")
           # An image's family is its first profile
@@ -79,8 +78,8 @@ jobs:
 
           def job(image, **more):
               entry = catalog[image]
-              return {"image": image, "architecture": entry["architecture"], "runner": runners[entry["architecture"]],
-                      "format": entry["format"], "family": family, **more}
+              return {"image": image, "architecture": entry["architecture"], "format": entry["format"],
+                      "family": family, **more}
 
           builds, released = [], []
           if kind == "extension":
@@ -113,10 +112,10 @@ jobs:
   # A release's build signs nothing: it asks for what it needs signed, round by round, and only the sign jobs hold
   # the key. A mutable image's needs none, so it's tested here
   build:
-    name: ${{ matrix.image }}
+    name: build / ${{ matrix.subject }}
     needs: [plan, bake]
     if: needs.plan.outputs.builds != '[]'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -132,7 +131,6 @@ jobs:
           architecture: ${{ matrix.architecture }}
       # The test boots it under KVM where the runner offers it, emulated where it doesn't
       - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
       - run: uv run homelab image build "$IMAGE" --version "${{ needs.plan.outputs.version }}" --sign "${{ matrix.sign }}"
       - if: matrix.sign == 'test'
         run: uv run homelab image test "$IMAGE"
@@ -287,12 +285,12 @@ jobs:
 
   # Between rounds, with no environment: what's signed joined, and the next round asked for
   assemble-1:
-    name: ${{ matrix.image }}, PCR policies joined
+    name: assemble-1 / ${{ matrix.subject }}
     needs: [plan, build, sign-1]
     # Each job after sign-1 says what it needs: success() alone is false under any skipped ancestor, and sign-1's
     # always include one (build or extension)
     if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'image-release' }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 30
     strategy:
       matrix:
@@ -361,10 +359,10 @@ jobs:
   # The image whole, its disk joined, and tested as it's released: booted twice, its update chain only in a build
   # with its own key, since the release key signs only what's published
   assembled:
-    name: ${{ matrix.image }}, assembled
+    name: assembled / ${{ matrix.subject }}
     needs: [plan, sign-2]
     if: ${{ !cancelled() && !failure() && needs.sign-2.result == 'success' }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 45
     strategy:
       matrix:
@@ -424,7 +422,7 @@ jobs:
   # Canary's sums with the release added, and stable's as they'll be once it's promoted, read through the publish
   # role and checked against the release key
   stage:
-    name: ${{ matrix.extension || matrix.image }} staged for ${{ matrix.image }}'s canary
+    name: stage / ${{ matrix.subject }}
     needs: [plan, assembled, extension-assembled]
     if: >-
       always() && (needs.assembled.result == 'success' || needs.extension-assembled.result == 'success') &&
@@ -561,7 +559,7 @@ jobs:
         run: *sign
 
   publish:
-    name: ${{ matrix.extension || matrix.image }} to ${{ matrix.image }}'s canary
+    name: publish / ${{ matrix.subject }}
     needs: [plan, sign-sums]
     if: ${{ !cancelled() && !failure() && needs.sign-sums.result == 'success' && needs.plan.outputs.signed != '[]' }}
     runs-on: ubuntu-26.04
@@ -736,10 +734,10 @@ jobs:
   # A family's extensions' release: each built over each of its images, its verity signature its one round, tested
   # on the newest release of the family, as its machines run it, then staged for the images' canary channels
   extension:
-    name: ${{ matrix.extension }} over ${{ matrix.image }}
+    name: extension / ${{ matrix.subject }}
     needs: [plan, bake]
     if: needs.plan.outputs.extensions != '[]'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -754,7 +752,6 @@ jobs:
       - uses: ./.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
-      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
       - run: uv run homelab image extension build "$EXTENSION" --image "$IMAGE" --sign release
       - env:
           ASKING: "1"
@@ -773,10 +770,10 @@ jobs:
           retention-days: 1
 
   extension-assembled:
-    name: ${{ matrix.extension }} over ${{ matrix.image }}, assembled
+    name: extension-assembled / ${{ matrix.subject }}
     needs: [plan, sign-1]
     if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'extension-release' }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false

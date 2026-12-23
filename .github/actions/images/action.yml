@@ -8,6 +8,8 @@ inputs:
   bake:
     description: "restore, failing where there is none; look, for one; or none"
     default: restore
+  snapshot:
+    description: Debian's snapshot, in place of the one pinned
 
 outputs:
   baked:
@@ -19,6 +21,9 @@ outputs:
   bake-key:
     description: The key it's cached under
     value: ${{ steps.keys.outputs.bake-key }}
+  packaged:
+    description: Whether the snapshot's packages are cached
+    value: ${{ steps.packages.outputs.cache-hit }}
   packages-path:
     description: What the snapshot's packages are cached as
     value: ${{ steps.keys.outputs.packages-path }}
@@ -29,6 +34,11 @@ outputs:
 runs:
   using: composite
   steps:
+    - if: inputs.snapshot != ''
+      shell: bash
+      env:
+        SNAPSHOT: ${{ inputs.snapshot }}
+      run: sed -i "s/^Snapshot=.*/Snapshot=$SNAPSHOT/" images/mkosi.conf.d/debian/mkosi.conf
     - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       with:
         enable-cache: true
@@ -60,7 +70,8 @@ runs:
         lookup-only: ${{ inputs.bake == 'look' }}
         fail-on-cache-miss: ${{ inputs.bake == 'restore' }}
     # The snapshot's packages, the tools tree's among them, downloaded once: snapshot.debian.org throttles
-    - if: inputs.bake != 'look' || steps.bake.outputs.cache-hit != 'true'
+    - id: packages
+      if: inputs.bake != 'look' || steps.bake.outputs.cache-hit != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: ${{ steps.keys.outputs.packages-path }}

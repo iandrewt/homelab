@@ -60,7 +60,6 @@ jobs:
 
           catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
           extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
-          runners = {"x86-64": "ubuntu-26.04", "arm64": "ubuntu-24.04-arm"}
           base = os.environ["BASE"]
 
           def changed(paths, but=()):
@@ -87,15 +86,15 @@ jobs:
                         ".github/workflows/images-test.yml"]
 
           def job(image, **more):
-              architecture = catalog[image]["architecture"]
-              return {"image": image, "architecture": architecture, "runner": runners[architecture], **more}
+              return {"image": image, "architecture": catalog[image]["architecture"], **more}
 
           extended = sorted({i for e in extensions.values() for i in e["images"]})
           builds = [job(i) for i in catalog] if changed(workflow["on"]["pull_request"]["paths"], but=theirs) else []
           locks = [job(i) for i in extended]
           # Only where a playbook can reach: a board qemu emulates has no network
-          roles = [job(i, extensions=" ".join(n for n, e in extensions.items() if i in e["images"]))
-                   for i in extended if not catalog[i].get("board")] if changed(roles_read) else []
+          roles = [job(i, playbook=p, extensions=" ".join(n for n, e in extensions.items() if i in e["images"]))
+                   for i in extended if not catalog[i].get("board")
+                   for p in ("resolver-primary", "resolver-secondary", "step-ca", "pki-publish")] if changed(roles_read) else []
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               for key, value in {"builds": builds, "locks": locks, "roles": roles}.items():
                   out.write(f"{key}={json.dumps(value)}\n")
@@ -104,10 +103,10 @@ jobs:
     uses: ./.github/workflows/bake.yml
 
   build:
-    name: ${{ matrix.image }}
+    name: build / ${{ matrix.image }}
     needs: [plan, bake]
     if: needs.plan.outputs.builds != '[]'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -120,14 +119,13 @@ jobs:
           architecture: ${{ matrix.architecture }}
       # The test boots it under KVM where the runner offers it, emulated where it doesn't
       - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
       - run: uv run homelab image build "${{ matrix.image }}"
       - run: uv run homelab image test "${{ matrix.image }}"
 
   lock:
-    name: lock over ${{ matrix.image }}
+    name: lock / ${{ matrix.image }}
     needs: [plan, bake]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -140,14 +138,13 @@ jobs:
           architecture: ${{ matrix.architecture }}
       - run: uv run homelab image extension lock --check --image "${{ matrix.image }}"
 
-  # The roles that configure extensions, on a booted image taking them as this change builds them - a primary
-  # resolver, a secondary, and the CA - each run twice
+  # The roles that configure extensions, on a booted image taking them as this change builds them, each run twice
   roles:
-    name: roles on ${{ matrix.image }}
+    name: roles / ${{ matrix.playbook }} on ${{ matrix.image }}
     needs: [plan, bake]
     if: needs.plan.outputs.roles != '[]'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -163,13 +160,10 @@ jobs:
       - run: uv run homelab image build "$IMAGE"
       - run: for extension in ${{ matrix.extensions }}; do uv run homelab image extension build "$extension" --image "$IMAGE"; done
       - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: >-
-          uv run homelab image extension test "$IMAGE"
-          --playbook ansible/tests/resolver-primary.yml --playbook ansible/tests/resolver-secondary.yml
-          --playbook ansible/tests/step-ca.yml --playbook ansible/tests/pki-publish.yml
+      - run: uv run homelab image extension test "$IMAGE" --playbook "ansible/tests/${{ matrix.playbook }}.yml"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: roles-${{ matrix.image }}
+          name: roles-${{ matrix.playbook }}-${{ matrix.image }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/*.log
           retention-days: 7

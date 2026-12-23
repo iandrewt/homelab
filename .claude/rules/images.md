@@ -7,9 +7,7 @@ paths:
   - ".github/workflows/images-test.yml"
   - ".github/workflows/bake.yml"
   - ".github/actions/images/**"
-  - ".github/workflows/lock.yml"
-  - ".github/workflows/trains.yml"
-  - ".github/workflows/snapshot.yml"
+  - ".github/workflows/pins.yml"
   - "ansible/tests/**"
   - "docs/images.md"
 ---
@@ -22,8 +20,7 @@ image a pair of them, its family first, which a `mkosi.conf.d` file matching bot
 mkosi has no setting for. **Every package a build takes is Debian's snapshot's** (`Snapshot=` in
 `mkosi.conf.d/debian/`, a bake input), the tools tree's too; a source mkosi doesn't make (ymir's forky,
 the bake's apt while the baseline runs) is rewritten to the snapshot, or refused, since apt falls back to
-the live archive without a word. The snapshot workflow opens its weekly bump as a PR, the lock with it,
-whose images build when dispatched at its branch, and the kernel is the bake's, so it moves with the snapshot. **A distribution is baked once per architecture**: the `bake` profile,
+the live archive without a word. `pins.yml` bumps it weekly in a PR, the lock with it, and the kernel is the bake's, so it moves with the snapshot. **A distribution is baked once per architecture**: the `bake` profile,
 booted by `mkosi vm` with a login its credentials make, `baseline.yml` run against it with no
 NetBox or 1Password loaded, then sealed into a tar every image takes as `BaseTrees=`. CI caches it
 by its inputs: no job that builds can sign. A family and
@@ -48,8 +45,8 @@ last released from**, per image: what apt adds over the tree, every bundled pack
 its file's hash, and its own files'. Only a moved lock rebuilds one, at upstream's version and a count (`5.4.9-2`, as
 Arch's pkgrel): the base's libraries move with the base, under Debian's ABI and the release file's
 `VERSION_ID`, but a bundled one is a copy. A build refuses a lock that no longer resolves, and an
-extension that installs anything else; CI checks the lock on every change, and `trains.yml` locks a
-vendor's release again in a PR, each image on a runner of its architecture (`lock.yml`). What a package's scripts write in `/etc` and `/var` is gone: its users
+extension that installs anything else; CI checks the lock on every change, and `pins.yml` locks a
+vendor's release again daily in a PR, each image on a runner of its architecture. What a package's scripts write in `/etc` and `/var` is gone: its users
 and their groups become `sysusers.d`, the directories its packages hold in `/var` tmpfiles, and its
 enablement and configuration are the machine's. It may hold a role's own files (`files` in
 `extensions.toml`), the anycast loop and the resolvers' health check, which a package-managed host
@@ -75,7 +72,8 @@ networkd's own unit, a resolver's gateways its resolvers.
 trust that workflow by name, so what signs or publishes stays in it. What they share is `bake.yml` and the
 `images` action, which holds the caches' keys. `images-test.yml`'s plan reads what an image is made from off its
 own `paths`, less what only extensions and roles read. `main` only bakes, since what lands there is what its PR
-tested, and a PR or a tag restores no caches but its own and `main`'s; a bot's PR is tested when you dispatch it.
+tested, and a PR or a tag restores no caches but its own and `main`'s; a bot's PR runs once you approve its
+workflows. Each role's playbook is a job, since one VM can't hold them all: two serve port 80.
 
 **A family is released by a signed tag**, `image/<family>/<YYYY.MM.N>` on `main`, which `images.yml`
 checks first: it builds and tests every image of the family at that commit, all or none, and publishes them as
