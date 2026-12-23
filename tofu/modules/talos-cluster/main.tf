@@ -309,6 +309,23 @@ resource "talos_cluster" "this" {
   depends_on = [talos_machine.node]
 }
 
+# talos_cluster stops at etcd, and its health check at nodes that wait for the CNI. This only says
+# when: whatever uses the API verifies it.
+data "http" "ready" {
+  for_each = { for name, n in var.nodes : name => n.address if var.classes[n.class].machine_type == "controlplane" }
+
+  url      = "https://[${each.value}]:6443/readyz"
+  insecure = true
+
+  retry {
+    attempts     = 120
+    min_delay_ms = 5000
+    max_delay_ms = 5000
+  }
+
+  depends_on = [talos_machine.node, talos_cluster.this]
+}
+
 # Bump the version to mint a new client certificate
 resource "onepassword_item" "talosconfig" {
   vault    = var.onepassword_vault
