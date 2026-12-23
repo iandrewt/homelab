@@ -62,7 +62,8 @@ locals {
       source = one([for d in local.docs.charts[i] : d.spec if d.kind == "OCIRepository"])
       helm   = one([for d in local.docs.charts[i] : d if d.kind == "HelmRelease"])
       adopt  = c.adopt
-      values = c.values
+      # yamlencode quotes a variable, which would make a substituted number a string; Flux's own doesn't
+      values = replace(coalesce(c.values, yamlencode(try(one([for d in local.docs.charts[i] : d if d.kind == "HelmRelease"]).spec.values, {}))), "/\"(\\$\\{\\w+\\})\"/", "$1")
     }
   ]
 }
@@ -102,7 +103,7 @@ module "flux" {
           namespace           = try(c.helm.spec.targetNamespace, c.helm.metadata.namespace)
           create_namespace    = false
           version             = c.source.ref.tag
-          values_yaml         = coalesce(c.values, yamlencode(try(c.helm.spec.values, {})))
+          values_yaml         = c.values
           flux_adoption_check = { resource = "daemonset", api_group = "apps", name = c.adopt, namespace = try(c.helm.spec.targetNamespace, c.helm.metadata.namespace) }
         }
       ]
