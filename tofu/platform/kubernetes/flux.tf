@@ -66,17 +66,6 @@ data "onepassword_item" "proxmox_ccm" {
   title = "Proxmox API Token - ${each.key} tenant-${local.team}-${local.name}-ccm"
 }
 
-data "onepassword_item" "flux_github_app" {
-  vault = data.onepassword_vault.team.uuid
-  title = "GitHub App Key - Flux ${local.name}"
-}
-
-# While the repository is private, GHCR needs a token to pull the fleet
-data "onepassword_item" "ghcr" {
-  vault = data.onepassword_vault.team.uuid
-  title = "GitHub Token - Flux GHCR"
-}
-
 data "http" "cilium_crd" {
   for_each = local.cilium_crd
 
@@ -100,31 +89,9 @@ module "fleet" {
   ]
   manifests = concat([for crd in data.http.cilium_crd : crd.response_body], local.manifests)
 
-  secrets = merge(contains(local.taken, "proxmox-ccm") ? {
+  secrets = contains(local.taken, "proxmox-ccm") ? {
     proxmox-ccm-config = { data = { "values.yaml" = yamlencode(local.proxmox_ccm) } }
-    } : {}, {
-    flux-github-app = {
-      data = {
-        githubAppID                = data.onepassword_item.flux_github_app.username
-        githubAppInstallationOwner = "iandrewt"
-        githubAppPrivateKey        = data.onepassword_item.flux_github_app.credential
-      }
-    }
-    ghcr-pull = {
-      type = "kubernetes.io/dockerconfigjson"
-      data = {
-        ".dockerconfigjson" = jsonencode({
-          auths = {
-            "ghcr.io" = {
-              username = data.onepassword_item.ghcr.username
-              password = data.onepassword_item.ghcr.credential
-              auth     = base64encode("${data.onepassword_item.ghcr.username}:${data.onepassword_item.ghcr.credential}")
-            }
-          }
-        })
-      }
-    }
-  })
+  } : {}
 
   runtime_info = merge(local.pool_info, {
     cluster_name           = local.name

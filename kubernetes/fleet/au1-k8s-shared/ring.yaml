@@ -9,9 +9,6 @@ spec:
   url: oci://ghcr.io/iandrewt/homelab-fleet
   ref:
     semver: ">=0.0.0-0"
-  # While the repository is private
-  secretRef:
-    name: ghcr-pull
   verify:
     provider: cosign
     matchOIDCIdentity:

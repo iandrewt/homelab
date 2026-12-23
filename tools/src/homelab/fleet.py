@@ -1,8 +1,6 @@
 """Which fleet artifact a cluster's ring runs, and the files it was built from."""
 
-import base64
 import json
-import os
 import re
 import subprocess
 import sys
@@ -11,12 +9,7 @@ import urllib.request
 
 import yaml
 
-from . import secrets
 from .repo import Repo
-
-# The pull token while the repository is private; anonymous pulls are tried first
-TOKEN_REF_ENV = "GHCR_TOKEN_REF"
-TOKEN_REF = "op://Platform/GitHub Token - Flux GHCR"
 
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 REVISION = "org.opencontainers.image.revision"
@@ -117,31 +110,22 @@ class Registry:
         return self._get(f"/v2/{self.name}/manifests/{tag}", accept=MANIFEST)
 
     def _get(self, path: str, accept: str = "application/json") -> dict:
-        for authenticated in (False, True):
-            try:
-                request = urllib.request.Request(
-                    f"https://{self.host}{path}",
-                    headers={"Accept": accept, "Authorization": f"Bearer {self.token(authenticated)}"},
-                )
-                with urllib.request.urlopen(request) as response:
-                    return json.load(response)
-            except urllib.error.HTTPError as error:
-                if error.code not in (401, 403, 404) or authenticated:
-                    raise FleetError(f"{self.host}{path}: {error}") from error
-                self._token = None
-        raise AssertionError("unreachable")
+        try:
+            request = urllib.request.Request(
+                f"https://{self.host}{path}", headers={"Accept": accept, "Authorization": f"Bearer {self.token()}"}
+            )
+            with urllib.request.urlopen(request) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            raise FleetError(f"{self.host}{path}: {error}") from error
 
-    def token(self, authenticated: bool) -> str:
+    # Anonymous, which a registry still wants a token for
+    def token(self) -> str:
         if self._token:
             return self._token
         request = urllib.request.Request(
             f"https://{self.host}/token?scope=repository:{self.name}:pull&service={self.host}"
         )
-        if authenticated:
-            reference = os.environ.get(TOKEN_REF_ENV, TOKEN_REF)
-            username, password = secrets.resolve(f"{reference}/username", f"{reference}/credential")
-            basic = base64.b64encode(f"{username}:{password}".encode()).decode()
-            request.add_header("Authorization", f"Basic {basic}")
         with urllib.request.urlopen(request) as response:
             self._token = json.load(response)["token"]
         return self._token

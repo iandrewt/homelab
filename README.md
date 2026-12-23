@@ -281,10 +281,10 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 **Kubernetes**
 
 - [ ] Bring up au1-k8s-shared on address plan v2, replacing valhalla
-- [ ] Make the repository public, and drop the GHCR pull token
+- [x] Make the repository public, and drop the GHCR pull token
 - [ ] The boot service: cached Image Factory artifacts for UEFI HTTP Boot and iPXE, then metal nodes
 - [ ] Renovate for what Dependabot can't see: Talos and Kubernetes versions, Flux's charts and sources
-- [ ] External Secrets with 1Password - only the GitHub App key and its own token stay bootstrap-managed
+- [ ] External Secrets with 1Password - only its own token stays bootstrap-managed
 - [ ] A self-hosted discovery service, off Sidero's
 - [ ] Talos 1.15: `WorkloadResourceConfig` memory caps, and drop the explicit `lockdown=integrity`
 - [ ] Envoy's xDS back to ADS once cilium/cilium#49181 is fixed
