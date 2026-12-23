@@ -24,9 +24,9 @@ jobs:
       matrix:
         architecture: [x86-64, arm64]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - id: images
-        uses: ./.github/actions/images
+        uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
           bake: look

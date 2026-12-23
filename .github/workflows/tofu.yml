@@ -45,14 +45,14 @@ jobs:
       activate: ${{ steps.check.outputs.activate }}
       accounts: ${{ steps.credentials.outputs.accounts }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
 
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca  # v5.6.0
+      - uses: jdx/mise-action@v5.6.0
         with:
           version: 2026.12.3
           cache: false
@@ -148,7 +148,7 @@ jobs:
           echo "Plans sha256:$(sha256sum "$RUNNER_TEMP/plans.tar" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
 
       - if: github.event_name != 'pull_request' && steps.check.outputs.changes
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: plans
           path: ${{ runner.temp }}/plans.tar
@@ -169,12 +169,12 @@ jobs:
       ACCOUNTS: ${{ needs.plan.outputs.accounts }}
       ACTIVATE: ${{ needs.plan.outputs.activate }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: plans
           path: ${{ runner.temp }}
@@ -183,7 +183,7 @@ jobs:
       - run: tar -xf "$RUNNER_TEMP/plans.tar" --exclude=activate
 
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca  # v5.6.0
+      - uses: jdx/mise-action@v5.6.0
         with:
           version: 2026.12.3
           cache: false

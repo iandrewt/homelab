@@ -16,8 +16,8 @@ jobs:
     name: Test Python Tools
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends frr
@@ -30,8 +30,8 @@ jobs:
       run:
         working-directory: broker
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: broker/go.mod
           cache-dependency-path: broker/go.sum
@@ -46,9 +46,9 @@ jobs:
     name: Validate OpenTofu
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4  # v2.0.2
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/checkout@v7.0.1
+      - uses: opentofu/setup-opentofu@v2.0.2
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: tofu fmt -check -recursive tofu/
@@ -71,9 +71,9 @@ jobs:
     name: Build Kubernetes Manifests
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac  # v2.10.2
-      - uses: controlplaneio-fluxcd/flux-operator/actions/setup@532dbb923b477738d214cf78cf4dae8638e624d1  # v0.65.0
+      - uses: actions/checkout@v7.0.1
+      - uses: fluxcd/flux2/action@v2.10.2
+      - uses: controlplaneio-fluxcd/flux-operator/actions/setup@v0.65.0
       - working-directory: kubernetes
         run: |
           set -euo pipefail
@@ -100,8 +100,8 @@ jobs:
     name: Test Plan Policies
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca  # v5.6.0
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.6.0
         with:
           version: 2026.12.3
       - run: conftest verify --no-color --policy tofu/policy
@@ -110,20 +110,22 @@ jobs:
     name: Lint YAML and Workflows
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: uv run --only-group lint yamllint -s .
       # images.yml runs only at a release's tag, which can't be taken back
       - run: uv run --only-group lint actionlint
+      # actions.lock, against the workflows and upstream's tags
+      - uses: github/gh-actions-lock@verify/v0.5.1
 
   ansible-lint:
     name: Lint Ansible
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
@@ -140,8 +142,8 @@ jobs:
     name: Test Linux Roles
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: >-
@@ -156,7 +158,7 @@ jobs:
     name: Test CA Ceremony
     runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - run: shellcheck pki/*.sh
       - run: |
           mkdir "$RUNNER_TEMP/pki"

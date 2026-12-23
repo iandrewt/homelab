@@ -324,6 +324,7 @@ uv run homelab aws profiles       # a profile for every role account access mana
 uv run homelab activate <run>     # render an org-tier run's plans yourself, or check a release's tag, then activate it
 uv run homelab unifi apply <site> <step>   # a step of the firewall, dry-run until --apply
 uv run pytest
+gh actions-lock                    # after changing a workflow's `uses:`; its extension is github/gh-actions-lock
 (cd broker && go test ./...)       # the approvals broker, in Go
 broker/build.sh v0.1.0 <dir>        # its release, the same zips anywhere: docs/approvals.md
 

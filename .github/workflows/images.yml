@@ -45,7 +45,7 @@ jobs:
       subjects: ${{ steps.plan.outputs.subjects }}
       sums: ${{ steps.plan.outputs.sums }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       # A tag runs its own commit's workflow in the release environments, so a mistagged commit stops here; a
@@ -127,8 +127,8 @@ jobs:
       IMAGE: ${{ matrix.image }}
       SUBJECT: ${{ matrix.subject }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
       # The test boots it under KVM where the runner offers it, emulated where it doesn't
@@ -146,13 +146,13 @@ jobs:
           cp "$HOME/.cache/homelab/images/$IMAGE/signing/request-$ASKING.json" "rooted/$SUBJECT/signing/"
           if [ "$ASKING" = sums ]; then cp "$HOME/.cache/homelab/images/$IMAGE/signing/SHA256SUMS" "rooted/$SUBJECT/signing/"; fi
       - if: matrix.sign == 'release'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: request-1-${{ matrix.subject }}
           path: rooted/
           retention-days: 1
       - if: matrix.sign == 'release'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: state-${{ matrix.subject }}
           path: &state |
@@ -163,14 +163,14 @@ jobs:
           retention-days: 1
       # Only the last round joins the disk
       - if: matrix.sign == 'release'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: disk-${{ matrix.image }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/signing/disk/
           retention-days: 1
       # A mutable image's release, of which the release key signs only the sums
       - if: matrix.sign == 'test'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: files-${{ matrix.subject }}
           path: |
@@ -242,12 +242,12 @@ jobs:
           done
           echo "::error::Not activated within 30 minutes"
           exit 1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: request-1-*
           path: requests
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -303,13 +303,13 @@ jobs:
       SUBJECT: ${{ matrix.subject }}
       ROUND: 1
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       # For the tools tree, which joins them
-      - uses: ./.github/actions/images
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
           bake: none
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: state-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
@@ -320,12 +320,12 @@ jobs:
       - env:
           ASKING: "2"
         run: *reroot
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: request-2-${{ matrix.subject }}
           path: rooted/
           retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: state-2-${{ matrix.image }}
           path: *state
@@ -348,12 +348,12 @@ jobs:
     steps:
       - name: activation
         run: *activation
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: request-2-*
           path: requests
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -376,16 +376,16 @@ jobs:
       SUBJECT: ${{ matrix.subject }}
       ROUND: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
           bake: none
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: state-2-${{ matrix.image }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: disk-${{ matrix.image }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/signing/disk
@@ -395,7 +395,7 @@ jobs:
       - run: uv run homelab image assemble "$IMAGE"
       - run: ls -l /dev/kvm || echo "no KVM here"
       - run: uv run homelab image test "$IMAGE" --sign release
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-${{ matrix.subject }}
           path: |
@@ -405,7 +405,7 @@ jobs:
             ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.packages
           retention-days: 1
       # What carries the earlier rounds' signatures, which the sums' round checks are all published
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: payload-${{ matrix.subject }}
           path: |
@@ -414,7 +414,7 @@ jobs:
             ~/.cache/homelab/images/*/updates/*-verity-sig.*.raw
           retention-days: 1
       # What a release ships: the image as it's taken, its packages, and the keyring its updates are checked by
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: files-${{ matrix.subject }}
           path: |
@@ -445,16 +445,16 @@ jobs:
       EXTENSION: ${{ matrix.extension }}
       SUBJECT: ${{ matrix.subject }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       # Nothing another job cached, in a job its environment lets sign
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -477,24 +477,24 @@ jobs:
         run: *reroot
       - run: mkdir -p ahead && mv "$HOME/.cache/homelab/images/$IMAGE/stable" "ahead/$SUBJECT"
       # As long as a promotion's approval may wait
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: stable-${{ matrix.subject }}
           path: ahead/
           retention-days: 31
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: request-sums-${{ matrix.subject }}
           path: rooted/
           retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: staged-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/signing/
           retention-days: 1
       # A card's image, compressed here, so publish and the GitHub release upload the bytes these sums name:
       # compressing it again needn't give the same ones
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: card-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.raw.xz
@@ -521,12 +521,12 @@ jobs:
     steps:
       - name: activation
         run: *activation
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: request-sums-*
           path: requests
           merge-multiple: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: payload-*
           path: payload
@@ -556,7 +556,7 @@ jobs:
                       if not any(form in data for data in files for form in forms):
                           sys.exit(f"::error::{subject}'s {name} signature is in nothing it publishes")
                       print(f"{subject}'s {name} is published")
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -582,20 +582,20 @@ jobs:
       SUBJECT: ${{ matrix.subject }}
       ROUND: sums
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: release-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: staged-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/signing
       # A pattern, since only a card's image made one
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: card-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
@@ -603,7 +603,7 @@ jobs:
       - env:
           SIGNED: ${{ needs.sign-sums.outputs.signatures }}
         run: *answer
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -628,15 +628,15 @@ jobs:
       SUBJECT: release
       SHIPPED: ${{ needs.plan.outputs.kind == 'extension' && needs.plan.outputs.extensions || needs.plan.outputs.builds }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: files-*
           path: files
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: card-*
           path: cards
@@ -671,12 +671,12 @@ jobs:
       - env:
           ASKING: sums
         run: *reroot
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: request-sums-release
           path: rooted/
           retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: github-release
           path: release/
@@ -704,22 +704,22 @@ jobs:
       SIGNED: ${{ needs.sign-sums.outputs.signatures }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: github-release
           path: release
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: request-sums-release
           path: ~/.cache/homelab/images
       - run: |
           jq -e '.release' <<< "$SIGNED" > ~/.cache/homelab/images/release/signing/signatures-sums.json
           uv run homelab image release-sums release
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+      - uses: actions/attest@v4.2.2
         with:
           subject-checksums: release/SHA256SUMS
       - run: |
@@ -755,20 +755,20 @@ jobs:
       IMAGE: ${{ matrix.image }}
       SUBJECT: ${{ matrix.subject }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
       - run: uv run homelab image extension build "$EXTENSION" --image "$IMAGE" --sign release
       - env:
           ASKING: "1"
         run: *reroot
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: request-1-${{ matrix.subject }}
           path: rooted/
           retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: state-${{ matrix.subject }}
           path: |
@@ -793,12 +793,12 @@ jobs:
       FAMILY: ${{ matrix.family }}
       ROUND: 1
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
           bake: none
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: state-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
@@ -823,7 +823,7 @@ jobs:
           fi
       - run: ls -l /dev/kvm || echo "no KVM here"
       - run: uv run homelab image extension test "$IMAGE" "$EXTENSION" --sign release
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-${{ matrix.subject }}
           path: |
@@ -838,12 +838,12 @@ jobs:
           for file in ~/.cache/homelab/images/"$IMAGE"/extensions/"$EXTENSION"/*.{raw,packages}; do
             cp "$file" "release/$EXTENSION-${{ matrix.version }}-$IMAGE.${file##*.}"
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: payload-${{ matrix.subject }}
           path: payload/
           retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: files-${{ matrix.subject }}
           path: release/*
@@ -893,16 +893,16 @@ jobs:
     outputs:
       moved: ${{ steps.promote.outputs.moved }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: stable-*
           path: ahead
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -935,7 +935,7 @@ jobs:
           done
           echo "moved=$moved" >> "$GITHUB_OUTPUT"
       - if: steps.promote.outputs.moved != '[]'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: promoted
           path: promoted/
@@ -965,11 +965,11 @@ jobs:
         env:
           ASK: "false"
         run: *activation
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: promoted
           path: requests
-      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
@@ -997,18 +997,18 @@ jobs:
       SIGNED: ${{ needs.promote-sign.outputs.signatures }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
       - if: env.MOVED != '[]'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           enable-cache: false
       - if: env.MOVED != '[]'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: promoted
           path: promoted
       - if: env.MOVED != '[]'
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e  # v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}

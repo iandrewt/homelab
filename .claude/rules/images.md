@@ -70,7 +70,8 @@ networkd's own unit, a resolver's gateways its resolvers.
 
 **`images-test.yml` tests and `images.yml` releases**, which only a tag starts: the broker and the AWS roles
 trust that workflow by name, so what signs or publishes stays in it. What they share is `bake.yml` and the
-`images` action, which holds the caches' keys. `images-test.yml`'s plan reads what an image is made from off its
+`images` action, which holds the caches' keys and is used as `$/.github/actions/images`, since only that form
+can be in `actions.lock`. `images-test.yml`'s plan reads what an image is made from off its
 own `paths`, less what only extensions and roles read. `main` only bakes, since what lands there is what its PR
 tested, and a PR or a tag restores no caches but its own and `main`'s; a bot's PR runs once you approve its
 workflows. Each role's playbook is a job, since one VM can't hold them all: two serve port 80.

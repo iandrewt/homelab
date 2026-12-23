@@ -46,7 +46,7 @@ jobs:
       locks: ${{ steps.plan.outputs.locks }}
       roles: ${{ steps.plan.outputs.roles }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
@@ -115,8 +115,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.builds) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
       # The test boots it under KVM where the runner offers it, emulated where it doesn't
@@ -134,8 +134,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.locks) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
       - run: uv run homelab image extension lock --check --image "${{ matrix.image }}"
@@ -154,8 +154,8 @@ jobs:
     env:
       IMAGE: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: ./.github/actions/images
+      - uses: actions/checkout@v7.0.1
+      - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
       - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
@@ -164,7 +164,7 @@ jobs:
       - run: ls -l /dev/kvm || echo "no KVM here"
       - run: uv run homelab image extension test "$IMAGE" --playbook "ansible/tests/${{ matrix.playbook }}.yml"
       - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: roles-${{ matrix.playbook }}-${{ matrix.image }}
           path: ~/.cache/homelab/images/${{ matrix.image }}/*.log
