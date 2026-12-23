@@ -16,6 +16,15 @@ resource "proxmox_virtual_environment_cluster_firewall" "this" {
   }
 }
 
+locals {
+  # Proxmox reads a single address back without its length, and a set whose entries differ is replaced
+  trusted = {
+    for tag, prefixes in module.netbox.trusted : tag => [
+      for p in prefixes : trimsuffix(p, strcontains(p, ":") ? "/128" : "/32")
+    ]
+  }
+}
+
 # Proxmox's own: what it holds reaches the GUI, SSH, VNC and SPICE through its built-in rules
 resource "proxmox_virtual_environment_firewall_ipset" "management" {
   name    = "management"
@@ -34,7 +43,7 @@ resource "proxmox_virtual_environment_firewall_ipset" "api" {
   comment = "Allowed to reach the API, not SSH. Managed by OpenTofu."
 
   dynamic "cidr" {
-    for_each = module.netbox.trusted["proxmox-api"]
+    for_each = local.trusted["proxmox-api"]
     content {
       name = cidr.value
     }
@@ -46,7 +55,7 @@ resource "proxmox_virtual_environment_firewall_ipset" "acme_ca" {
   comment = "The CA, which checks a node's names on port 80. Managed by OpenTofu."
 
   dynamic "cidr" {
-    for_each = module.netbox.trusted["acme-ca"]
+    for_each = local.trusted["acme-ca"]
     content {
       name = cidr.value
     }
