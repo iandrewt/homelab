@@ -44,17 +44,21 @@ locals {
     }
   }
 
+  # Padded to a multiple of three bytes, so its base64 has no `=`, which the bootstrap may drop
+  roots = join("", [for f in sort(fileset("${path.module}/../../../pki", "root-*.crt")) : file("${path.module}/../../../pki/${f}")])
+
   # The default pool is the bootstrap's, so a manifest of its own; the rest are the pools
-  # component's inputs. Compact JSON has no spaces, which Flux's substitution needs.
+  # component's inputs. Compact JSON has no spaces, which Flux's substitution needs, and single
+  # quotes, since the bootstrap writes each value between double ones.
   pool_info = merge(
     { for f, prefix in local.owned["pods-default"] : "pods_default_${f}" => prefix },
     {
-      pools = jsonencode([
+      pools = replace(jsonencode([
         for purpose, pool in local.pools : merge(
           { for k, v in pool : k => v if k != "role" },
           local.owned[purpose],
         ) if purpose != "pods-default" && length(local.owned[purpose]) > 0
-      ])
+      ]), "\"", "'")
     },
   )
 }
@@ -102,7 +106,7 @@ module "fleet" {
     cilium_veth            = module.talos.workload.veth
     talos_workload_asn     = tostring(local.asn.workload)
     talos_workload_address = module.talos.workload.address
-    private_ca_roots       = base64encode(join("", [for f in sort(fileset("${path.module}/../../../pki", "root-*.crt")) : file("${path.module}/../../../pki/${f}")]))
+    private_ca_roots       = base64encode("${local.roots}${substr("\n\n", 0, (3 - length(local.roots) % 3) % 3)}")
   })
 
   depends_on = [module.talos]
