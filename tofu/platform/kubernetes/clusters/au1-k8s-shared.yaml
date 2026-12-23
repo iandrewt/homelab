@@ -24,7 +24,7 @@ classes:
     machine_type: worker
     lifecycle: permanent
     talos: v1.14.9
-    extensions: [siderolabs/i915, siderolabs/qemu-guest-agent]
+    extensions: [siderolabs/i915, siderolabs/mei, siderolabs/qemu-guest-agent]
     install_disk: disk.dev_path == "/dev/sda"
     labels:
       node.homelab.io/gpu: arc
