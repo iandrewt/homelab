@@ -52,7 +52,7 @@ jobs:
           persist-credentials: false
 
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.3
           cache: false
@@ -183,7 +183,7 @@ jobs:
       - run: tar -xf "$RUNNER_TEMP/plans.tar" --exclude=activate
 
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.3
           cache: false
