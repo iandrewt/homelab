@@ -114,7 +114,9 @@ locals {
   }
 
   owned_addresses = [
-    for a in distinct(flatten([for r in data.netbox_ip_addresses.role : r.ip_addresses])) : {
+    for a in distinct(flatten([for r in data.netbox_ip_addresses.role : [for i in r.ip_addresses : {
+      ip_address = i.ip_address, dns_name = i.dns_name, custom_fields = i.custom_fields
+      }]])) : {
       address  = split("/", a.ip_address)[0]
       family   = strcontains(a.ip_address, ":") ? "ipv6" : "ipv4"
       dns_name = a.dns_name
