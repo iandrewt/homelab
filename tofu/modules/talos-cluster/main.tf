@@ -212,7 +212,7 @@ locals {
           labels     = merge(var.classes[n.class].labels, { "node.homelab.io/lifecycle" = var.classes[n.class].lifecycle })
           taints     = var.classes[n.class].lifecycle == "transient" ? { "node.homelab.io/lifecycle" = "transient:NoSchedule" } : {}
         },
-        { apiVersion = "v1alpha1", kind = "DHCPv4Config", name = n.links.node },
+        { apiVersion = "v1alpha1", kind = "DHCPv4Config", name = n.link },
         {
           apiVersion = "v1alpha1"
           kind       = "BGPInstanceConfig"
@@ -234,7 +234,7 @@ locals {
           name       = "fabric"
           localASN   = var.bgp.asn
           # The router ID is the first IPv4 address advertised: the node's lease
-          advertise    = concat([n.links.node], var.classes[n.class].machine_type == "controlplane" ? ["lo"] : [])
+          advertise    = concat([n.link], var.classes[n.class].machine_type == "controlplane" ? ["lo"] : [])
           importRoutes = [{ bgpInstance = "workload", prefixes = var.bgp.import }]
           # A session per family: over IPv4, GoBGP's IPv6 next hop is IPv4-mapped
           neighbors = [for f in local.family_order : { address = var.network.node[f].gateway, peerASN = 0 }]
@@ -249,12 +249,14 @@ locals {
         }
       ],
       # Nothing answers DHCP or RA on a VLAN-only network
-      n.links.san == null ? [] : [{
-        apiVersion = "v1alpha1"
-        kind       = "LinkConfig"
-        name       = n.links.san
-        addresses  = [{ address = "${n.san_address}/64" }]
-      }],
+      [
+        for s in n.static : {
+          apiVersion = "v1alpha1"
+          kind       = "LinkConfig"
+          name       = s.link
+          addresses  = [{ address = "${s.address}/64" }]
+        }
+      ],
     )
   }
 

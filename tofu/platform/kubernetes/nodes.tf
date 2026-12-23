@@ -97,16 +97,14 @@ locals {
     }
   }
 
-  san = contains(try(local.cluster.vnets, []), "san") ? "san" : null
-
   nodes = merge(
     {
       for name, n in local.cluster.nodes : name => {
         class        = n.class
         address      = local.eui64[name][local.node_vlan.vnet]
         install_disk = local.cluster.classes[n.class].install_disk
-        links        = { node = local.vm_links[local.node_vlan.vnet], san = local.san == null ? null : local.vm_links[local.san] }
-        san_address  = local.san == null ? null : local.eui64[name][local.san]
+        link         = local.vm_links[local.node_vlan.vnet]
+        static       = { for vnet in try(local.cluster.vnets, []) : vnet => { link = local.vm_links[vnet], address = local.eui64[name][vnet] } }
       }
     },
     {
@@ -114,8 +112,8 @@ locals {
         class        = m.class
         address      = local.eui64[name][local.node_vlan.vnet]
         install_disk = local.cluster.classes[m.class].install_disk
-        links        = { node = m.interfaces[local.node_vlan.vnet].name, san = local.san == null ? null : m.interfaces[local.san].name }
-        san_address  = local.san == null ? null : local.eui64[name][local.san]
+        link         = m.interfaces[local.node_vlan.vnet].name
+        static       = { for vnet in try(local.cluster.vnets, []) : vnet => { link = m.interfaces[vnet].name, address = local.eui64[name][vnet] } }
       }
     },
   )

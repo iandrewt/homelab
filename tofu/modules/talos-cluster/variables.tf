@@ -46,16 +46,15 @@ variable "nodes" {
     class        = string
     address      = string
     install_disk = string
-    links        = object({ node = string, san = optional(string) })
-    san_address  = optional(string)
+    link         = string
+    static       = optional(map(object({ link = string, address = string })), {})
   }))
-  description = "Every node, VM or metal: its class, the IPv6 address its Talos API answers on, its install disk as CEL, and its links."
+  description = "Every node, VM or metal: its class, the IPv6 address its Talos API answers on, its install disk as CEL, its link on the node network, and its address on each VLAN-only network, by VNet."
 }
 
 variable "network" {
   type = object({
     node     = map(object({ cidr = string, gateway = string }))
-    san      = optional(string)
     pods     = map(string)
     services = optional(map(string), { ipv6 = "fd00:10:96::/112", ipv4 = "10.96.0.0/12" })
   })
