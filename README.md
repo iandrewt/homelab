@@ -287,6 +287,7 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 - [ ] External Secrets with 1Password - only its own token stays bootstrap-managed
 - [ ] A self-hosted discovery service, off Sidero's
 - [ ] Talos 1.15: `WorkloadResourceConfig` memory caps, and drop the explicit `lockdown=integrity`
+- [ ] `wait_for_control_plane` and `try_mode` on `talos_machine`, and `-parallelism=1` for every config change, once siderolabs/terraform-provider-talos#423 is released: today all three API servers can restart at once
 - [ ] LLDP on the Talos nodes (`siderolabs/lldpd`) once Cilium's host firewall passes it - cilium/cilium#17877
 - [ ] Confirm a DHCP lease renews through the host firewall
 
