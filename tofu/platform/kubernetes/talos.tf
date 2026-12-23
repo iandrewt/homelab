@@ -1,3 +1,7 @@
+locals {
+  originated = distinct(flatten([for purpose in concat(local.blocks, keys(local.pools)) : values(local.owned[purpose])]))
+}
+
 module "talos" {
   source = "../../modules/talos-cluster"
 
@@ -32,7 +36,12 @@ module "talos" {
     asn          = local.asn.fabric
     workload_asn = local.asn.workload
     cilium_asn   = local.asn.cilium
-    import       = flatten([for purpose in concat(local.blocks, keys(local.pools)) : values(local.owned[purpose])])
+    # Talos refuses a prefix inside another, which already covers it
+    import = [
+      for p in local.originated : p if !anytrue([
+        for q in local.originated : q != p && strcontains(q, ":") == strcontains(p, ":") && cidrcontains(q, p)
+      ])
+    ]
   }
 
   oidc = {
