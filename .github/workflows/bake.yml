@@ -1,14 +1,12 @@
 name: bake
 
 # Each architecture's bake, cached by what it's a function of, so a change to a family or target doesn't bake
-# again, and one any workflow makes serves the others
+# again. A pull request or a tag restores only its own caches and main's, so main keeps the one they all take
 on:
+  push:
+    branches: [main]
   workflow_call:
     inputs:
-      bakes:
-        description: Each architecture and the runner it's baked on, a JSON matrix
-        type: string
-        required: true
       ref:
         description: What to bake, if not the run's own commit
         type: string
@@ -24,7 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.bakes) }}
+        include:
+          - { architecture: x86-64, runner: ubuntu-26.04 }
+          - { architecture: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

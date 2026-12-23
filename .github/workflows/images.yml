@@ -32,7 +32,6 @@ jobs:
   plan:
     runs-on: ubuntu-slim
     outputs:
-      bakes: ${{ steps.plan.outputs.bakes }}
       builds: ${{ steps.plan.outputs.builds }}
       extensions: ${{ steps.plan.outputs.extensions }}
       version: ${{ steps.plan.outputs.version }}
@@ -98,23 +97,18 @@ jobs:
                   signed = any("\nVerity=defer" in pathlib.Path(f"images/mkosi.profiles/{p}/mkosi.conf").read_text()
                                for p in entry["profiles"])
                   builds.append(job(image, subject=image, version=version, sign="release" if signed else "test"))
-          bakes = [{"architecture": a, "runner": runners[a]}
-                   for a in sorted({j["architecture"] for j in builds + released})]
           signed = [b for b in builds if b["sign"] == "release"] or released
           subjects = [s["subject"] for s in signed]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               for key, value in {"version": version, "kind": kind, "family": family, "signing": f"{kind}-release",
-                                 "builds": json.dumps(builds), "bakes": json.dumps(bakes),
-                                 "extensions": json.dumps(released), "signed": json.dumps(signed),
-                                 "subjects": json.dumps(subjects),
+                                 "builds": json.dumps(builds), "extensions": json.dumps(released),
+                                 "signed": json.dumps(signed), "subjects": json.dumps(subjects),
                                  "sums": json.dumps([*subjects, *(f"{s}.stable" for s in subjects), "release"])}.items():
                   out.write(f"{key}={value}\n")
 
   bake:
     needs: plan
     uses: ./.github/workflows/bake.yml
-    with:
-      bakes: ${{ needs.plan.outputs.bakes }}
 
   # A release's build signs nothing: it asks for what it needs signed, round by round, and only the sign jobs hold
   # the key. A mutable image's needs none, so it's tested here

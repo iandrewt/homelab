@@ -74,7 +74,8 @@ networkd's own unit, a resolver's gateways its resolvers.
 **`images-test.yml` tests and `images.yml` releases**, which only a tag starts: the broker and the AWS roles
 trust that workflow by name, so what signs or publishes stays in it. What they share is `bake.yml` and the
 `images` action, which holds the caches' keys. `images-test.yml`'s plan reads what an image is made from off its
-own `paths`, less what only extensions and roles read.
+own `paths`, less what only extensions and roles read. `main` only bakes, since what lands there is what its PR
+tested, and a PR or a tag restores no caches but its own and `main`'s; a bot's PR is tested when you dispatch it.
 
 **A family is released by a signed tag**, `image/<family>/<YYYY.MM.N>` on `main`, which `images.yml`
 checks first: it builds and tests every image of the family at that commit, all or none, and publishes them as

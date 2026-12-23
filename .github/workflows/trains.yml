@@ -104,4 +104,6 @@ jobs:
           $(git diff --unified=0 HEAD~1 -- images/extensions.lock | tail -n +5)
           \`\`\`
 
+          Its tests run when you dispatch them: \`gh workflow run images-test.yml --ref $BRANCH\`.
+
           They release together once this lands, by the next \`extension/ymir/<YYYY.MM.N>\` tag. It lands by squash."

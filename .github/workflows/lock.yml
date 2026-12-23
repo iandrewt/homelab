@@ -27,7 +27,6 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
-      bakes: ${{ steps.plan.outputs.bakes }}
       locks: ${{ steps.plan.outputs.locks }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -44,15 +43,12 @@ jobs:
           images = sorted({i for e in extensions.values() for i in e["images"]})
           locks = [{"image": i, "architecture": catalog[i]["architecture"], "runner": runners[catalog[i]["architecture"]]}
                    for i in images]
-          bakes = [{"architecture": a, "runner": runners[a]} for a in sorted({j["architecture"] for j in locks})]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"bakes={json.dumps(bakes)}\nlocks={json.dumps(locks)}\n")
+              out.write(f"locks={json.dumps(locks)}\n")
 
   bake:
-    needs: plan
     uses: ./.github/workflows/bake.yml
     with:
-      bakes: ${{ needs.plan.outputs.bakes }}
       ref: ${{ inputs.ref }}
 
   lock:

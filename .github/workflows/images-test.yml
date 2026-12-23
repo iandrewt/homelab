@@ -4,9 +4,8 @@ name: images-test
 # roles'; each extension's lock, still resolving over the images; and the roles extensions are configured by,
 # where something they read changed. images.yml releases them
 on:
-  push:
-    branches: [main]
-    paths: &paths
+  pull_request:
+    paths:
       - images/**
       - ansible/baseline.yml
       - ansible/baseline/**
@@ -28,8 +27,6 @@ on:
       - .github/actions/images/**
       - .github/workflows/bake.yml
       - .github/workflows/images-test.yml
-  pull_request:
-    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -44,7 +41,6 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
-      bakes: ${{ steps.plan.outputs.bakes }}
       builds: ${{ steps.plan.outputs.builds }}
       locks: ${{ steps.plan.outputs.locks }}
       roles: ${{ steps.plan.outputs.roles }}
@@ -58,20 +54,20 @@ jobs:
       - id: plan
         shell: uv run python {0}
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           import json, os, pathlib, subprocess, tomllib, yaml
 
           catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
           extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
           runners = {"x86-64": "ubuntu-26.04", "arm64": "ubuntu-24.04-arm"}
-          base = os.environ["BASE"].strip("0")
+          base = os.environ["BASE"]
 
           def changed(paths, but=()):
               """Whether any path here changed but these, matched as `on:` matches them. A dispatch changes them all."""
               specs = [*(f":(glob){p}" for p in paths), *(f":(exclude,glob){p}" for p in but)]
               return not base or subprocess.run(
-                  ["git", "diff", "--quiet", os.environ["BASE"], "HEAD", "--", *specs]).returncode != 0
+                  ["git", "diff", "--quiet", base, "HEAD", "--", *specs]).returncode != 0
 
           # As strings, or YAML reads `on` as true
           workflow = yaml.load(pathlib.Path(".github/workflows/images-test.yml").read_text(), yaml.BaseLoader)
@@ -95,22 +91,17 @@ jobs:
               return {"image": image, "architecture": architecture, "runner": runners[architecture], **more}
 
           extended = sorted({i for e in extensions.values() for i in e["images"]})
-          builds = [job(i) for i in catalog] if changed(workflow["on"]["push"]["paths"], but=theirs) else []
+          builds = [job(i) for i in catalog] if changed(workflow["on"]["pull_request"]["paths"], but=theirs) else []
           locks = [job(i) for i in extended]
           # Only where a playbook can reach: a board qemu emulates has no network
           roles = [job(i, extensions=" ".join(n for n, e in extensions.items() if i in e["images"]))
                    for i in extended if not catalog[i].get("board")] if changed(roles_read) else []
-          bakes = [{"architecture": a, "runner": runners[a]}
-                   for a in sorted({j["architecture"] for j in builds + locks + roles})]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              for key, value in {"bakes": bakes, "builds": builds, "locks": locks, "roles": roles}.items():
+              for key, value in {"builds": builds, "locks": locks, "roles": roles}.items():
                   out.write(f"{key}={json.dumps(value)}\n")
 
   bake:
-    needs: plan
     uses: ./.github/workflows/bake.yml
-    with:
-      bakes: ${{ needs.plan.outputs.bakes }}
 
   build:
     name: ${{ matrix.image }}
