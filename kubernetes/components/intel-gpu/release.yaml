@@ -33,6 +33,11 @@ spec:
   chartRef:
     kind: OCIRepository
     name: intel-gpu-resource-driver
+  # xpumd's schema refers to others by URL, which Helm in Flux won't fetch
+  install:
+    disableSchemaValidation: true
+  upgrade:
+    disableSchemaValidation: true
   values:
     kubeletPlugin:
       nodeSelector:
