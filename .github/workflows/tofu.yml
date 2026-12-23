@@ -54,7 +54,7 @@ jobs:
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
       - uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.3
+          version: 2026.12.15
           cache: false
 
       - name: credentials
@@ -185,7 +185,7 @@ jobs:
       # Each tool from mise.lock's URL, checked against its checksum: a cached install isn't checked again
       - uses: jdx/mise-action@v5.6.2
         with:
-          version: 2026.12.3
+          version: 2026.12.15
           cache: false
 
       # OrgTofuApply holds nothing until its tags name this run and attempt: each account the plans

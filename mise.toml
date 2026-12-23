@@ -1,6 +1,6 @@
 [tools]
-opentofu = "1.13.10"
-aws-cli = "2.42.4"
+opentofu = "1.13.13"
+aws-cli = "2.44.7"
 conftest = "0.71.1"
 terramate = "0.17.4"
 
