@@ -21,6 +21,18 @@ Run [netbox-docker](https://github.com/netbox-community/netbox-docker), with thr
 netbox-dns 1.7, netbox-bgp 0.20 and netbox-dhcp 0.2. The plugins change shape between versions,
 so match them, or expect `homelab netbox plan` to tell you what moved.
 
+netbox-dns refuses a zone named `_acme-challenge` until its plugin settings allow the underscore, and a delegation to one:
+
+```python
+PLUGINS_CONFIG = {
+    "netbox_dns": {
+        "tolerate_characters_in_zone_labels": "_",
+        # The plugin's own list, and NS
+        "tolerate_leading_underscore_types": ["TXT", "SRV", "SVCB", "TLSA", "CNAME", "DNAME", "NS"],
+    },
+}
+```
+
 **Nothing runs as an admin.** Each consumer is a NetBox user of its own, so the changelog says
 which one changed what, and its token can do only what its groups can:
 
