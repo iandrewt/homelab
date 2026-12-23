@@ -21,7 +21,7 @@ spec:
     url: https://github.com/iandrewt/homelab.git
     ref: refs/heads/main
     path: kubernetes/fleet/au1-k8s-shared
-  # A component a cluster takes but whose pool NetBox doesn't give it fails, not substitutes ""
+  # A fix is deployed at once, not after the broken version's health checks time out
   kustomize:
     patches:
       - target:
@@ -30,4 +30,4 @@ spec:
         patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --feature-gates=StrictPostBuildSubstitutions=true
+            value: --feature-gates=CancelHealthCheckOnNewRevision=true
