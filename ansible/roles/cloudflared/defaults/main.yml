@@ -1,0 +1,3 @@
+---
+# The tunnel's token, which says which tunnel it serves. Its routes and hostnames are Cloudflare's
+cloudflared_token: ~

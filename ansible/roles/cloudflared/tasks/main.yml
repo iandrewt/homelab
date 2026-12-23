@@ -1,0 +1,25 @@
+---
+- name: Make its configuration's directory
+  ansible.builtin.file:
+    path: /etc/cloudflared
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Root's alone: systemd hands it to the service as a credential
+- name: Write the tunnel's token
+  ansible.builtin.copy:
+    content: "{{ cloudflared_token | mandatory }}"
+    dest: /etc/cloudflared/token
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart cloudflared
+
+- name: Run it
+  ansible.builtin.systemd_service:
+    name: cloudflared
+    state: started
+    enabled: true

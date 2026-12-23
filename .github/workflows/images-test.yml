@@ -13,6 +13,7 @@ on:
       - ansible/requirements.yml
       # What an extension holds of a role's, and the roles its tests prove
       - ansible/roles/*/files/**
+      - ansible/roles/cloudflared/**
       - ansible/roles/frr_bgp/**
       - ansible/roles/powerdns_resolver/**
       - ansible/roles/step_ca/**
@@ -76,7 +77,8 @@ jobs:
           theirs = ["images/extensions.lock", "images/vendors/**", *profiles, "ansible/roles/**", "ansible/tests/**",
                     "tools/src/homelab/image/extension.py"]
           # What the roles' tests run on: the roles, what a ymir host takes, and ymir and its extensions
-          roles_read = [*(f"ansible/roles/{r}/**" for r in ("frr_bgp", "pki_publish", "powerdns_resolver", "step_ca")),
+          roles_read = [*(f"ansible/roles/{r}/**" for r in ("cloudflared", "frr_bgp", "pki_publish", "powerdns_resolver",
+                                                           "step_ca")),
                         "ansible/tests/**", "ansible/baseline.yml", "ansible/baseline/**",
                         *(f"ansible/collections/ansible_collections/homelab/linux/roles/{r}/**"
                           for r in ("extensions", "host", "host_firewall")),
@@ -95,7 +97,7 @@ jobs:
           # Only where a playbook can reach: a board qemu emulates has no network
           roles = [job(i, playbook=p, extensions=" ".join(n for n, e in extensions.items() if i in e["images"]))
                    for i in extended if not catalog[i].get("board")
-                   for p in ("resolver-primary", "resolver-secondary", "step-ca", "pki-publish")] if changed(roles_read) else []
+                   for p in ("resolver-primary", "resolver-secondary", "step-ca", "pki-publish", "cloudflared")] if changed(roles_read) else []
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               for key, value in {"builds": builds, "locks": locks, "roles": roles}.items():
                   out.write(f"{key}={json.dumps(value)}\n")

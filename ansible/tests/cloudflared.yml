@@ -1,0 +1,34 @@
+---
+# The connector's role on a booted ymir, with a token for no tunnel:
+#   uv run homelab image extension test ymir-amd64-vm --playbook ansible/tests/cloudflared.yml
+- name: Baseline
+  ansible.builtin.import_playbook: ../baseline.yml
+
+- name: A connector
+  hosts: build
+  become: true
+  vars:
+    tunnel: 00000000-0000-4000-8000-000000000000
+    cloudflared_token: "{{ {'a': '0' * 32, 't': tunnel, 's': ('0' * 32) | b64encode} | to_json | b64encode }}"
+  roles:
+    - cloudflared
+  tasks:
+    - name: Restart it now, if it changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check it reads its token, confined as it is
+      ansible.builtin.command:
+        cmd: journalctl --boot --unit cloudflared --quiet --grep "Starting tunnel tunnelID={{ tunnel }}"
+      register: started
+      changed_when: false
+      retries: 10
+      delay: 2
+      until: started.rc == 0
+
+    # What assesses an update, so it has to fail where nothing is connected
+    - name: Check it isn't ready without a tunnel
+      ansible.builtin.command:
+        cmd: cloudflared tunnel --metrics 127.0.0.1:20241 ready
+      register: ready
+      changed_when: false
+      failed_when: ready.rc == 0

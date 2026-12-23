@@ -1,0 +1,8 @@
+---
+extensions_enabled: [cloudflared]
+
+# An update is kept once it's connected to Cloudflare
+host_upgrade_check: cloudflared tunnel --metrics 127.0.0.1:20241 ready
+
+host_firewall_needed:
+  - { protocol: tcp, port: 22 }

@@ -1,3 +1,7 @@
+[cloudflared]
+images = ["ymir-amd64-vm"]
+package = "cloudflared"
+
 [dnsdist]
 images = ["ymir-amd64-vm", "ymir-arm64-raspi3"]
 package = "dnsdist"

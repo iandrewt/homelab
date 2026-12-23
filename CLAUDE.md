@@ -68,6 +68,7 @@ where NetBox has nothing, and points at a built-in object rather than a choice:
 | what a host admits | its Services, which `host_firewall` makes its nftables from; nothing else comes in |
 | a resolver | Device or VM, role `dns-resolver`, holding its authoritative address per family, named `<host>.titmuss.zone` as its NS records name it; a VM's size, cluster, host and VLAN are what `network/dns` builds |
 | a CA | VM, role `certificate-authority`, tenant Security, its size, cluster, host and VLAN what `security/pki` builds |
+| a tunnel connector | VM, role `tunnel-connector`, tenant Network, tag `connector`: a site's Cloudflare tunnel, dialled from inside. Whoever comes through it arrives from its address, so it's a host of its own, never a resolver |
 | the recursor | FHRP group `recursor`, the global `dns-recursor` pool's address, `dns.titmuss.zone`, originated by every fleet |
 | which view names an address | the view holding the longest prefix with any: `_default_` the home blocks, `public` the nameservers' and the recursor's pools, so their glue follows NetBox. netbox_dns writes a PTR only in its forward record's view, so those PTRs are stated |
 | what DHCP hands out | the DHCP plugin: a server per site router, a subnet per IPv4 network with its pool, lease time and options. No reservations: a rule names a host by its EUI-64 |

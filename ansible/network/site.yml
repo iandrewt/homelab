@@ -35,3 +35,26 @@
         | selectattr('bgpState', 'eq', 'Established') | map(attribute='addressFamilyInfo')
         | map('dict2items') | flatten | map(attribute='value.sentPrefixCounter') | sum
         == (frr_bgp_service_addresses + frr_bgp_anycast_addresses) | length
+
+- name: Tunnel connectors
+  tags: [connectors]
+  hosts: tunnel_connector
+  become: true
+  # The other carries the tunnel while one restarts
+  serial: 1
+  max_fail_percentage: 0
+  roles:
+    - cloudflared
+  post_tasks:
+    - name: Restart it now, if it changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait until it's connected, before the next goes
+      ansible.builtin.command:
+        cmd: "{{ host_upgrade_check }}"
+      register: connector_ready
+      changed_when: false
+      check_mode: false
+      retries: 30
+      delay: 2
+      until: connector_ready.rc == 0

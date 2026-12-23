@@ -180,6 +180,8 @@ its NetBox name is where it is, which the repo never needs.
   FHRP group, for anycast - with an audience where the port needs other than its prefix's. An
   Ansible host's own firewall admits exactly these, so each port it serves needs one: SSH, and
   on a resolver DNS on its authoritative addresses as well as the recursor's.
+- A tunnel connector, a VM with the role `tunnel-connector`, serves SSH alone: it dials out to Cloudflare. It
+  carries the trust tag `connector`, which is how a rule admits whoever arrives through the tunnel.
 - On a certificate authority, a VM with the role `certificate-authority`: `ACME`, and `PKI`, which serves
   the roots' certificates and CRLs to whoever checks one. It carries the trust tag `acme-ca`, the audience of
   port 80 on whatever proves its name to it.

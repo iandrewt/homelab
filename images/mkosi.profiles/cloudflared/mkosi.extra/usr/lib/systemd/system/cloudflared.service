@@ -1,0 +1,36 @@
+[Unit]
+Description=Cloudflare Tunnel connector
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/cloudflared/token
+# It exits when it can't find Cloudflare, so an outage of any length is only a wait
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 run --token-file %d/token
+Restart=always
+RestartSec=5
+# It drains its connections for up to 30s
+TimeoutStopSec=40
+DynamicUser=yes
+LoadCredential=token:/etc/cloudflared/token
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

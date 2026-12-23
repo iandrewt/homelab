@@ -1,5 +1,14 @@
 # What each extension was last released from: `homelab image extension lock` writes it
 
+[cloudflared]
+version = "2026.12.2-1"
+
+[cloudflared.ymir-amd64-vm]
+inputs = "361ea26eef8e54fe364de24a3f603d84f763e48eccf101684c48f96cbd7613fd"
+packages = [
+    "cloudflared=2026.12.2 a260a36f2ca67f64f71c8cdfda0e1c7a5c8bc32c6da0bb186f4a3e4481a11ac9",
+]
+
 [dnsdist]
 version = "2.1.4-3"
 
