@@ -171,7 +171,13 @@ jobs:
     needs: [tests, broker, tofu, kubernetes, policy, yamllint, ansible-lint, linux-families, pki]
     if: always()
     runs-on: ubuntu-slim
+    env:
+      RESULTS: ${{ toJSON(needs) }}
     steps:
-      - run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
-        env:
-          RESULTS: ${{ toJSON(needs) }}
+      - uses: actions/checkout@v7.0.1
+      - name: Check that this job needs every other
+        run: |
+          diff <(sed -n '/^jobs:/,$ s/^  \([^ #:]*\):.*/\1/p' .github/workflows/ci.yml | grep -vx passed | sort) \
+            <(jq -r 'keys[]' <<< "$RESULTS" | sort)
+      - name: Check that every job passed
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
