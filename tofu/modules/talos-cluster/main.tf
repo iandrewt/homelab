@@ -173,9 +173,9 @@ locals {
             }
             claimMappings = {
               username = { claim = "preferred_username", prefix = "oidc:" }
-              # Entra Free sends object IDs. A JSON object is a CEL map.
+              # Entra sends object IDs. A JSON object is a CEL map, and a claim is `any`, which `filter` refuses.
               groups = {
-                expression = "has(claims.groups) ? claims.groups.filter(g, g in ${jsonencode(var.oidc.groups)}).map(g, 'oidc:' + ${jsonencode(var.oidc.groups)}[g]) : []"
+                expression = "has(claims.groups) ? dyn(claims.groups).filter(g, g in ${jsonencode(var.oidc.groups)}).map(g, 'oidc:' + ${jsonencode(var.oidc.groups)}[g]) : []"
               }
             }
           }]
