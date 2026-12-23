@@ -287,8 +287,6 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 - [ ] External Secrets with 1Password - only its own token stays bootstrap-managed
 - [ ] A self-hosted discovery service, off Sidero's
 - [ ] Talos 1.15: `WorkloadResourceConfig` memory caps, and drop the explicit `lockdown=integrity`
-- [ ] Envoy's xDS back to ADS once cilium/cilium#49181 is fixed
-- [ ] Drop the host firewall's exception for replies to Envoy once cilium/cilium#45565 is fixed
 - [ ] LLDP on the Talos nodes (`siderolabs/lldpd`) once Cilium's host firewall passes it - cilium/cilium#17877
 - [ ] Confirm a DHCP lease renews through the host firewall
 

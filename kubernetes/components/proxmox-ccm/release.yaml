@@ -7,8 +7,8 @@ spec:
   interval: 1h
   url: oci://ghcr.io/sergelogvinov/charts/proxmox-cloud-controller-manager
   ref:
-    tag: 0.2.32
-    digest: sha256:2e7fbb98e1554d198d28b0f1365d1391bc646664cbaba2628b7f3031c4a66308
+    tag: 0.2.33
+    digest: sha256:a7956c0477363552f3089ca3ea52010173d4a1d189823651217f03f7f8956761
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy

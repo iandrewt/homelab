@@ -87,5 +87,5 @@ variable "onepassword_vault" {
 
 variable "talos_ccm_version" {
   type    = string
-  default = "0.5.8"
+  default = "0.5.9"
 }

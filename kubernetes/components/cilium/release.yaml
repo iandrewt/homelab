@@ -7,8 +7,8 @@ spec:
   interval: 1h
   url: oci://quay.io/cilium/charts/cilium
   ref:
-    tag: 1.20.2
-    digest: sha256:a7c12d330dd96bfcda3bf057b24be8f36566c34868265f930f776dff6f42d838
+    tag: 1.20.6
+    digest: sha256:f80f4a768cbf51123d989f9efcb3185143b8e372d5913a4c8ac70c090b414708
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
@@ -35,9 +35,6 @@ spec:
       rollOutPods: true
     envoy:
       rollOutPods: true
-      # TODO: back to ADS once cilium/cilium#49181 is fixed - a rejected first listener leaves
-      # Envoy without network policy, and new pods on its node hang
-      xdsMode: split
 
     k8sServiceHost: localhost
     k8sServicePort: 7445

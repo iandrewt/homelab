@@ -10,8 +10,8 @@ images:
 
   # schematic includes qemu-guest-agent
   talos-metal-secureboot:
-    url: https://factory.talos.dev/image/f171f129b1614a893bd440762f70c2ca4b98f439ca1823cf455d5874ef0da656/v1.14.6/metal-amd64-secureboot.iso
+    url: https://factory.talos.dev/image/f171f129b1614a893bd440762f70c2ca4b98f439ca1823cf455d5874ef0da656/v1.14.9/metal-amd64-secureboot.iso
     file_name: talos-metal-amd64-secureboot.iso
     content_type: iso
-    checksum: d5b9280603f3f971a833369c36ed123f497b3c2d0bd11d2fa58408ff47359439
+    checksum: 90b5179e83595ecfa4a014545ca0dea3972ef816d6135a6cb51086cc46aad823
     checksum_algorithm: sha256

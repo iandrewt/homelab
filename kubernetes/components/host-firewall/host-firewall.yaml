@@ -43,7 +43,7 @@ spec:
             - { port: "10250", protocol: TCP }
             - { port: "4240", protocol: TCP }
             - { port: "4244", protocol: TCP }
-    # TODO: remove once cilium/cilium#45565 is fixed: backends' replies to Envoy miss conntrack.
+    # Backends' replies to Envoy miss conntrack (cilium/cilium#45565, closed without a fix).
     # The range skips Talos's 50000-50001.
     - fromEntities: [cluster]
       toPorts:
