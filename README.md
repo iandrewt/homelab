@@ -280,7 +280,7 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 
 **Kubernetes**
 
-- [ ] Bring up au1-k8s-shared on address plan v2, replacing valhalla
+- [x] Bring up au1-k8s-shared on address plan v2, replacing valhalla
 - [x] Make the repository public, and drop the GHCR pull token
 - [ ] The boot service: cached Image Factory artifacts for UEFI HTTP Boot and iPXE, then metal nodes
 - [ ] Renovate for what Dependabot can't see: Talos and Kubernetes versions, Flux's charts and sources
