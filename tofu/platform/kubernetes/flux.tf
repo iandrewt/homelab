@@ -102,6 +102,7 @@ module "fleet" {
     cilium_veth            = module.talos.workload.veth
     talos_workload_asn     = tostring(local.asn.workload)
     talos_workload_address = module.talos.workload.address
+    private_ca_roots       = base64encode(join("", [for f in sort(fileset("${path.module}/../../../pki", "root-*.crt")) : file("${path.module}/../../../pki/${f}")]))
   })
 
   depends_on = [module.talos]

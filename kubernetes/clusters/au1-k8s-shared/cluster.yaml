@@ -9,6 +9,7 @@ spec:
   defaultValues:
     components:
       - flux-operator
+      - private-ca
       - proxmox-ccm
       - cilium
       - cilium-bgp

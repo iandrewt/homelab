@@ -1,0 +1,8 @@
+# The private CA's roots, every one in pki/, for what talks to something the CA vouches for
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: private-ca
+  namespace: kube-system
+binaryData:
+  roots.pem: ${private_ca_roots}

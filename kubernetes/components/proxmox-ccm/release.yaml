@@ -44,3 +44,14 @@ spec:
         value: localhost
       - name: KUBERNETES_SERVICE_PORT
         value: "7445"
+      # A cell's certificate is the private CA's
+      - name: SSL_CERT_DIR
+        value: /etc/private-ca
+    extraVolumes:
+      - name: private-ca
+        configMap:
+          name: private-ca
+    extraVolumeMounts:
+      - name: private-ca
+        mountPath: /etc/private-ca
+        readOnly: true

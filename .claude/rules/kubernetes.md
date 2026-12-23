@@ -28,8 +28,8 @@ wait on the kubelet certificates it approves.
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:
 
-- what Flux needs to run: the CNI, a CCM, routes back to its pods (Cilium's BGP config), the Git
-  credentials;
+- what Flux needs to run: the CNI, a CCM and the private CA's roots it trusts a cell by, routes back to its
+  pods (Cilium's BGP config);
 - CRDs a bootstrap-installed controller only looks for at start (Gateway API's, for Cilium);
 - CRDs a bootstrap chart's *values* render objects of (Prometheus Operator's, the day one turns
   on a `ServiceMonitor`);

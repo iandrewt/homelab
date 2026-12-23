@@ -1,5 +1,5 @@
 # Every component, and what's true of it wherever it runs. The bootstrap installs those with a
-# `bootstrap` kind: the operator, the charts by `order`, then the manifests.
+# `bootstrap` kind: the manifests, the charts by `order`, then the operator.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSetInputProvider
 metadata:
@@ -11,7 +11,10 @@ spec:
     components:
       flux-operator:
         bootstrap: { kind: operator }
+      private-ca:
+        bootstrap: { kind: manifests }
       proxmox-ccm:
+        dependsOn: [private-ca]
         bootstrap: { kind: chart, order: 1, adopt: proxmox-cloud-controller-manager }
       cilium:
         bootstrap: { kind: chart, order: 2, adopt: cilium }
