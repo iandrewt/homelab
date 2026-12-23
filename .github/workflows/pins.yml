@@ -1,44 +1,47 @@
-name: pins
+name: Update Image Pins
 
-# What the images pin, moved in a PR you land: Debian's snapshot weekly, with each extension's lock where a
-# library it bundles moved, and a vendor's train daily, which moves its lock alone. There's one PR of each, brought
-# up to date while it's open, whose checks wait for you to approve them, as GITHUB_TOKEN opened it
+# Opens a PR when something the images pin has a newer version. Extensions are checked every day, so a vendor's
+# security fix is quick to land. Sunday's run moves the Debian snapshot too, in a PR of its own, since that
+# rebuilds every image. An open PR is updated in place, and its checks wait for your approval
 on:
   schedule:
-    - cron: "0 18 * * 0"
     - cron: "0 19 * * *"
   workflow_dispatch:
     inputs:
       snapshot:
-        description: Debian's snapshot, not only the locks
+        description: Also update the Debian snapshot
         type: boolean
 
 permissions:
   contents: read
 
-env:
-  BRANCH: ${{ (inputs.snapshot || github.event.schedule == '0 18 * * 0') && 'pins/snapshot' || 'pins/extensions' }}
-
 jobs:
   plan:
+    name: Find Updates
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
+      branch: ${{ steps.plan.outputs.branch }}
       images: ${{ steps.plan.outputs.images }}
       snapshot: ${{ steps.plan.outputs.snapshot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - id: plan
         shell: python3 {0}
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
         run: |
-          import json, os, pathlib, re, tomllib, urllib.request
+          import datetime, json, os, pathlib, re, tomllib, urllib.request
 
           catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
           extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
           images = [{"image": i, "architecture": catalog[i]["architecture"]}
                     for i in sorted({i for e in extensions.values() for i in e["images"]})]
-          snapshot = ""
-          if os.environ["BRANCH"] == "pins/snapshot":
+          sunday = datetime.datetime.now(datetime.UTC).isoweekday() == 7
+          scheduled = os.environ["GITHUB_EVENT_NAME"] == "schedule"
+          branch, snapshot = "pins/extensions", ""
+          if os.environ["SNAPSHOT"] == "true" or scheduled and sunday:
+              branch = "pins/snapshot"
               conf = pathlib.Path("images/mkosi.conf.d/debian/mkosi.conf").read_text()
               pinned = re.search(r"^Snapshot=(\S+)$", conf, re.MULTILINE)[1]
               with urllib.request.urlopen(
@@ -48,21 +51,21 @@ jobs:
               if not re.fullmatch(r"\d{8}T\d{6}Z", snapshot):
                   raise SystemExit(f"::error::{snapshot!r} is no snapshot")
               if snapshot == pinned:
-                  print(f"{pinned} is the latest snapshot")
-                  images = []
+                  print(f"{pinned} is the latest snapshot, so only the extensions are checked")
+                  branch, snapshot = "pins/extensions", ""
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"images={json.dumps(images)}\nsnapshot={snapshot}\n")
+              out.write(f"branch={branch}\nimages={json.dumps(images)}\nsnapshot={snapshot}\n")
 
   bake:
+    name: Bake
     needs: plan
-    if: needs.plan.outputs.images != '[]'
     uses: ./.github/workflows/bake.yml
     with:
       snapshot: ${{ needs.plan.outputs.snapshot }}
 
   # On a runner of its image's architecture, whose tree it lays out to resolve against
   lock:
-    name: lock / ${{ matrix.image }}
+    name: Lock Extensions / ${{ matrix.image }}
     needs: [plan, bake]
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 20
@@ -83,6 +86,7 @@ jobs:
           retention-days: 1
 
   pr:
+    name: Open PR
     needs: [plan, lock]
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -124,7 +128,9 @@ jobs:
               write_lock(images, lock)
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"moved={' '.join(sorted(moved))}\n")
-      - env:
+      - name: Open or update the PR
+        env:
+          BRANCH: ${{ needs.plan.outputs.branch }}
           MOVED: ${{ steps.join.outputs.moved }}
           SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
           GH_TOKEN: ${{ github.token }}

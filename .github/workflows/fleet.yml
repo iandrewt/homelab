@@ -1,9 +1,11 @@
-name: fleet
+name: Publish Fleet
 
 on:
   push:
     branches: [main]
     tags: ["fleet/v*"]
+    # Tags ignore this
+    paths: ["kubernetes/**", ".github/workflows/fleet.yml"]
 
 permissions:
   contents: read
@@ -15,6 +17,7 @@ env:
 
 jobs:
   push:
+    name: Publish Fleet Artifact
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -29,7 +32,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # The next patch's pre-release: above the last release, below its own
-      - name: version
+      - name: Choose the version
         id: version
         run: |
           set -euo pipefail
@@ -42,7 +45,7 @@ jobs:
           echo "version=$major.$minor.$((patch + 1))-rc.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
       # `homelab fleet` reads the revision, to bootstrap from the same commit
-      - name: push and sign
+      - name: Push and sign the artifact
         run: |
           set -euo pipefail
           digest=$(flux push artifact "oci://$ARTIFACT:${{ steps.version.outputs.version }}" \

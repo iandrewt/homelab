@@ -1,4 +1,4 @@
-name: images-test
+name: Test Images
 
 # Every image in images.toml built with a key of its own and booted, unless all that changed is extensions' or
 # roles'; each extension's lock, still resolving over the images; and the roles extensions are configured by,
@@ -38,6 +38,7 @@ concurrency:
 
 jobs:
   plan:
+    name: Choose Tests
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
@@ -100,10 +101,11 @@ jobs:
                   out.write(f"{key}={json.dumps(value)}\n")
 
   bake:
+    name: Bake
     uses: ./.github/workflows/bake.yml
 
   build:
-    name: build / ${{ matrix.image }}
+    name: Build / ${{ matrix.image }}
     needs: [plan, bake]
     if: needs.plan.outputs.builds != '[]'
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
@@ -123,7 +125,7 @@ jobs:
       - run: uv run homelab image test "${{ matrix.image }}"
 
   lock:
-    name: lock / ${{ matrix.image }}
+    name: Extension Lock / ${{ matrix.image }}
     needs: [plan, bake]
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 20
@@ -140,7 +142,7 @@ jobs:
 
   # The roles that configure extensions, on a booted image taking them as this change builds them, each run twice
   roles:
-    name: roles / ${{ matrix.playbook }} on ${{ matrix.image }}
+    name: Roles / ${{ matrix.playbook }} on ${{ matrix.image }}
     needs: [plan, bake]
     if: needs.plan.outputs.roles != '[]'
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}

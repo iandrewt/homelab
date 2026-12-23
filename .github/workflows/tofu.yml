@@ -1,4 +1,4 @@
-name: tofu
+name: OpenTofu
 
 # Every changed Terramate stack tagged ci, in Terramate's order. A pull request is planned from its own copy of
 # this file, in no environment, which the roles trust only for your runs; a fork's run gets no token at all. On
@@ -30,6 +30,7 @@ env:
 
 jobs:
   plan:
+    name: Plan
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     environment: ${{ github.event_name != 'pull_request' && 'tofu-plan-org' || '' }}
@@ -155,6 +156,7 @@ jobs:
           if-no-files-found: error
 
   apply:
+    name: Apply
     needs: plan
     if: github.event_name != 'pull_request' && needs.plan.outputs.changes == 'true'
     runs-on: ubuntu-26.04

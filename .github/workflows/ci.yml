@@ -1,13 +1,19 @@
-name: ci
+name: Checks
 
+# Pull requests alone: main takes only commits whose checks have passed
 on:
-  push:
-    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
-    name: tests
+    name: Test Python Tools
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -18,7 +24,7 @@ jobs:
       - run: uv run pytest
 
   broker:
-    name: broker
+    name: Test Approvals Broker
     runs-on: ubuntu-slim
     defaults:
       run:
@@ -30,15 +36,15 @@ jobs:
           go-version-file: broker/go.mod
           cache-dependency-path: broker/go.sum
       - run: test -z "$(gofmt -l . | tee /dev/stderr)"
-      - name: the executor's keyring is the repository's
+      - name: Compare the executor's keyring with the repository's
         run: cmp rules/keyring.asc ../.github/signing-key.asc
       - run: go vet ./...
       - run: go test ./...
       - run: go tool govulncheck ./...
 
   tofu:
-    name: tofu fmt + validate
-    runs-on: ubuntu-slim
+    name: Validate OpenTofu
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4  # v2.0.2
@@ -46,51 +52,23 @@ jobs:
         with:
           enable-cache: true
       - run: tofu fmt -check -recursive tofu/
-      - name: cluster files against their schema
-        run: uvx check-jsonschema --schemafile tofu/platform/proxmox/clusters/schema.json tofu/platform/proxmox/clusters/*.yaml
-      - name: teams against their schema
-        run: uvx check-jsonschema --schemafile tofu/identity/tenancy/teams/schema.json tofu/identity/tenancy/teams/*.yaml
-      - name: accounts against their schema
-        run: uvx check-jsonschema --schemafile tofu/platform/aws/accounts/schema.json tofu/platform/aws/accounts/*.yaml
-      - name: Kubernetes clusters against their schema
-        run: uvx check-jsonschema --schemafile tofu/platform/kubernetes/clusters/schema.json tofu/platform/kubernetes/clusters/*.yaml
-      - name: image libraries against their schema
-        run: uvx check-jsonschema --schemafile tofu/platform/proxmox/images/schema.json tofu/platform/proxmox/images/*.yaml
-      # A layer with workspaces is validated as each of its instances: a site for the image
-      # library, the resolvers and the CA, a Kubernetes cluster for its layer, a Proxmox cluster for the
-      # rest. Init too,
-      # since a provider's for_each can depend on the instance.
-      - name: validate every layer
+      - name: Check data files against their schemas
         run: |
           set -euo pipefail
-          # One download per provider, not per layer: a slim runner's job ends at 15 minutes
+          for schema in $(git ls-files 'tofu/**/schema.json'); do
+            uv run --only-group lint check-jsonschema --schemafile "$schema" "$(dirname "$schema")"/*.yaml
+          done
+      - name: Validate every layer
+        run: |
+          set -euo pipefail
           export TF_PLUGIN_CACHE_DIR="$RUNNER_TEMP/plugins"
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
-          for layer in $(find tofu -name tofu.tf -not -path '*/.terraform/*' -printf '%h\n' | sort); do
-            echo "::group::$layer"
-            if grep -q workspace_key_prefix "$layer/tofu.tf"; then
-              case "$layer" in
-                */admin/images | tofu/network/dns | tofu/security/pki) instances=tofu/platform/proxmox/images/*.yaml ;;
-                tofu/platform/kubernetes) instances=tofu/platform/kubernetes/clusters/*.yaml ;;
-                *) instances=tofu/platform/proxmox/clusters/*.yaml ;;
-              esac
-              for instance in $instances; do
-                export TF_WORKSPACE="$(basename "$instance" .yaml)"
-                tofu -chdir="$layer" init -backend=false -input=false
-                tofu -chdir="$layer" validate
-              done
-              unset TF_WORKSPACE
-            else
-              tofu -chdir="$layer" init -backend=false -input=false
-              tofu -chdir="$layer" validate
-            fi
-            echo "::endgroup::"
-          done
+          git ls-files 'tofu/**/tofu.tf' | xargs dirname | xargs -P 4 -n 1 tofu/ci/validate
 
   # Each cluster as Flux builds it: its ring, the Kustomizations its fleet ResourceSet makes,
   # and every component they point at
   kubernetes:
-    name: kubernetes
+    name: Build Kubernetes Manifests
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -119,7 +97,7 @@ jobs:
 
   # tofu.yml's policy, against its own cases: a rule that matched nothing would pass every plan
   policy:
-    name: policy
+    name: Test Plan Policies
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -129,50 +107,53 @@ jobs:
       - run: conftest verify --no-color --policy tofu/policy
 
   yamllint:
-    name: yamllint
+    name: Lint YAML and Workflows
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - run: uvx yamllint -s .
+        with:
+          enable-cache: true
+      - run: uv run --only-group lint yamllint -s .
       # images.yml runs only at a release's tag, which can't be taken back
-      - run: >-
-          uvx --from actionlint-py actionlint -ignore 'label "ubuntu-26.04" is unknown'
-          -ignore 'SC2(013|125|129|155):'
+      - run: uv run --only-group lint actionlint
 
   ansible-lint:
-    name: ansible-lint
+    name: Lint Ansible
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      # ansible-lint pulls ansible-core in, but ansible-galaxy ships with core itself.
-      - run: uvx --from ansible-core ansible-galaxy collection install -r ansible/requirements.yml
+        with:
+          enable-cache: true
+      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
       - run: >-
-          uvx --from ansible-core ansible-galaxy role install -p ansible/roles
+          uv run ansible-galaxy role install -p ansible/roles
           -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
       - working-directory: ansible
-        run: uvx ansible-lint
+        run: uv run --group lint ansible-lint
         # What the trees' ansible.cfg sets
         env:
           ANSIBLE_COLLECTIONS_PATH: collections:~/.ansible/collections
 
   linux-families:
-    name: homelab.linux on each OS family
+    name: Test Linux Roles
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
       - run: >-
-          uvx --from ansible-core ansible-galaxy collection install
+          uv run ansible-galaxy collection install
           -r ansible/collections/ansible_collections/homelab/linux/tests/requirements.yml
-      - run: uvx --from ansible-core ansible-playbook ansible/collections/ansible_collections/homelab/linux/tests/linux.yml
+      - run: uv run ansible-playbook ansible/collections/ansible_collections/homelab/linux/tests/linux.yml
         env:
           ANSIBLE_COLLECTIONS_PATH: ansible/collections:~/.ansible/collections
 
   # The private CA's ceremony, with software tokens for the YubiKeys: a root is signed once, for years
   pki:
-    name: pki
+    name: Test CA Ceremony
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -181,3 +162,14 @@ jobs:
           mkdir "$RUNNER_TEMP/pki"
           docker run --rm --volume "$PWD/pki:/pki:ro" --volume "$RUNNER_TEMP/pki:/out" debian:trixie /pki/test.sh
       - run: pki/lint.sh "$RUNNER_TEMP"/pki/*
+
+  # The one check main requires, so a job added or renamed here needs nothing changed in tofu/security/github
+  passed:
+    name: All Checks Passed
+    needs: [tests, broker, tofu, kubernetes, policy, yamllint, ansible-lint, linux-families, pki]
+    if: always()
+    runs-on: ubuntu-slim
+    steps:
+      - run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs) }}

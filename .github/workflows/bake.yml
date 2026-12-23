@@ -1,4 +1,4 @@
-name: bake
+name: Bake Images
 
 # Each architecture's bake, cached by what it's a function of, so a change to a family or target doesn't bake
 # again. A pull request or a tag restores only its own caches and main's, so main keeps the one they all take
@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       snapshot:
-        description: Debian's snapshot, in place of the one pinned
+        description: Debian snapshot date (overrides images/mkosi.conf.d/debian/mkosi.conf)
         type: string
 
 permissions:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   bake:
-    name: ${{ matrix.architecture }}
+    name: Bake ${{ matrix.architecture }}
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 60
     strategy:

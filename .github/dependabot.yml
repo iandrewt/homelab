@@ -15,6 +15,9 @@ updates:
       - "/.github/actions/*"
     schedule:
       interval: "weekly"
+    groups:
+      actions:
+        group-by: dependency-name
 
   - package-ecosystem: "gomod"
     directory: "/broker"

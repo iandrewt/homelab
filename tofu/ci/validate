@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Validates the layer given, once per instance where it has workspaces: init too, since a provider's
+# for_each can depend on the instance
+set -euo pipefail
+layer=$1
+
+validate() {
+  tofu -chdir="$layer" init -backend=false -input=false -no-color > /dev/null
+  tofu -chdir="$layer" validate -no-color > /dev/null
+  echo "$layer${TF_WORKSPACE:+ ($TF_WORKSPACE)}"
+}
+
+if ! grep -q workspace_key_prefix "$layer/tofu.tf"; then
+  validate
+  exit
+fi
+
+case "$layer" in
+  */admin/images | tofu/network/dns | tofu/security/pki) instances=tofu/platform/proxmox/images ;;
+  tofu/platform/kubernetes) instances=tofu/platform/kubernetes/clusters ;;
+  *) instances=tofu/platform/proxmox/clusters ;;
+esac
+for instance in "$instances"/*.yaml; do
+  TF_WORKSPACE=$(basename "$instance" .yaml)
+  export TF_WORKSPACE
+  validate
+done

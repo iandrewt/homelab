@@ -3,8 +3,9 @@ locals {
 
   # GitHub Actions' own app, so a check of the same name from anything else doesn't count
   actions_app = 15368
-  # ci.yml's jobs, which run on every pull request
-  required_checks = ["tests", "tofu fmt + validate", "kubernetes", "yamllint", "ansible-lint", "homelab.linux on each OS family"]
+  # ci.yml's last job, which needs every other. Another workflow's can't be required while its paths are
+  # filtered: a pull request it skips would wait for it forever
+  required_checks = ["All Checks Passed"]
 
   # A personal repository's admin: you
   admin = { actor_type = "RepositoryRole", actor_id = 5 }

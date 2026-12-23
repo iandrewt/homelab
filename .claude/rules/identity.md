@@ -94,7 +94,7 @@ with its token and tag; or `homelab activate`, as bootstrap. Each first checks t
 own key, naming the run's commit, on `main`. The run removes them itself once every job that signs has ended, and promote's sign job its own.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
-checks, only you push) and on release tags (never moved or deleted, only you create), Actions'
+last job, which needs all its others, only you push) and on release tags (never moved or deleted, only you create), Actions'
 permissions, and the environments, each limited to `main`. Its token administers this repository
 alone, read ephemerally from `Break-glass`; nothing else holds Administration. A fork's pull
 request runs only once approved, whoever opens it: set by hand until

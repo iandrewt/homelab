@@ -13,6 +13,7 @@ rules:
     max-spaces-inside-empty: 0
 
 ignore: |
+  .venv/
   .terraform/
   tofu/**/.terraform/
   .ansible/

@@ -1,34 +1,34 @@
-name: images
-description: What a job that builds an image needs - uv, the snapshot's packages and its architecture's bake
+name: Set Up Image Build
+description: Installs uv and restores the cached Debian packages and base image (the bake)
 
 inputs:
   architecture:
-    description: Whose bake and packages
+    description: Architecture to restore for (x86-64 or arm64)
     required: true
   bake:
-    description: "restore, failing where there is none; look, for one; or none"
+    description: "How to use the cached bake: restore (fail if missing), look (only check for it) or none"
     default: restore
   snapshot:
-    description: Debian's snapshot, in place of the one pinned
+    description: Debian snapshot date (overrides images/mkosi.conf.d/debian/mkosi.conf)
 
 outputs:
   baked:
-    description: Whether a bake of these inputs is cached
+    description: Whether an up-to-date bake is cached (true or false)
     value: ${{ steps.bake.outputs.cache-hit }}
   bake-path:
-    description: What a bake is cached as
+    description: Paths to cache the bake from
     value: ${{ steps.keys.outputs.bake-path }}
   bake-key:
-    description: The key it's cached under
+    description: Cache key for the bake
     value: ${{ steps.keys.outputs.bake-key }}
   packaged:
-    description: Whether the snapshot's packages are cached
+    description: Whether the Debian packages are cached (true or false)
     value: ${{ steps.packages.outputs.cache-hit }}
   packages-path:
-    description: What the snapshot's packages are cached as
+    description: Paths to cache the Debian packages from
     value: ${{ steps.keys.outputs.packages-path }}
   packages-key:
-    description: The key they're cached under
+    description: Cache key for the Debian packages
     value: ${{ steps.keys.outputs.packages-key }}
 
 runs:

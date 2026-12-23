@@ -1,4 +1,4 @@
-name: broker
+name: Release Broker
 
 # A broker release is its signed tag, broker/v<semver> on main. Nothing here deploys it: you check the tag and
 # the attestation, and tofu/security/aws/approvals pins and signs what you fetched
@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   release:
+    name: Build and Release
     runs-on: ubuntu-26.04
     permissions:
       contents: write

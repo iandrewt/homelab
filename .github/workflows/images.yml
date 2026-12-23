@@ -1,4 +1,4 @@
-name: images
+name: Release Images
 
 # A signed tag's release: image/<family>/<version> each of the family's images at that version, and
 # extension/<family>/<version> each extension over them whose locked version no release has published yet.
@@ -30,6 +30,7 @@ env:
 
 jobs:
   plan:
+    name: Plan Release
     runs-on: ubuntu-slim
     outputs:
       builds: ${{ steps.plan.outputs.builds }}
@@ -106,13 +107,14 @@ jobs:
                   out.write(f"{key}={value}\n")
 
   bake:
+    name: Bake
     needs: plan
     uses: ./.github/workflows/bake.yml
 
   # A release's build signs nothing: it asks for what it needs signed, round by round, and only the sign jobs hold
   # the key. A mutable image's needs none, so it's tested here
   build:
-    name: build / ${{ matrix.subject }}
+    name: Build Image / ${{ matrix.subject }}
     needs: [plan, bake]
     if: needs.plan.outputs.builds != '[]'
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
@@ -181,6 +183,7 @@ jobs:
   # with a SHA-256 digest, and a channel's sums signed as OpenPGP by a digest of the sums and the suffix this job
   # reads, not one it's given
   sign-1:
+    name: Sign (Round 1)
     needs: [plan, build, extension]
     if: >-
       always() && needs.plan.outputs.signed != '[]' &&
@@ -285,7 +288,7 @@ jobs:
 
   # Between rounds, with no environment: what's signed joined, and the next round asked for
   assemble-1:
-    name: assemble-1 / ${{ matrix.subject }}
+    name: Assemble UKI / ${{ matrix.subject }}
     needs: [plan, build, sign-1]
     # Each job after sign-1 says what it needs: success() alone is false under any skipped ancestor, and sign-1's
     # always include one (build or extension)
@@ -330,6 +333,7 @@ jobs:
 
   # The UKI's Secure Boot signature, which covers its PCR signatures
   sign-2:
+    name: Sign (Round 2)
     needs: [plan, assemble-1]
     if: ${{ !cancelled() && !failure() && needs.assemble-1.result == 'success' }}
     runs-on: ubuntu-26.04
@@ -359,7 +363,7 @@ jobs:
   # The image whole, its disk joined, and tested as it's released: booted twice, its update chain only in a build
   # with its own key, since the release key signs only what's published
   assembled:
-    name: assembled / ${{ matrix.subject }}
+    name: Test Signed Image / ${{ matrix.subject }}
     needs: [plan, sign-2]
     if: ${{ !cancelled() && !failure() && needs.sign-2.result == 'success' }}
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
@@ -422,7 +426,7 @@ jobs:
   # Canary's sums with the release added, and stable's as they'll be once it's promoted, read through the publish
   # role and checked against the release key
   stage:
-    name: stage / ${{ matrix.subject }}
+    name: Stage Channels / ${{ matrix.subject }}
     needs: [plan, assembled, extension-assembled]
     if: >-
       always() && (needs.assembled.result == 'success' || needs.extension-assembled.result == 'success') &&
@@ -500,6 +504,7 @@ jobs:
   # The sums, each channel's and the GitHub release's, once every signature this attempt made is in a file they
   # publish: the build's requests are its own, so what proves nothing was signed in secret is that it's all released
   sign-sums:
+    name: Sign Checksums
     needs: [plan, sign-1, sign-2, stage, release-staged]
     if: >-
       always() && needs.release-staged.result == 'success' &&
@@ -559,7 +564,7 @@ jobs:
         run: *sign
 
   publish:
-    name: publish / ${{ matrix.subject }}
+    name: Publish to Canary / ${{ matrix.subject }}
     needs: [plan, sign-sums]
     if: ${{ !cancelled() && !failure() && needs.sign-sums.result == 'success' && needs.plan.outputs.signed != '[]' }}
     runs-on: ubuntu-26.04
@@ -608,6 +613,7 @@ jobs:
   # The GitHub release: what it ships under the names it ships them by, and its sums, asked to be signed in the
   # sums' round with the channels'
   release-staged:
+    name: Stage GitHub Release
     needs: [plan, build, stage]
     if: >-
       always() &&
@@ -679,6 +685,7 @@ jobs:
   # Attested by the workflow: SLSA provenance for every file SHA256SUMS names, which `gh attestation verify` checks,
   # and the sums signed by the release key. A pre-release until promote-publish writes stable
   release:
+    name: Create GitHub Release
     needs: [plan, release-staged, sign-sums, publish]
     if: >-
       !cancelled() && !failure() && needs.sign-sums.result == 'success' &&
@@ -734,7 +741,7 @@ jobs:
   # A family's extensions' release: each built over each of its images, its verity signature its one round, tested
   # on the newest release of the family, as its machines run it, then staged for the images' canary channels
   extension:
-    name: extension / ${{ matrix.subject }}
+    name: Build Extension / ${{ matrix.subject }}
     needs: [plan, bake]
     if: needs.plan.outputs.extensions != '[]'
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
@@ -770,7 +777,7 @@ jobs:
           retention-days: 1
 
   extension-assembled:
-    name: extension-assembled / ${{ matrix.subject }}
+    name: Test Signed Extension / ${{ matrix.subject }}
     needs: [plan, sign-1]
     if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'extension-release' }}
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
@@ -844,6 +851,7 @@ jobs:
 
   # Disarmed once every job that signs has ended, however it ended: images-release removes its own tags
   deactivate:
+    name: Deactivate Signing
     needs: [plan, sign-1, sign-2, sign-sums]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-26.04
@@ -869,6 +877,7 @@ jobs:
   # staged again, and the broker asked. The jobs after are in the release environment, so the one approval covers
   # them. Each subject is taken in turn, since a family's extensions share an image's cache
   promote:
+    name: Promote to Stable
     needs: [plan, sign-sums, release]
     if: >-
       !cancelled() && !failure() && needs.release.result == 'success' && needs.plan.outputs.signed != '[]'
@@ -939,6 +948,7 @@ jobs:
         run: *activation
 
   promote-sign:
+    name: Sign Changed Stable Channels
     needs: [plan, promote]
     if: ${{ !cancelled() && !failure() && needs.promote.result == 'success' && needs.promote.outputs.moved != '[]' }}
     runs-on: ubuntu-26.04
@@ -971,6 +981,7 @@ jobs:
 
   # Where stable had moved, written now it's signed again; then the GitHub release is no longer a pre-release
   promote-publish:
+    name: Finish Promotion
     needs: [plan, promote, promote-sign]
     if: >-
       !cancelled() && !failure() && needs.promote.result == 'success' &&

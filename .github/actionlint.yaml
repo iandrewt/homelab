@@ -1,0 +1,8 @@
+self-hosted-runner:
+  # Hosted, but newer than actionlint knows
+  labels: [ubuntu-26.04]
+
+paths:
+  .github/workflows/*.yml:
+    ignore:
+      - 'SC2(013|125|129|155):'
