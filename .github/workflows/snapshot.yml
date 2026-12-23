@@ -81,4 +81,4 @@ jobs:
             --title "chore(images): Debian snapshot $LATEST" --body \
             "Every image's packages from Debian's snapshot of $LATEST, not $PINNED: both architectures bake again.$locked
 
-          Its images build when you dispatch them: \`gh workflow run images.yml --ref $BRANCH\`. It lands by squash."
+          Its images build when you dispatch them: \`gh workflow run images-test.yml --ref $BRANCH\`. It lands by squash."

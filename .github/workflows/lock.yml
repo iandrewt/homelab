@@ -33,74 +33,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: true
       - id: plan
         shell: python3 {0}
         run: |
-          import json, os, pathlib, subprocess, tomllib
+          import json, os, pathlib, tomllib
 
           catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
           extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
           runners = {"x86-64": "ubuntu-26.04", "arm64": "ubuntu-24.04-arm"}
           images = sorted({i for e in extensions.values() for i in e["images"]})
-          inputs = {a: subprocess.run(["uv", "run", "homelab", "image", "bake", "--inputs", a], check=True,
-                                      capture_output=True, text=True).stdout.strip()
-                    for a in {catalog[i]["architecture"] for i in images}}
-          bakes = [{"architecture": a, "runner": runners[a], "inputs": inputs[a]} for a in sorted(inputs)]
-          locks = [{"image": i, **next(b for b in bakes if b["architecture"] == catalog[i]["architecture"])}
+          locks = [{"image": i, "architecture": catalog[i]["architecture"], "runner": runners[catalog[i]["architecture"]]}
                    for i in images]
+          bakes = [{"architecture": a, "runner": runners[a]} for a in sorted({j["architecture"] for j in locks})]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"bakes={json.dumps(bakes)}\nlocks={json.dumps(locks)}\n")
 
-  # images.yml's bake, under its keys, so a bake either makes serves the other
   bake:
-    name: bake ${{ matrix.architecture }}
     needs: plan
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.bakes) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-      - id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: &bake-path |
-            ~/.cache/homelab/images/output/bake_${{ matrix.architecture }}.tar
-            ~/.cache/homelab/images/output/bake_${{ matrix.architecture }}.inputs
-          key: &bake-key bake-${{ matrix.architecture }}-${{ matrix.inputs }}
-          lookup-only: true
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: true
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: &packages-path ~/.cache/homelab/images/packages/cache/apt/archives/*.deb
-          key: &packages-key packages-${{ matrix.architecture }}-${{ hashFiles('images/mkosi.conf.d/debian/mkosi.conf') }}
-          restore-keys: &packages-older packages-${{ matrix.architecture }}-
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          uv run ansible-galaxy collection install -r ansible/requirements.yml
-          uv run ansible-galaxy role install -p ansible/roles \
-            -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
-          uv run homelab image bake "${{ matrix.architecture }}"
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
+    uses: ./.github/workflows/bake.yml
+    with:
+      bakes: ${{ needs.plan.outputs.bakes }}
+      ref: ${{ inputs.ref }}
 
   lock:
     name: lock over ${{ matrix.image }}
@@ -114,19 +67,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: ./.github/actions/images
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          architecture: ${{ matrix.architecture }}
       - run: uv run homelab image extension lock --image "${{ matrix.image }}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:

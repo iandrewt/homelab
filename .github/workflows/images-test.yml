@@ -1,0 +1,184 @@
+name: images-test
+
+# Every image in images.toml built with a key of its own and booted, unless all that changed is extensions' or
+# roles'; each extension's lock, still resolving over the images; and the roles extensions are configured by,
+# where something they read changed. images.yml releases them
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - images/**
+      - ansible/baseline.yml
+      - ansible/baseline/**
+      - ansible/collections/**
+      - ansible/requirements.yml
+      # What an extension holds of a role's, and the roles its tests prove
+      - ansible/roles/*/files/**
+      - ansible/roles/frr_bgp/**
+      - ansible/roles/powerdns_resolver/**
+      - ansible/roles/step_ca/**
+      - ansible/roles/pki_publish/**
+      - ansible/tests/**
+      # Which ymir trusts
+      - pki/root-*.crt
+      - tools/src/homelab/image/**
+      - tools/src/homelab/render/seed.py
+      - pyproject.toml
+      - uv.lock
+      - .github/actions/images/**
+      - .github/workflows/bake.yml
+      - .github/workflows/images-test.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      bakes: ${{ steps.plan.outputs.bakes }}
+      builds: ${{ steps.plan.outputs.builds }}
+      locks: ${{ steps.plan.outputs.locks }}
+      roles: ${{ steps.plan.outputs.roles }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: true
+      - id: plan
+        shell: uv run python {0}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          import json, os, pathlib, subprocess, tomllib, yaml
+
+          catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
+          extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
+          runners = {"x86-64": "ubuntu-26.04", "arm64": "ubuntu-24.04-arm"}
+          base = os.environ["BASE"].strip("0")
+
+          def changed(paths, but=()):
+              """Whether any path here changed but these, matched as `on:` matches them. A dispatch changes them all."""
+              specs = [*(f":(glob){p}" for p in paths), *(f":(exclude,glob){p}" for p in but)]
+              return not base or subprocess.run(
+                  ["git", "diff", "--quiet", os.environ["BASE"], "HEAD", "--", *specs]).returncode != 0
+
+          # As strings, or YAML reads `on` as true
+          workflow = yaml.load(pathlib.Path(".github/workflows/images-test.yml").read_text(), yaml.BaseLoader)
+          profiles = [f"images/mkosi.profiles/{p}/**" for p in (*extensions, "sysext")]
+          # What only extensions and roles read, which no image is built from
+          theirs = ["images/extensions.lock", "images/vendors/**", *profiles, "ansible/roles/**", "ansible/tests/**",
+                    "tools/src/homelab/image/extension.py"]
+          # What the roles' tests run on: the roles, what a ymir host takes, and ymir and its extensions
+          roles_read = [*(f"ansible/roles/{r}/**" for r in ("frr_bgp", "pki_publish", "powerdns_resolver", "step_ca")),
+                        "ansible/tests/**", "ansible/baseline.yml", "ansible/baseline/**",
+                        *(f"ansible/collections/ansible_collections/homelab/linux/roles/{r}/**"
+                          for r in ("extensions", "host", "host_firewall")),
+                        "images/extensions.*", "images/vendors/**", "images/mkosi.conf", "images/mkosi.conf.d/debian/**",
+                        "images/mkosi.conf.d/packages/**", "images/mkosi.conf.d/ymir-vm.conf",
+                        "images/mkosi.profiles/ymir/**", "images/mkosi.profiles/vm/**", *profiles,
+                        "tools/src/homelab/image/**", ".github/actions/images/**", ".github/workflows/bake.yml",
+                        ".github/workflows/images-test.yml"]
+
+          def job(image, **more):
+              architecture = catalog[image]["architecture"]
+              return {"image": image, "architecture": architecture, "runner": runners[architecture], **more}
+
+          extended = sorted({i for e in extensions.values() for i in e["images"]})
+          builds = [job(i) for i in catalog] if changed(workflow["on"]["push"]["paths"], but=theirs) else []
+          locks = [job(i) for i in extended]
+          # Only where a playbook can reach: a board qemu emulates has no network
+          roles = [job(i, extensions=" ".join(n for n, e in extensions.items() if i in e["images"]))
+                   for i in extended if not catalog[i].get("board")] if changed(roles_read) else []
+          bakes = [{"architecture": a, "runner": runners[a]}
+                   for a in sorted({j["architecture"] for j in builds + locks + roles})]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for key, value in {"bakes": bakes, "builds": builds, "locks": locks, "roles": roles}.items():
+                  out.write(f"{key}={json.dumps(value)}\n")
+
+  bake:
+    needs: plan
+    uses: ./.github/workflows/bake.yml
+    with:
+      bakes: ${{ needs.plan.outputs.bakes }}
+
+  build:
+    name: ${{ matrix.image }}
+    needs: [plan, bake]
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: ./.github/actions/images
+        with:
+          architecture: ${{ matrix.architecture }}
+      # The test boots it under KVM where the runner offers it, emulated where it doesn't
+      - run: ls -l /dev/kvm || echo "no KVM here"
+      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
+      - run: uv run homelab image build "${{ matrix.image }}"
+      - run: uv run homelab image test "${{ matrix.image }}"
+
+  lock:
+    name: lock over ${{ matrix.image }}
+    needs: [plan, bake]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.locks) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: ./.github/actions/images
+        with:
+          architecture: ${{ matrix.architecture }}
+      - run: uv run homelab image extension lock --check --image "${{ matrix.image }}"
+
+  # The roles that configure extensions, on a booted image taking them as this change builds them - a primary
+  # resolver, a secondary, and the CA - each run twice
+  roles:
+    name: roles on ${{ matrix.image }}
+    needs: [plan, bake]
+    if: needs.plan.outputs.roles != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.roles) }}
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: ./.github/actions/images
+        with:
+          architecture: ${{ matrix.architecture }}
+      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
+      - run: uv run homelab image build "$IMAGE"
+      - run: for extension in ${{ matrix.extensions }}; do uv run homelab image extension build "$extension" --image "$IMAGE"; done
+      - run: ls -l /dev/kvm || echo "no KVM here"
+      - run: >-
+          uv run homelab image extension test "$IMAGE"
+          --playbook ansible/tests/resolver-primary.yml --playbook ansible/tests/resolver-secondary.yml
+          --playbook ansible/tests/step-ca.yml --playbook ansible/tests/pki-publish.yml
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: roles-${{ matrix.image }}
+          path: ~/.cache/homelab/images/${{ matrix.image }}/*.log
+          retention-days: 7

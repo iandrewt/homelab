@@ -4,6 +4,9 @@ paths:
   - "tools/src/homelab/image/**"
   - "tools/src/homelab/bootstrap/pi.py"
   - ".github/workflows/images.yml"
+  - ".github/workflows/images-test.yml"
+  - ".github/workflows/bake.yml"
+  - ".github/actions/images/**"
   - ".github/workflows/lock.yml"
   - ".github/workflows/trains.yml"
   - ".github/workflows/snapshot.yml"
@@ -67,6 +70,11 @@ signed sums checked against `images/secure-boot/updates.pgp` by fingerprint, lai
 card's size with the hybrid MBR the Pi's boot ROM reads, its identity as ESP credentials: a machine ID from
 the board's serial in NetBox (a reflash keeps it, a new board is a new machine), the hostname, the key, and
 networkd's own unit, a resolver's gateways its resolvers.
+
+**`images-test.yml` tests and `images.yml` releases**, which only a tag starts: the broker and the AWS roles
+trust that workflow by name, so what signs or publishes stays in it. What they share is `bake.yml` and the
+`images` action, which holds the caches' keys. `images-test.yml`'s plan reads what an image is made from off its
+own `paths`, less what only extensions and roles read.
 
 **A family is released by a signed tag**, `image/<family>/<YYYY.MM.N>` on `main`, which `images.yml`
 checks first: it builds and tests every image of the family at that commit, all or none, and publishes them as

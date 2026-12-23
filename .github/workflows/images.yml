@@ -1,32 +1,11 @@
 name: images
 
+# A signed tag's release: image/<family>/<version> each of the family's images at that version, and
+# extension/<family>/<version> each extension over them whose locked version no release has published yet.
+# images-test.yml tests everything else
 on:
   push:
-    branches: [main]
     tags: ["image/**", "extension/**"]
-    paths: &paths
-      - images/**
-      - ansible/baseline.yml
-      - ansible/baseline/**
-      - ansible/collections/**
-      - ansible/requirements.yml
-      # What an extension holds of a role's, and the roles its tests prove
-      - ansible/roles/*/files/**
-      - ansible/roles/frr_bgp/**
-      - ansible/roles/powerdns_resolver/**
-      - ansible/roles/step_ca/**
-      - ansible/roles/pki_publish/**
-      - ansible/tests/**
-      # Which ymir trusts
-      - pki/root-*.crt
-      - tools/src/homelab/image/**
-      - tools/src/homelab/render/seed.py
-      - pyproject.toml
-      - uv.lock
-      - .github/workflows/images.yml
-  pull_request:
-    paths: *paths
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,7 +13,7 @@ permissions:
 # A release's run waits for its promotion's approval, so nothing at a tag cancels it
 concurrency:
   group: images-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: false
 
 env:
   AWS_REGION: ap-southeast-2
@@ -50,18 +29,11 @@ env:
   IMAGES_UPDATE_URL: https://d3mmebre0rx3rz.cloudfront.net
 
 jobs:
-  # A tag names a family: image/<family>/<version> builds and releases each of its images at that version, and
-  # extension/<family>/<version> each extension over them whose locked version no release has published yet.
-  # Anything else builds every image in images.toml, unless all it changes is extensions', and checks each
-  # extension's lock still resolves over the images as it lays them out, each on a runner of its image's
-  # architecture, over the one bake its architecture shares
   plan:
     runs-on: ubuntu-slim
     outputs:
       bakes: ${{ steps.plan.outputs.bakes }}
       builds: ${{ steps.plan.outputs.builds }}
-      locks: ${{ steps.plan.outputs.locks }}
-      roles: ${{ steps.plan.outputs.roles }}
       extensions: ${{ steps.plan.outputs.extensions }}
       version: ${{ steps.plan.outputs.version }}
       kind: ${{ steps.plan.outputs.kind }}
@@ -78,31 +50,23 @@ jobs:
           fetch-depth: 0
       # A tag runs its own commit's workflow in the release environments, so a mistagged commit stops here; a
       # workflow without this check is the activation's to refuse
-      - if: startsWith(github.ref, 'refs/tags/')
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME isn't on main"; exit 1; }
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: true
+      - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME isn't on main"; exit 1; }
       - id: plan
         shell: python3 {0}
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          import json, os, pathlib, re, subprocess, sys, tomllib, urllib.request
+          import json, os, pathlib, sys, tomllib, urllib.request
 
           catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
           extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
           lock = tomllib.loads(pathlib.Path("images/extensions.lock").read_text())
-          ref, name = os.environ["GITHUB_REF"], os.environ["GITHUB_REF_NAME"]
           runners = {"x86-64": "ubuntu-26.04", "arm64": "ubuntu-24.04-arm"}
-          kind, family, version = "", "", "dev"
-          if ref.startswith("refs/tags/"):
-              kind, _, release = name.partition("/")
-              family, _, version = release.rpartition("/")
+          kind, _, release = os.environ["GITHUB_REF_NAME"].partition("/")
+          family, _, version = release.rpartition("/")
           # An image's family is its first profile
-          members = {i for i, e in catalog.items() if e["profiles"][0] == family}
-          if kind and not members:
+          members = {i: e for i, e in catalog.items() if e["profiles"][0] == family}
+          if not members:
               sys.exit(f"::error::{family} is no family in images/images.toml: an image's first profile is its family")
 
           def releases():
@@ -114,133 +78,46 @@ jobs:
                       return
                   yield from batch
 
-          locks, released = [], []
+          def job(image, **more):
+              entry = catalog[image]
+              return {"image": image, "architecture": entry["architecture"], "runner": runners[entry["architecture"]],
+                      "format": entry["format"], "family": family, **more}
+
+          builds, released = [], []
           if kind == "extension":
               # What every extension release has published, as its assets name each: a version is released once
               published = {a["name"] for r in releases() if r["tag_name"].startswith("extension/") for a in r["assets"]}
-              released = [{"extension": e, "image": i, "version": lock[e]["version"], "subject": f"{i}.{e}", "family": family}
+              released = [job(i, subject=f"{i}.{e}", extension=e, version=lock[e]["version"])
                           for e, entry in extensions.items() for i in entry["images"]
                           if i in members and f"{e}-{lock[e]['version']}-{i}.raw" not in published]
               if not released:
                   sys.exit(f"::error::every extension over {family} is released at the version its lock holds")
-          elif not kind:
-              locks = [{"image": image} for image in sorted({i for e in extensions.values() for i in e["images"]})]
-
-          # What only extensions read, which no image is built from: on: paths is what any is
-          only_theirs = re.compile(r"images/(extensions\.lock|vendors/.*|mkosi\.profiles/(%s)/.*)$"
-                                   r"|ansible/roles/[^/]+/files/|tools/src/homelab/image/extension\.py$"
-                                   % "|".join(map(re.escape, [*extensions, "sysext"])))
-          inputs_of_images = re.compile(r"(images/|ansible/baseline|ansible/collections/|ansible/requirements\.yml$"
-                                        r"|ansible/roles/[^/]+/files/|pki/root-[^/]+\.crt$"
-                                        r"|tools/src/homelab/image/|tools/src/homelab/render/seed\.py$|pyproject\.toml$"
-                                        r"|uv\.lock$|\.github/workflows/images\.yml$)")
-          # What the roles' tests run on: the roles, what a ymir host takes, and ymir and its extensions
-          roles_read = re.compile(r"ansible/(roles/(frr_bgp|pki_publish|powerdns_resolver|step_ca)/|tests/|baseline"
-                                      r"|collections/ansible_collections/homelab/linux/roles/(extensions|host|host_firewall)/)"
-                                      r"|images/(extensions\.|vendors/|mkosi\.conf$|mkosi\.conf\.d/(debian|packages|ymir-vm)"
-                                      r"|mkosi\.profiles/(ymir|vm|%s)/)"
-                                      r"|tools/src/homelab/image/|\.github/workflows/images\.yml$"
-                                      % "|".join(map(re.escape, [*extensions, "sysext"])))
-          base = os.environ.get("BASE", "")
-          changed = None
-          if not ref.startswith("refs/tags/") and base and set(base) != {"0"}:
-              changed = subprocess.run(["git", "diff", "--name-only", base, "HEAD"], check=True,
-                                       capture_output=True, text=True).stdout.split()
-          # A change only extensions or the tested roles read builds no image
-          extensions_alone = changed is not None and not any(
-              inputs_of_images.match(p) and not only_theirs.match(p) for p in changed)
-          roles = []
-          if not ref.startswith("refs/tags/") and (changed is None or any(roles_read.match(p) for p in changed)):
-              # Only where a playbook can reach: a board qemu emulates has no network
-              roles = [{"image": image, "extensions": " ".join(n for n, e in extensions.items() if image in e["images"])}
-                           for image in sorted({i for e in extensions.values() for i in e["images"]})
-                           if not catalog[image].get("board")]
-
-          builds = []
-          for image, entry in catalog.items():
-              if (kind == "image" and image not in members) or kind == "extension" or extensions_alone:
-                  continue
-              # An image-based release is signed by the release key; any other build, by its own
-              signed = kind == "image" and any("\nVerity=defer" in pathlib.Path(f"images/mkosi.profiles/{p}/mkosi.conf").read_text()
-                                               for p in entry["profiles"])
-              builds.append({"image": image, "subject": image, "family": entry["profiles"][0],
-                             "architecture": entry["architecture"], "runner": runners[entry["architecture"]],
-                             "format": entry["format"], "version": version, "sign": "release" if signed else "test"})
-          for job in locks + released + roles:
-              entry = catalog[job["image"]]
-              job.update(architecture=entry["architecture"], runner=runners[entry["architecture"]], format=entry["format"])
-          # A bake's cache key is what homelab would bake it from, so a bake it restores is current
-          inputs = {a: subprocess.run(["uv", "run", "homelab", "image", "bake", "--inputs", a], check=True,
-                                      capture_output=True, text=True).stdout.strip()
-                    for a in {job["architecture"] for job in builds + locks + released + roles}}
-          for job in builds + locks + released + roles:
-              job["inputs"] = inputs[job["architecture"]]
-          bakes = [{"architecture": a, "runner": runners[a], "inputs": inputs[a]} for a in sorted(inputs)]
-          # Every release's sums are signed, a mutable image's alone
+          else:
+              for image, entry in members.items():
+                  # An image-based one is signed by the release key, a mutable one's sums alone
+                  signed = any("\nVerity=defer" in pathlib.Path(f"images/mkosi.profiles/{p}/mkosi.conf").read_text()
+                               for p in entry["profiles"])
+                  builds.append(job(image, subject=image, version=version, sign="release" if signed else "test"))
+          bakes = [{"architecture": a, "runner": runners[a]}
+                   for a in sorted({j["architecture"] for j in builds + released})]
           signed = [b for b in builds if b["sign"] == "release"] or released
-          signing = {"image": "image-release", "extension": "extension-release"}.get(kind, "")
           subjects = [s["subject"] for s in signed]
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              for key, value in {"version": version, "kind": kind, "family": family, "builds": json.dumps(builds),
-                                 "bakes": json.dumps(bakes), "locks": json.dumps(locks),
-                                 "extensions": json.dumps(released), "roles": json.dumps(roles),
-                                 "signed": json.dumps(signed), "signing": signing, "subjects": json.dumps(subjects),
-                                 "sums": json.dumps([*subjects, *(f"{s}.stable" for s in subjects), "release"] if kind else [])}.items():
+              for key, value in {"version": version, "kind": kind, "family": family, "signing": f"{kind}-release",
+                                 "builds": json.dumps(builds), "bakes": json.dumps(bakes),
+                                 "extensions": json.dumps(released), "signed": json.dumps(signed),
+                                 "subjects": json.dumps(subjects),
+                                 "sums": json.dumps([*subjects, *(f"{s}.stable" for s in subjects), "release"])}.items():
                   out.write(f"{key}={value}\n")
 
-  # Cached by what a bake is a function of, so a change to a family or target doesn't bake again
   bake:
-    name: bake ${{ matrix.architecture }}
     needs: plan
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.bakes) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - id: cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          # The tar and its stamp alone: the bake's disk is sparse, and wouldn't be restored so
-          path: &bake-path |
-            ~/.cache/homelab/images/output/bake_${{ matrix.architecture }}.tar
-            ~/.cache/homelab/images/output/bake_${{ matrix.architecture }}.inputs
-          key: &bake-key bake-${{ matrix.architecture }}-${{ matrix.inputs }}
-          lookup-only: true
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: true
-      # The snapshot's packages, the tools tree's among them, downloaded once: snapshot.debian.org throttles
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: &packages-path ~/.cache/homelab/images/packages/cache/apt/archives/*.deb
-          key: &packages-key packages-${{ matrix.architecture }}-${{ hashFiles('images/mkosi.conf.d/debian/mkosi.conf') }}
-          restore-keys: &packages-older packages-${{ matrix.architecture }}-
-      # The bake boots it under KVM where the runner offers it, emulated where it doesn't
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          ls -l /dev/kvm || echo "no KVM here"
-          uv run ansible-galaxy collection install -r ansible/requirements.yml
-          uv run ansible-galaxy role install -p ansible/roles \
-            -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
-          uv run homelab image bake "${{ matrix.architecture }}"
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
+    uses: ./.github/workflows/bake.yml
+    with:
+      bakes: ${{ needs.plan.outputs.bakes }}
 
   # A release's build signs nothing: it asks for what it needs signed, round by round, and only the sign jobs hold
-  # the key. Any other build signs with its own key, and tests itself
+  # the key. A mutable image's needs none, so it's tested here
   build:
     name: ${{ matrix.image }}
     needs: [plan, bake]
@@ -256,19 +133,9 @@ jobs:
       SUBJECT: ${{ matrix.subject }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: ./.github/actions/images
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          architecture: ${{ matrix.architecture }}
       # The test boots it under KVM where the runner offers it, emulated where it doesn't
       - run: ls -l /dev/kvm || echo "no KVM here"
       - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
@@ -308,7 +175,7 @@ jobs:
           path: ~/.cache/homelab/images/${{ matrix.image }}/signing/disk/
           retention-days: 1
       # A mutable image's release, of which the release key signs only the sums
-      - if: startsWith(github.ref, 'refs/tags/image/') && matrix.sign == 'test'
+      - if: matrix.sign == 'test'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: files-${{ matrix.subject }}
@@ -324,7 +191,7 @@ jobs:
   sign-1:
     needs: [plan, build, extension]
     if: >-
-      always() && needs.plan.outputs.signing != '' && needs.plan.outputs.signed != '[]' &&
+      always() && needs.plan.outputs.signed != '[]' &&
       (needs.build.result == 'success' || needs.extension.result == 'success') &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-26.04
@@ -442,15 +309,11 @@ jobs:
       ROUND: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      # For the tools tree, which joins them
+      - uses: ./.github/actions/images
         with:
-          enable-cache: true
-      # The tools tree's, which joins them
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          architecture: ${{ matrix.architecture }}
+          bake: none
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: state-${{ matrix.subject }}
@@ -518,14 +381,10 @@ jobs:
       ROUND: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: ./.github/actions/images
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          architecture: ${{ matrix.architecture }}
+          bake: none
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: state-2-${{ matrix.image }}
@@ -759,7 +618,7 @@ jobs:
   release-staged:
     needs: [plan, build, stage]
     if: >-
-      always() && startsWith(github.ref, 'refs/tags/') &&
+      always() &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       (needs.stage.result == 'success' || (needs.plan.outputs.signed == '[]' && needs.build.result == 'success'))
     runs-on: ubuntu-26.04
@@ -880,77 +739,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false "${prerelease[@]}" \
             --title "$title" --notes "$notes" "${files[@]}" release/SHA256SUMS release/SHA256SUMS.gpg
 
-  lock:
-    name: lock over ${{ matrix.image }}
-    needs: [plan, bake]
-    if: needs.plan.outputs.locks != '[]'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.locks) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
-      - run: uv run homelab image extension lock --check --image "${{ matrix.image }}"
-
-  # The roles that configure extensions, on a booted image taking them as this change builds them - a primary
-  # resolver, a secondary, and the CA - each run twice: only where something they read changed
-  roles:
-    name: roles on ${{ matrix.image }}
-    needs: [plan, bake]
-    if: needs.plan.outputs.roles != '[]'
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.roles) }}
-    env:
-      IMAGE: ${{ matrix.image }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
-      - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
-      - run: uv run homelab image build "$IMAGE"
-      - run: for extension in ${{ matrix.extensions }}; do uv run homelab image extension build "$extension" --image "$IMAGE"; done
-      - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: >-
-          uv run homelab image extension test "$IMAGE"
-          --playbook ansible/tests/resolver-primary.yml --playbook ansible/tests/resolver-secondary.yml
-          --playbook ansible/tests/step-ca.yml --playbook ansible/tests/pki-publish.yml
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: roles-${{ matrix.image }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}/*.log
-          retention-days: 7
-
   # A family's extensions' release: each built over each of its images, its verity signature its one round, tested
   # on the newest release of the family, as its machines run it, then staged for the images' canary channels
   extension:
@@ -969,19 +757,9 @@ jobs:
       SUBJECT: ${{ matrix.subject }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: ./.github/actions/images
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *bake-path
-          key: *bake-key
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          architecture: ${{ matrix.architecture }}
       - run: uv run ansible-galaxy collection install -r ansible/requirements.yml
       - run: uv run homelab image extension build "$EXTENSION" --image "$IMAGE" --sign release
       - env:
@@ -1018,14 +796,10 @@ jobs:
       ROUND: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: ./.github/actions/images
         with:
-          enable-cache: true
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: *packages-path
-          key: *packages-key
-          restore-keys: *packages-older
+          architecture: ${{ matrix.architecture }}
+          bake: none
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: state-${{ matrix.subject }}
@@ -1080,7 +854,7 @@ jobs:
   # Disarmed once every job that signs has ended, however it ended: images-release removes its own tags
   deactivate:
     needs: [plan, sign-1, sign-2, sign-sums]
-    if: always() && needs.plan.outputs.signing != ''
+    if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment: ${{ needs.plan.outputs.signing }}

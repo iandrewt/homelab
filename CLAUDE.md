@@ -224,7 +224,7 @@ does so only while `<role>_install`, which `family_ymir.yml` turns off: what it 
 so it writes the whole of its `/etc`, since an extension carries none of its packages'. The resolvers'
 roles write PowerDNS's configuration themselves, no galaxy role between. `ansible/tests/`'s
 `resolver-{primary,secondary}.yml` and `step-ca.yml` prove such roles on a booted ymir (`homelab image
-extension test --playbook`), each run twice, the second changing nothing; `images.yml` runs them where a
+extension test --playbook`), each run twice, the second changing nothing; `images-test.yml` runs them where a
 change touches what they read, and builds no image for a change only they and the extensions read.
 
 **`step_ca` is a CA whose keys its TPM holds**, run twice around a ceremony: the first run makes each of

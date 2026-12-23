@@ -1,0 +1,68 @@
+name: images
+description: What a job that builds an image needs - uv, the snapshot's packages and its architecture's bake
+
+inputs:
+  architecture:
+    description: Whose bake and packages
+    required: true
+  bake:
+    description: "restore, failing where there is none; look, for one; or none"
+    default: restore
+
+outputs:
+  baked:
+    description: Whether a bake of these inputs is cached
+    value: ${{ steps.bake.outputs.cache-hit }}
+  bake-path:
+    description: What a bake is cached as
+    value: ${{ steps.keys.outputs.bake-path }}
+  bake-key:
+    description: The key it's cached under
+    value: ${{ steps.keys.outputs.bake-key }}
+  packages-path:
+    description: What the snapshot's packages are cached as
+    value: ${{ steps.keys.outputs.packages-path }}
+  packages-key:
+    description: The key they're cached under
+    value: ${{ steps.keys.outputs.packages-key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      with:
+        enable-cache: true
+    # A bake's key is what homelab would bake it from, so a bake it restores is current. The tar and its stamp
+    # alone: the bake's disk is sparse, and wouldn't be restored so
+    - id: keys
+      shell: bash
+      env:
+        ARCHITECTURE: ${{ inputs.architecture }}
+        PACKAGES: ${{ hashFiles('images/mkosi.conf.d/debian/mkosi.conf') }}
+      run: |
+        set -euo pipefail
+        inputs=$(uv run homelab image bake --inputs "$ARCHITECTURE")
+        cat >> "$GITHUB_OUTPUT" <<EOF
+        bake-key=bake-$ARCHITECTURE-$inputs
+        bake-path<<PATHS
+        ~/.cache/homelab/images/output/bake_$ARCHITECTURE.tar
+        ~/.cache/homelab/images/output/bake_$ARCHITECTURE.inputs
+        PATHS
+        packages-key=packages-$ARCHITECTURE-$PACKAGES
+        packages-path=~/.cache/homelab/images/packages/cache/apt/archives/*.deb
+        EOF
+    - id: bake
+      if: inputs.bake != 'none'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.bake-path }}
+        key: ${{ steps.keys.outputs.bake-key }}
+        lookup-only: ${{ inputs.bake == 'look' }}
+        fail-on-cache-miss: ${{ inputs.bake == 'restore' }}
+    # The snapshot's packages, the tools tree's among them, downloaded once: snapshot.debian.org throttles
+    - if: inputs.bake != 'look' || steps.bake.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.packages-path }}
+        key: ${{ steps.keys.outputs.packages-key }}
+        restore-keys: packages-${{ inputs.architecture }}-

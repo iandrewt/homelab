@@ -1,0 +1,54 @@
+name: bake
+
+# Each architecture's bake, cached by what it's a function of, so a change to a family or target doesn't bake
+# again, and one any workflow makes serves the others
+on:
+  workflow_call:
+    inputs:
+      bakes:
+        description: Each architecture and the runner it's baked on, a JSON matrix
+        type: string
+        required: true
+      ref:
+        description: What to bake, if not the run's own commit
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bake:
+    name: ${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.bakes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - id: images
+        uses: ./.github/actions/images
+        with:
+          architecture: ${{ matrix.architecture }}
+          bake: look
+      # The bake boots it under KVM where the runner offers it, emulated where it doesn't
+      - if: steps.images.outputs.baked != 'true'
+        run: |
+          ls -l /dev/kvm || echo "no KVM here"
+          uv run ansible-galaxy collection install -r ansible/requirements.yml
+          uv run ansible-galaxy role install -p ansible/roles \
+            -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
+          uv run homelab image bake "${{ matrix.architecture }}"
+      - if: steps.images.outputs.baked != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ steps.images.outputs.bake-path }}
+          key: ${{ steps.images.outputs.bake-key }}
+      - if: steps.images.outputs.baked != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ steps.images.outputs.packages-path }}
+          key: ${{ steps.images.outputs.packages-key }}
