@@ -2,10 +2,10 @@
 images:
   # From its stable channel, which keeps five versions
   ymir-amd64-vm:
-    url: https://d3mmebre0rx3rz.cloudfront.net/ymir-amd64-vm/stable/ymir-amd64-vm_2026.12.7.qcow2
+    url: https://d3mmebre0rx3rz.cloudfront.net/ymir-amd64-vm/stable/ymir-amd64-vm_2026.12.9.qcow2
     file_name: ymir-amd64-vm.qcow2
     content_type: import
-    checksum: d496dba2e9d65f36dae86478b91b7d8973ea4069dc19a7e262fd558ba70e22b8
+    checksum: bd23cc40f35bf76d6afe4c0bc4ee3e43b6bd93fe575d5457ac92992e39ea5ed0
     checksum_algorithm: sha256
 
   # schematic includes qemu-guest-agent
