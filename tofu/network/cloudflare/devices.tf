@@ -22,7 +22,11 @@ resource "cloudflare_zero_trust_device_default_profile" "away" {
 
   service_mode_v2 = { mode = "warp" }
   include = concat(
-    [for prefix, d in local.destinations : { address = prefix, description = d.name }],
+    # Each address alone, since a summary would take in the network a device at home is on
+    [
+      for ip, names in { for d in local.destinations : d.ip => d.name... } :
+      { address = "${ip}/${strcontains(ip, ":") ? 128 : 32}", description = names[0] }
+    ],
     [{ host = data.cloudflare_zero_trust_organization.this.auth_domain, description = "Signing in" }],
   )
 }

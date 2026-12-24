@@ -34,7 +34,7 @@ resource "onepassword_item" "token" {
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared_route" "this" {
-  for_each = local.destinations
+  for_each = local.routes
 
   account_id = local.account
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.site[each.value.tunnel].id

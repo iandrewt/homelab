@@ -191,14 +191,22 @@ purpose**. A **speaker group** shares an ASN: a DNS fleet, a Kubernetes cluster,
 ## Cloudflare Zero Trust
 
 People reach what's private from away through WARP, over a tunnel per site that `network/connectors`' VMs dial out.
-`network/cloudflare` makes the tunnels and everything that decides who gets through them, from NetBox: **what a
-connector may reach is each prefix whose audience names the `connector` tag**. One whose audience has `people`, at
-every site, is open to anyone enrolled, since a person away is at no site; any other is an Access application, for the
-team that's its tenant, else Platform. Everything else private is blocked, Cloudflare's own addresses for devices
-(`100.96.0.0/12`) included, since Gateway allows what no policy matches; so no route is made before the policies are.
-A site has a tunnel once it has a file in `network/connectors/sites/`; one without is reached through another's, over
-the SD-WAN, by IPv4 alone. The organisation, its sign-in through Entra and the dashboard's SSO, which rests on it, are
-still set by hand.
+`network/cloudflare` makes the tunnels and everything that decides who gets through them, from NetBox: **what's granted
+is a name**, with the ports of each Service on it whose audience, its own or its prefix's, names the `connector` tag,
+and every address it resolves to. One whose audience has `people`, at every site, is a Gateway policy open to anyone
+enrolled, since a person away is at no site; any other is an Access application, for the team that's its address's
+tenant, else Platform. Everything else private is blocked, Cloudflare's own addresses for devices (`100.96.0.0/12`)
+included.
+
+- **A route says which tunnel leads where, never who may use it**: each site's outermost blocks and the global one.
+  Gateway allows what no policy matches, so no route is made before the policies are.
+- Cloudflare matches a hostname by itself only from TLS's SNI on 443, which is the client's own claim, or by answering DNS with
+  addresses of its own, which a client validating DNSSEC refuses. So a name NetBox has becomes its addresses and
+  ports; one it hasn't, a Kubernetes app's, is to be a hostname *and* the load balancers' network.
+- WARP's Include list holds each address alone: a summary would take in the network a device at home is on.
+- A site has a tunnel once it has a file in `network/connectors/sites/`; one without is reached through another's,
+  over the SD-WAN, by IPv4 alone.
+- The organisation, its sign-in through Entra and the dashboard's SSO, which rests on it, are still set by hand.
 
 ## Kubernetes
 
