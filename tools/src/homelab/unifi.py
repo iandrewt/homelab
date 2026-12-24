@@ -41,6 +41,7 @@ BREAK_GLASS_PORT = 51821
 BREAK_GLASS_SERVER = "WireGuard Server"
 # The Kubernetes API, and Talos's: a node has no SSH
 KUBERNETES_PORTS = [6443, 50000]
+CONNECTOR_TAG = "connector"
 # Kept from the internet by a policy, not Internet Access: unticked, that counts every IPv6
 # destination outside UniFi's networks as the internet, break-glass and the recursor included
 OFFLINE = ("Default", "Network", "Out of Band", "Facilities")
@@ -77,7 +78,7 @@ def register(subparsers) -> None:
 
     apply = actions.add_parser("apply", help="one step of the runbook's policies")
     apply.add_argument("site")
-    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca"])
+    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca", "connector"])
     apply.add_argument("zone", nargs="?", help="gateway's: the zone whose way to the gateway it is")
     apply.add_argument("--apply", action="store_true", help="make the changes, rather than print them")
     apply.set_defaults(run=_apply)
@@ -182,7 +183,8 @@ def _apply(args) -> int:
             raise UnifiError("gateway takes a zone")
         c = Console(key, consoles[args.site])
         site = model["sites"][args.site]
-        steps = {"egress": egress, "ipv6": ipv6, "home": home, "gateway": gateway, "vpn": vpn, "ca": ca}
+        steps = {"egress": egress, "ipv6": ipv6, "home": home, "gateway": gateway, "vpn": vpn, "ca": ca,
+                 "connector": connector}
         wanted = steps[args.step](c, site, model["sites"], args.zone)
         c.ensure(wanted, apply=args.apply)
     return _run(run)
@@ -480,4 +482,25 @@ def ca(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
         *(policy(c, "Allow PKI", "ALLOW", side(c, z), to(80), scope("TCP")) for z in RESOLVING),
         policy(c, "Allow ACME Challenge", "ALLOW", side(c, "Workloads", networks=["Security"]),
                side(c, "Infrastructure", networks=["Infrastructure"], port=ports(80)), scope("TCP")),
+    ]
+
+
+def connector(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
+    """What the tunnel connectors reach for whoever Cloudflare let through, beside the DNS and PKI every workload has."""
+    networks = [name for name, vlan in site["vlans"].items() if CONNECTOR_TAG in vlan["tags"]]
+    if not networks:
+        raise UnifiError(f"no VLAN at {site['slug']} is tagged {CONNECTOR_TAG}")
+    src = side(c, "Workloads", networks=networks)
+    apis = sorted({a for services in site["services"].values() for s in services.values()
+                   if set(s["ports"]) & set(KUBERNETES_PORTS) for a in s["addresses"]})
+    return [
+        policy(c, "Allow Connector SMB", "ALLOW", src,
+               side(c, "Infrastructure", networks=["Files"], port=ports(445)), scope("TCP")),
+        # Proxmox's own port, and TrueNAS's
+        policy(c, "Allow Connector Infrastructure", "ALLOW", src,
+               side(c, "Infrastructure", networks=["Infrastructure"], port=ports(22, 443, 8006)), scope("TCP"), log=True),
+        policy(c, "Allow Connector iDRAC", "ALLOW", src,
+               side(c, "Appliances", networks=["Out of Band"], port=ports(22, 443, 5900)), scope("TCP"), log=True),
+        policy(c, "Allow Connector Kubernetes", "ALLOW", src,
+               side(c, "Workloads", addresses=apis, port=ports(*KUBERNETES_PORTS)), scope("TCP"), log=True),
     ]
