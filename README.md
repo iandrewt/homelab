@@ -219,6 +219,10 @@ tofu -chdir=tofu/platform/proxmox/admin/cluster plan
 
 tofu -chdir=tofu/network/dns workspace select alfheim
 tofu -chdir=tofu/network/dns plan
+
+tofu -chdir=tofu/network/cloudflare plan               # with az login, for its groups' IDs
+tofu -chdir=tofu/network/connectors workspace select alfheim
+tofu -chdir=tofu/network/connectors plan
 ```
 
 The provider checks Proxmox's certificate by your own trust store, so that needs the private CA's roots. On Arch:

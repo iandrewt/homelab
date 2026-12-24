@@ -188,6 +188,18 @@ purpose**. A **speaker group** shares an ASN: a DNS fleet, a Kubernetes cluster,
   reached over the internet, so each site rejects the others' GUAs below an Allow for their
   `internet` audience, and Happy Eyeballs takes IPv4; DNS is never rewritten for it.
 
+## Cloudflare Zero Trust
+
+People reach what's private from away through WARP, over a tunnel per site that `network/connectors`' VMs dial out.
+`network/cloudflare` makes the tunnels and everything that decides who gets through them, from NetBox: **what a
+connector may reach is each prefix whose audience names the `connector` tag**. One whose audience has `people`, at
+every site, is open to anyone enrolled, since a person away is at no site; any other is an Access application, for the
+team that's its tenant, else Platform. Everything else private is blocked, Cloudflare's own addresses for devices
+(`100.96.0.0/12`) included, since Gateway allows what no policy matches; so no route is made before the policies are.
+A site has a tunnel once it has a file in `network/connectors/sites/`; one without is reached through another's, over
+the SD-WAN, by IPv4 alone. The organisation, its sign-in through Entra and the dashboard's SSO, which rests on it, are
+still set by hand.
+
 ## Kubernetes
 
 `.claude/rules/kubernetes.md` holds the clusters' design, loaded with their files. **Nothing in a

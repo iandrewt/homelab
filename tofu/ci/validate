@@ -16,7 +16,7 @@ if ! grep -q workspace_key_prefix "$layer/tofu.tf"; then
 fi
 
 case "$layer" in
-  */admin/images | tofu/network/dns | tofu/security/pki) instances=tofu/platform/proxmox/images ;;
+  */admin/images | tofu/network/connectors | tofu/network/dns | tofu/security/pki) instances=tofu/platform/proxmox/images ;;
   tofu/platform/kubernetes) instances=tofu/platform/kubernetes/clusters ;;
   *) instances=tofu/platform/proxmox/clusters ;;
 esac

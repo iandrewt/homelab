@@ -74,7 +74,7 @@ mappings:
 
 tenants:
   network:
-    vnets: [services]
+    vnets: [services, tunnels]
     backup:
       retention:
         keep-weekly: 4

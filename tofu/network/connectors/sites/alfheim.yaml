@@ -1,0 +1,2 @@
+# The Proxmox cells the site's connectors may run on. A site with a file here has a tunnel, network/cloudflare's
+proxmox: [alf-pve-01]
