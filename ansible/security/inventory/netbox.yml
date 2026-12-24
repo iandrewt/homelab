@@ -13,6 +13,5 @@ query_filters:
 groups:
   certificate_authority: "role is defined and role.slug == 'certificate-authority'"
 
-# By primary address: a CA is reached before anything it signs, and with DNS down
-ansible_host_dns_name: false
+ansible_host_dns_name: true
 interfaces: true

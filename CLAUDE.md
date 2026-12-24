@@ -64,7 +64,7 @@ where NetBox has nothing, and points at a built-in object rather than a choice:
 | an address many hosts serve | an FHRP group, protocol `other`: the anycast addresses on it, the interfaces serving them (`anycast0`) its members, its Services on it. The recursor, and each cluster's API |
 | a source narrower than a zone | a trust tag (`connector`, `breakglass`, `proxmox-api`, `nas-api`, `bmc-control`, `storage-client`, `acme-ca`) on a sub-pool, a VLAN, or a device or VM (covering its primary addresses): a rule names the tag, never an address |
 | a BMC | its device's `oob_ip`, named `idrac-<service tag>` |
-| a host's SSH host key | Device or VM, custom field `ssh_host_key`: made on the host, recorded by `homelab pin ssh` once checked. Ansible connects by primary address and takes no other key |
+| a host's SSH host key | Device or VM, custom field `ssh_host_key`: made on the host, recorded by `homelab pin ssh` once checked. Ansible connects by its primary address's name and takes no other key; with DNS down or the first resolver unbuilt, `--limit <host> -e ansible_host=<address>`, held to the same key |
 | what a host admits | its Services, which `host_firewall` makes its nftables from; nothing else comes in |
 | a resolver | Device or VM, role `dns-resolver`, holding its authoritative address per family, named `<host>.titmuss.zone` as its NS records name it; a VM's size, cluster, host and VLAN are what `network/dns` builds |
 | a CA | VM, role `certificate-authority`, tenant Security, its size, cluster, host and VLAN what `security/pki` builds |

@@ -150,9 +150,10 @@ def _tunnel(model: dict):
         for option in ("ExitOnForwardFailure=yes", "BatchMode=yes", "ConnectTimeout=5", "IdentitiesOnly=yes",
                        "StrictHostKeyChecking=yes", f"UserKnownHostsFile={known}", f"HostKeyAlias={name}"):
             ssh += ["-o", option]
-        if not any(subprocess.run([*ssh, f"{SSH_USER}@{address}"], check=False).returncode == 0
-                   for address in pin["addresses"]):
-            raise DnsError(f"no SSH to {name} at {' or '.join(pin['addresses'])}")
+        # By address too: until the first sync, it doesn't serve its own name
+        at = pin["names"] + pin["addresses"]
+        if not any(subprocess.run([*ssh, f"{SSH_USER}@{host}"], check=False).returncode == 0 for host in at):
+            raise DnsError(f"no SSH to {name} at {' or '.join(at)}")
         try:
             yield Api(slug, port)
         finally:

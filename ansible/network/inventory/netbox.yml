@@ -14,6 +14,5 @@ groups:
   dns_resolver: "role is defined and role.slug == 'dns-resolver'"
   tunnel_connector: "role is defined and role.slug == 'tunnel-connector'"
 
-# By primary address: the hosts that serve DNS can't be reached by a name they serve
-ansible_host_dns_name: false
+ansible_host_dns_name: true
 interfaces: true

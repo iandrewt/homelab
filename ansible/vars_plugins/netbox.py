@@ -71,7 +71,7 @@ def _write_known_hosts(item: str) -> None:
     from homelab import inventory
 
     model = inventory.model(item)
-    lines = sorted(f"{','.join(pin['addresses'])} {pin['key']}\n"
+    lines = sorted(f"{','.join(pin['names'] + pin['addresses'])} {pin['key']}\n"
                    for site in model["sites"].values() for pin in site["host_keys"].values() if pin["addresses"])
     KNOWN_HOSTS.parent.mkdir(exist_ok=True)
     KNOWN_HOSTS.write_text("".join(lines))

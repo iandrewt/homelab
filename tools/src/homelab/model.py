@@ -73,6 +73,7 @@ def _site(raw: dict, snap: netbox.Snapshot, zones: dict) -> dict:
     addresses = [a for a in snap.addresses if str(_ip(a)) in owned or any(_ip(a) in n for n in nets)]
     ranges = _ranges(slug, snap)
     peer_groups = _peer_groups(slug, snap)
+    named = {str(_ip(a)): a["dns_name"] for a in addresses if a.get("dns_name")}
     return {
         "slug": slug,
         # A cloud region is a Site Group; a branch is in none
@@ -103,12 +104,13 @@ def _site(raw: dict, snap: netbox.Snapshot, zones: dict) -> dict:
         "hosts": sorted(h["name"] for h in hosts),
         # Each device's GPUs by maker, which decides the drivers a passed-through card keeps off
         "gpus": _gpus(hosts, snap),
-        # Each host's pinned SSH key, at the primary addresses it's reached by
+        # Each host's pinned SSH key, by the name it's reached at, and its primary addresses for when DNS is down
         "host_keys": {
-            h["name"]: {"key": key, "addresses": [str(_ip(p)) for p in (h.get("primary_ip6"), h.get("primary_ip4")) if p]}
+            h["name"]: {"key": key, "names": sorted({named[p] for p in primary if p in named}), "addresses": primary}
             for h in hosts if (key := (h.get("custom_fields") or {}).get("ssh_host_key"))
+            for primary in [[str(_ip(p)) for p in (h.get("primary_ip6"), h.get("primary_ip4")) if p]]
         },
-        "named": {str(_ip(a)): a["dns_name"] for a in addresses if a.get("dns_name")},
+        "named": named,
     }
 
 
