@@ -1,0 +1,5 @@
+---
+ansible_user: debian
+
+# A release reaches the other only once promoted, so only once this one has connected on it
+host_upgrade_channel: canary
