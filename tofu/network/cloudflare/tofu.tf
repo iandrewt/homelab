@@ -18,6 +18,10 @@ terraform {
       source  = "e-breuninger/netbox"
       version = "~> 6.0"
     }
+    restful = {
+      source  = "magodo/restful"
+      version = "~> 0.26"
+    }
   }
 
   backend "s3" {
@@ -73,6 +77,11 @@ ephemeral "onepassword_item" "netbox" {
 provider "netbox" {
   server_url = ephemeral.onepassword_item.netbox.hostname
   api_token  = ephemeral.onepassword_item.netbox.credential
+}
+
+provider "restful" {
+  base_url = ephemeral.onepassword_item.netbox.hostname
+  header   = { Authorization = "Bearer ${ephemeral.onepassword_item.netbox.credential}" }
 }
 
 ephemeral "onepassword_item" "cloudflare" {

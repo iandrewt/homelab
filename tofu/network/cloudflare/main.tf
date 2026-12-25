@@ -33,18 +33,17 @@ resource "onepassword_item" "token" {
   password = data.cloudflare_zero_trust_tunnel_cloudflared_token.site[each.key].token
 }
 
-resource "cloudflare_zero_trust_tunnel_cloudflared_route" "this" {
+resource "cloudflare_zero_trust_network_hostname_route" "this" {
   for_each = local.routes
 
   account_id = local.account
-  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.site[each.value.tunnel].id
-  network    = each.key
-  comment    = each.value.name
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.site[each.value].id
+  hostname   = each.key
 
   # Gateway allows what no policy matches, so a route before them is open to every device
   depends_on = [
     cloudflare_zero_trust_gateway_policy.this,
-    cloudflare_zero_trust_access_application.admin,
+    cloudflare_zero_trust_access_application.this,
     cloudflare_zero_trust_device_settings.this,
   ]
 }
