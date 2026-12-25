@@ -52,10 +52,25 @@ and external user type, which `Require guests to use MFA` covers instead.
 | Require YubiKey to register security information | `Administrators`; no guests | register security information | `YubiKey` |
 | Register security information | all but `Administrators`; no guests | register security information | `Bootstrap and Recovery` |
 | Require guests to use MFA | every guest and external user type | all resources | Multifactor authentication |
+| Require multi-factor authentication for risky sign-ins | all; no guests | all resources, at medium or high sign-in risk | Phishing-resistant MFA, sign-in frequency every time |
+| Require risk remediation for high-risk users | all; no guests | all resources, at high user risk | risk remediation, with Phishing-resistant MFA, sign-in frequency every time |
+| Block legacy authentication | all | all resources, from Exchange ActiveSync and other clients | block |
+| Block device code flow and authentication transfer | all | all resources, by either flow | block |
+
+The two risk policies need Entra ID P2, and stay separate: one policy with both conditions applies
+only when both are met. A guest's user risk is their home tenant's to remediate.
 
 Registering a method takes the strength of the policy aimed at registering, in preference to an
 all-resources one, so `Bootstrap and Recovery` is what lets someone without a passkey register
 one.
+
+### Recommendations set aside
+
+| Recommendation | Why |
+| --- | --- |
+| Require MFA for administrative roles | it counts the emergency-access accounts, which are excluded on purpose and sign in with passkeys |
+| Enable self-service password reset | a weaker way in than a passkey; a Temporary Access Pass is the recovery |
+| Protect against insider risk | its signal comes from Microsoft Purview, which the tenant doesn't have |
 
 ## Elevation
 
