@@ -7,6 +7,7 @@ resource "cloudflare_zero_trust_device_default_profile" "away" {
   account_id = local.account
 
   service_mode_v2 = { mode = "warp" }
+  tunnel_protocol = "masque"
   # The client adds the addresses Cloudflare answers our names with
   include = [{ host = data.cloudflare_zero_trust_organization.this.auth_domain, description = "Signing in" }]
 }
