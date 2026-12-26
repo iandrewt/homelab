@@ -108,6 +108,9 @@
         source_address:
           - 0.0.0.0
           - "::"
+      recordcache:
+        # With the internet down, a name keeps its last answer for a day: extensions of 30 seconds
+        serve_stale_extensions: 2880
       recursor:
         forward_zones: "{{ powerdns_resolver_forward_zones }}"
 
