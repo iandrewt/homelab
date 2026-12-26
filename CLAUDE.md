@@ -199,6 +199,9 @@ Everything else private is blocked.
 
 - **A zone decides the path.** `infra` and `sys`, what runs the place, go through Cloudflare from home too;
   `titmuss.house` and a site's `home` go direct at home; `titmuss.au` is public, never behind its proxy, a tunnel or Access.
+- **How long a sign-in lasts is the organisation's WARP session**, a week, set by hand: an application's own length does nothing
+  once it takes WARP's sign-in. A Gateway policy holds the ports of teams' applications to 8 hours, so one people have on
+  such a port is held to it too.
 - **Cloudflare answers for a name it routes with an address of its own**, having asked the recursor through cloudflared,
   and so can match it on any port. A route is a suffix, and says which tunnel, never who: one each for `infra` and `sys`,
   one for each granted name outside them. Gateway allows what no policy matches, so no route is made before the policies.

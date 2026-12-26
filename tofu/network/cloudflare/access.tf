@@ -31,10 +31,9 @@ resource "cloudflare_zero_trust_access_policy" "this" {
 resource "cloudflare_zero_trust_access_application" "this" {
   for_each = local.applications
 
-  account_id       = local.account
-  type             = "self_hosted"
-  name             = each.value.name
-  session_duration = "8h"
+  account_id = local.account
+  type       = "self_hosted"
+  name       = each.value.name
   # kubectl and ssh can't follow a redirect to sign in
   allow_authenticate_via_warp = true
   app_launcher_visible        = false
@@ -65,7 +64,17 @@ locals {
     ]),
   )
 
+  team_ports = distinct(flatten([for a in local.applications : a.serves[*].port if a.policy != "people"]))
+
   gateway_policies = {
+    # Signing in with WARP takes the organisation's one session length, whatever an application's own says. That's as
+    # long as people's files can go, so what's a team's is held to less, by port: Gateway can't match SSH by name
+    "Teams' applications" = {
+      action     = "allow"
+      traffic    = "access.private_app and net.dst.port in {${join(" ", sort(local.team_ports))}}"
+      precedence = 500
+      session    = "8h0m0s"
+    }
     # A block ends evaluation before Access is asked, so what Access decides is let through to it
     "Access applications" = {
       action     = "allow"
@@ -99,4 +108,6 @@ resource "cloudflare_zero_trust_gateway_policy" "this" {
   filters    = ["l4"]
   enabled    = true
   precedence = each.value.precedence
+
+  rule_settings = try({ check_session = { enforce = true, duration = each.value.session } }, null)
 }
