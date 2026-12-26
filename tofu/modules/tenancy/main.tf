@@ -43,9 +43,12 @@ output "aws_groups" {
 }
 
 output "groups" {
-  description = "Every Entra group, by display name: Administrators, each team's own, and its operators on each platform it elevates on."
+  description = "Every Entra group, by display name: Administrators, each team's own, its operators on each platform it elevates on, and Cloudflare Travel."
   value = merge(
-    { Administrators = "Administers everything." },
+    {
+      Administrators      = "Administers everything."
+      "Cloudflare Travel" = "Sends everything through Cloudflare while away from home."
+    },
     { for team in local.teams : team.title => team.comment },
     merge([
       for platform, groups in local.operators : {
