@@ -55,6 +55,19 @@
         dnssec_keys: []
     powerdns_resolver_health_internal: "{{ zone }}"
     powerdns_resolver_update_keys: "{{ {owned: owner_key} }}"
+    beacon: "{{ ansible_ssh_private_key_file | dirname }}/beacon.pem"
+    powerdns_resolver_beacon: "{{ lookup('file', beacon) }}"
+  pre_tasks:
+    # Kept, so the second run finds the certificate the first one installed
+    - name: Make the beacon a certificate
+      ansible.builtin.shell:
+        cmd: >-
+          umask 077 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -noenc -days 1
+          -subj /CN=beacon.test -addext subjectAltName=DNS:beacon.test -addext basicConstraints=critical,CA:FALSE
+          -keyout - -out - > {{ beacon }}
+        creates: "{{ beacon }}"
+      delegate_to: localhost
+      become: false
   roles:
     - homelab.linux.host_firewall
     - frr_bgp
@@ -117,6 +130,20 @@
           until: "' UNKNOWN ' in anycast0.stdout or ' UP ' in anycast0.stdout"
           retries: 12
           delay: 5
+
+        - name: Its beacon answers on the anycast address with its certificate
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -c
+              - |
+                import socket, ssl
+                context = ssl._create_unverified_context()
+                at = socket.create_connection(("{{ anycast[0] }}", 443), 5, ("127.0.0.1", 0))
+                print(ssl.DER_cert_to_PEM_cert(context.wrap_socket(at).getpeercert(True)))
+          register: served
+          changed_when: false
+          failed_when: served.stdout | trim not in powerdns_resolver_beacon
 
         - name: Its API answers through a tunnel, as octoDNS reaches it
           ansible.builtin.command:

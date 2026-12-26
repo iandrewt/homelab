@@ -2,6 +2,9 @@
 {% for local in powerdns_resolver_dnsdist_locals %}
 {{ 'setLocal' if loop.first else 'addLocal' }}("{{ local }}", {reusePort=true})
 {% endfor %}
+{% if powerdns_resolver_beacon | length > 0 %}
+addTLSLocal("{{ powerdns_resolver_anycast_v4 }}:443", "/etc/dnsdist/beacon.pem", "/etc/dnsdist/beacon.pem", {reusePort=true})
+{% endif %}
 -- Replaces dnsdist's defaults, every private range among them
 setACL({ {{- (powerdns_resolver_acl + ['127.0.0.1/32']) | map('to_json') | join(', ') -}} })
 {% if powerdns_resolver_query_logging | bool %}

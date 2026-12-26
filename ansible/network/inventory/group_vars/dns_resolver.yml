@@ -70,6 +70,7 @@ powerdns_resolver_primary_host: "{{ dns_resolver_primary_name }}"
 
 powerdns_resolver_zones: "{{ netbox_zones }}"
 powerdns_resolver_update_keys: "{{ powerdns_update_keys }}"
+powerdns_resolver_beacon: "{{ powerdns_beacon }}"
 
 network_services:
   - "{{ netbox_site.services[inventory_hostname] | default({}) }}"

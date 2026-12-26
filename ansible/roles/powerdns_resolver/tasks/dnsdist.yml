@@ -7,6 +7,17 @@
     group: _dnsdist
     mode: "0750"
 
+- name: The beacon's certificate and key
+  ansible.builtin.copy:
+    content: "{{ powerdns_resolver_beacon | trim }}\n"
+    dest: /etc/dnsdist/beacon.pem
+    owner: root
+    group: _dnsdist
+    mode: "0640"
+  when: powerdns_resolver_beacon | length > 0
+  no_log: true
+  notify: Restart dnsdist
+
 - name: Configure dnsdist
   ansible.builtin.template:
     src: dnsdist.conf.j2

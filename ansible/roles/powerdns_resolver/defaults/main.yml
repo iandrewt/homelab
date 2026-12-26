@@ -34,6 +34,10 @@ powerdns_resolver_anycast_v6: ~
 # recursor listens on loopback alone: who may ask the resolvers is dnsdist's ACL, not this.
 powerdns_resolver_allow_from: [0.0.0.0/0, "::/0"]
 
+# A certificate and its key, one PEM, served on the anycast address's 443: a device that finds the certificate it's
+# pinned to knows it's on one of our networks. Empty serves none
+powerdns_resolver_beacon: ""
+
 # Who may ask, as CIDRs: dnsdist refuses everyone else
 powerdns_resolver_acl: []
 
