@@ -204,7 +204,11 @@ Everything else private is blocked.
   one for each granted name outside them. Gateway allows what no policy matches, so no route is made before the policies.
 - **It matches the name that was asked for**, so an application lists its machine's aliases too, from `netbox_dns`, which
   only the `restful` provider reads. An alias of an alias is as deep as it looks.
-- WARP's profile falls back to no resolver of ours, or Cloudflare would never see the name. It answers with an
+- **A device knows it's home by the beacon**: a self-signed certificate dnsdist serves on the recursor's 443, which only
+  our networks reach, pinned by its fingerprint. The certificate and its key are one PEM, `Managed Network Certificate -
+  home`. The `home` profile sends what people reach directly to the recursor (`titmuss.house`, `home`, and each name
+  granted to anyone who signs in); WARP must never route the recursor's address, since it keeps the beacon's out.
+- The `away` profile falls back to no resolver of ours, or Cloudflare would never see the name. It answers with an
   address of its own under the zone's signature, so a client validating DNSSEC leaves that to Cloudflare on WARP's
   interface alone: `resolvectl dnssec CloudflareWARP no`, from a unit bound to it, since WARP makes it anew each time.
 - A site has a tunnel once it has a file in `network/connectors/sites/`; one without is reached through another's,
