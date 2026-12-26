@@ -2,11 +2,15 @@
 # No link-local address anywhere the node has no IPv6 address of its own.
 # Boot runs ifupdown2 in perfmode, which skips its policy defaults,
 # so the kernel's default has to agree.
-- name: Leave new interfaces without a link-local address
+#
+# An advertisement gives a stated address its prefix's lifetime. A NIC is there before the default is set,
+# so it heard them until the first reload, and its address expired a day later
+- name: Leave interfaces only the IPv6 addresses they're given
   ansible.builtin.copy:
     dest: /etc/sysctl.d/60-ipv6-addrgen.conf
     content: |
       net.ipv6.conf.default.addr_gen_mode = 1
+      net.ipv6.conf.*.accept_ra = 0
     mode: "0644"
   notify: Apply sysctl
 
