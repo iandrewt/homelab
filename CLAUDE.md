@@ -208,6 +208,9 @@ Everything else private is blocked.
   our networks reach, pinned by its fingerprint. The certificate and its key are one PEM, `Managed Network Certificate -
   home`. The `home` profile sends what people reach directly to the recursor (`titmuss.house`, `home`, and each name
   granted to anyone who signs in); WARP must never route the recursor's address, since it keeps the beacon's out.
+- **Away, only what's ours goes through WARP, unless its user is in `Cloudflare Travel`**, whose devices send everything but
+  the network they're on. Cloudflare learns of a change in the group at the next sign-in. `titmuss.au` is no exception: it's
+  public, so Gateway lets through every prefix whose audience has `internet`.
 - The `away` profile falls back to no resolver of ours, or Cloudflare would never see the name. It answers with an
   address of its own under the zone's signature, so a client validating DNSSEC leaves that to Cloudflare on WARP's
   interface alone: `resolvectl dnssec CloudflareWARP no`, from a unit bound to it, since WARP makes it anew each time.

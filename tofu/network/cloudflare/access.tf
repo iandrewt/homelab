@@ -12,7 +12,7 @@ locals {
 module "groups" {
   source = "../../modules/entra-groups"
 
-  names = toset(values(local.teams))
+  names = toset(concat(values(local.teams), [local.travellers]))
 }
 
 resource "cloudflare_zero_trust_access_policy" "this" {
@@ -71,6 +71,15 @@ locals {
       action     = "allow"
       traffic    = "access.private_app"
       precedence = 1000
+    }
+    # Ours, but anyone's to reach, so a device sending everything this way reaches them too
+    "Open to the internet" = {
+      action = "allow"
+      traffic = "net.dst.ip in {${join(" ", sort([
+        for p in local.prefixes : p.prefix
+        if p.v6 && contains([for id in p.audience.audience : local.role_slugs[id]], "internet")
+      ]))}}"
+      precedence = 2000
     }
     "Everything else private" = {
       action     = "block"
