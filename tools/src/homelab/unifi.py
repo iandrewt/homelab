@@ -503,4 +503,6 @@ def connector(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
                side(c, "Appliances", networks=["Out of Band"], port=ports(22, 443, 5900)), scope("TCP"), log=True),
         policy(c, "Allow Connector Kubernetes", "ALLOW", src,
                side(c, "Workloads", addresses=apis, port=ports(*KUBERNETES_PORTS)), scope("TCP"), log=True),
+        policy(c, "Allow Connector DNS SSH", "ALLOW", src,
+               side(c, "Workloads", networks=["DNS"], port=ports(22)), scope("TCP"), log=True),
     ]
