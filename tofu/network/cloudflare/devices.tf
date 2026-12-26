@@ -6,6 +6,9 @@ locals {
   # The client adds the addresses Cloudflare answers our names with
   include = [{ host = data.cloudflare_zero_trust_organization.this.auth_domain, description = "Signing in" }]
 
+  # So a bare name works away too, where no lease of ours says where to look
+  search = [{ suffix = "titmuss.house", description = "Home" }]
+
   # Resolved by whatever network the device is on, as WARP has them by default
   local_domains = [
     for suffix in [
@@ -31,9 +34,10 @@ locals {
 resource "cloudflare_zero_trust_device_default_profile" "away" {
   account_id = local.account
 
-  service_mode_v2 = { mode = "warp" }
-  tunnel_protocol = "masque"
-  include         = local.include
+  service_mode_v2     = { mode = "warp" }
+  tunnel_protocol     = "masque"
+  include             = local.include
+  dns_search_suffixes = local.search
 }
 
 # None of ours: a name is matched only if Cloudflare answers for it
@@ -65,9 +69,10 @@ resource "cloudflare_zero_trust_device_custom_profile" "home" {
   match      = "network == \"${cloudflare_zero_trust_device_managed_networks.home.name}\""
   precedence = 100
 
-  service_mode_v2 = { mode = "warp" }
-  tunnel_protocol = "masque"
-  include         = local.include
+  service_mode_v2     = { mode = "warp" }
+  tunnel_protocol     = "masque"
+  include             = local.include
+  dns_search_suffixes = local.search
 }
 
 resource "cloudflare_zero_trust_device_custom_profile_local_domain_fallback" "home" {
