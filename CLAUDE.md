@@ -204,8 +204,9 @@ Everything else private is blocked.
   one for each granted name outside them. Gateway allows what no policy matches, so no route is made before the policies.
 - **It matches the name that was asked for**, so an application lists its machine's aliases too, from `netbox_dns`, which
   only the `restful` provider reads. An alias of an alias is as deep as it looks.
-- WARP's profile falls back to no resolver of ours, or Cloudflare would never see the name. Its answers carry our
-  signature over another address, so a client validating DNSSEC takes a negative trust anchor on WARP's interface alone.
+- WARP's profile falls back to no resolver of ours, or Cloudflare would never see the name. It answers with an
+  address of its own under the zone's signature, so a client validating DNSSEC leaves that to Cloudflare on WARP's
+  interface alone: `resolvectl dnssec CloudflareWARP no`, from a unit bound to it, since WARP makes it anew each time.
 - A site has a tunnel once it has a file in `network/connectors/sites/`; one without is reached through another's,
   over the SD-WAN, by IPv4 alone.
 - `homelab unifi apply <site> connector` lets the connectors through the firewall, network by network: exact names and
