@@ -80,8 +80,8 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
         Resource = "*"
       },
       {
-        # Who joins, where an account sits, and which services, administered from which member, act
-        # across every account: each would outlast the run, outside an OU's SCPs or by a service's roles
+        # Who joins, and which services, administered from which member, act across every account: each
+        # would outlast the run. An account may move: what a run mustn't undo is attached to the account
         Sid    = "NothingStanding"
         Effect = "Deny"
         Action = [
@@ -89,7 +89,6 @@ resource "aws_iam_policy" "org_tofu_apply_boundary" {
           "organizations:DisableAWSServiceAccess",
           "organizations:EnableAWSServiceAccess",
           "organizations:InviteAccountToOrganization",
-          "organizations:MoveAccount",
           "organizations:RegisterDelegatedAdministrator",
         ]
         Resource = "*"

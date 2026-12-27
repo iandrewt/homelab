@@ -41,8 +41,7 @@ and assignments and its delegated administration (the Identity account) are Iden
 **`platform/aws/baseline` is the account factory**: everything every member gets, through
 bootstrap - its alias, EBS encryption, no default VPC, GitHub's OIDC provider, `TofuPlan`,
 `OrgTofuApply` and `Activate`, `TofuApply` in the team tier, and `Operator` there and in the Sandbox OU's accounts. What may federate is the `Identity` SCP's, so no team
-but Platform's takes part in vending. **A new account is two applies**: `org` makes it, by
-hand, since making one moves it from the root,
+but Platform's takes part in vending. **A new account is two applies**: `org` makes it,
 then `baseline` and `identity-center`, since a provider can't name an account the same plan
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
 by hand, as bootstrap: `homelab aws profiles` writes its `homelab-<account>-apply` once `org` has made it,
@@ -64,7 +63,7 @@ refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until
 an Identity Center account instance; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
 a boundary that leaves out IAM, Identity Center, EventBridge, SNS, every member, and anything that would
-outlast its run (`NothingStanding`): inviting or moving an account, or which services act across the
+outlast its run (`NothingStanding`): inviting an account, or which services act across the
 organisation and which member administers each, which `org` applies by hand;
 `ManagementAdministrator`, for the seed, `org` and break-glass, and the standing `ManagementPlan` and
 `ManagementActivate`, which may only assume management's `TofuPlan` and tag its `OrgTofuApply`; and `BudgetActions`, which attaches `Spent` to Sandbox at its budget. **The tripwires** (`security/aws/tripwires`, applied by hand after `logging`),
