@@ -248,6 +248,24 @@ resource "aws_cloudwatch_metric_alarm" "tripwires" {
   alarm_actions = [aws_sns_topic.tripwires.arn]
 }
 
+# Nothing to mail and nothing delivered look the same to them. An hour holds hundreds of events, however quiet the day
+resource "aws_cloudwatch_metric_alarm" "quiet" {
+  alarm_name        = "tripwires-quiet"
+  alarm_description = "The organisation's trail has delivered nothing for an hour, so the tripwires see nothing: check its status in CloudTrail"
+
+  namespace           = "AWS/Logs"
+  metric_name         = "IncomingLogEvents"
+  dimensions          = { LogGroupName = data.aws_cloudwatch_log_group.trail.name }
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
+
+  alarm_actions = [aws_sns_topic.tripwires.arn]
+}
+
 resource "aws_sns_topic_policy" "tripwires" {
   arn = aws_sns_topic.tripwires.arn
 
@@ -259,7 +277,7 @@ resource "aws_sns_topic_policy" "tripwires" {
       Principal = { Service = "cloudwatch.amazonaws.com" }
       Action    = "sns:Publish"
       Resource  = aws_sns_topic.tripwires.arn
-      Condition = { ArnEquals = { "aws:SourceArn" = [for alarm in aws_cloudwatch_metric_alarm.tripwires : alarm.arn] } }
+      Condition = { ArnEquals = { "aws:SourceArn" = concat(values(aws_cloudwatch_metric_alarm.tripwires)[*].arn, [aws_cloudwatch_metric_alarm.quiet.arn]) } }
     }]
   })
 }
