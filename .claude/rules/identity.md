@@ -99,7 +99,7 @@ alone, read ephemerally from `Break-glass`; nothing else holds Administration. A
 request runs only once approved, whoever opens it: set by hand until
 integrations/terraform-provider-github#2108.
 **Every layer is a Terramate stack** (`stack.tm.hcl`: what it runs `after`), and CI runs the
-changed ones tagged `ci`, in Terramate's order (`terramate run --changed --tags ci`); a layer gets
+changed ones tagged `ci`, in Terramate's order (`terramate run --changed --tags ci`), on `main` since the last push whose run succeeded; a layer gets
 the tag once CI can reach its providers, and the seed, the tripwires and `security/github` never do. `tofu.yml`
 is two jobs: a plan, on a pull request from its own copy (`pull_request`) in no environment, which
 every role it reaches trusts only by its `pull_request` subject and the file at a pull request's merge ref, and, but in Entra, which
