@@ -44,6 +44,9 @@ nodes:
 
 tenants: {}
 
+secrets:
+  platform: [external-secrets]
+
 proxmox_integrations:
   ccm:
     comment: "proxmox-cloud-controller-manager: finds each node's VM, for its provider ID and topology."

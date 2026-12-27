@@ -30,6 +30,13 @@ public keys from the API and publishes them (`issuer.tf`, as `cluster-keys` in t
 takes them away. Network serves them (`network/aws/oidc`). Which accounts trust a cluster is each account's, in its
 catalogue file.
 
+**A cluster's secrets are in Parameter Store**, in the `Kubernetes` account at `/<cluster>/<team>/<name>`. Its file's
+`secrets` says which namespaces read each team's, by a service account named `secrets-reader` there, and
+`platform/aws/kubernetes` makes a reader role per cluster and team and a `secrets-writer-<team>` for the team's own layers.
+Each is a `SecureString` under `alias/cluster-secrets`, which `TofuPlan` can't decrypt, so a layer CI plans can write one only
+with `-refresh=false`. That's a secret's only home, unless something outside the cluster still reads it from 1Password: the item is then the
+original, and the layer copies it. List only a namespace the team holds: whoever can make that account in it reads them all.
+
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:
 

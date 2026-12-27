@@ -169,6 +169,19 @@
         "additionalProperties": false
       }
     },
+    "secrets": {
+      "description": "Teams whose secrets it reads from Parameter Store, at `/<cluster>/<team>/`, each with the namespaces that may: their `secrets-reader` service account takes the team's reader role. platform/aws/kubernetes makes the roles.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+        }
+      }
+    },
     "proxmox": {
       "description": "The Proxmox clusters its VMs may be on: a superset, since a provider has to outlive what it made.",
       "type": "array",

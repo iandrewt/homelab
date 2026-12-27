@@ -127,7 +127,7 @@ on unless it's its own: AWS can't see a plan, so only the run checks that it app
 plan is made before an earlier one applies, so what an upstream apply changes reaches it on the
 next run. Plans are printed and checked by conftest (`tofu/policy`: nothing lasting destroyed, `/org/Activate`,
 the gate, `TofuPlan`, the state roles, and who may assume `OrgTofuApply`, what bounds it and what it holds unchanged,
-all applied by hand; nothing public; every GitHub trust known at plan time, pinning its audience, who ran it, a subject
+all applied by hand; nothing public; no secret under a default key; every GitHub trust known at plan time, pinning its audience, who ran it, a subject
 in one of the repository's environments, each by name, or a pull request's, and one workflow file at `main`, a tag, or
 a pull request's merge ref for a pull request's), and each
 policy a plan writes by Access Analyzer's `validate-policy` (`tofu/policy/validate`): an error
