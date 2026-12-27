@@ -50,7 +50,7 @@ resource "aws_acm_certificate_validation" "this" {
 }
 
 resource "aws_route53_record" "alias" {
-  for_each = toset(["A", "AAAA"])
+  for_each = toset(["A", "AAAA", "HTTPS"])
 
   zone_id = var.zone_id
   name    = var.domain
