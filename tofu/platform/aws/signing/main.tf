@@ -13,9 +13,8 @@ locals {
   signing_algorithm = "RSASSA_PKCS1_V1_5_SHA_256"
   alias             = "alias/images"
   bootstrap_role    = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/OrganizationAccountAccessRole"
-  # A release signs its images and extensions, and a promotion the stable channel's sums
-  environments = ["image-release", "image-promote", "extension-release", "extension-promote"]
-  activation   = ["activation-run", "activation-attempt"]
+  environments      = ["image-release", "extension-release"]
+  activation        = ["activation-run", "activation-attempt"]
 }
 
 resource "aws_kms_key" "signing" {
@@ -88,7 +87,7 @@ resource "aws_kms_alias" "signing" {
   target_key_id = aws_kms_key.signing.key_id
 }
 
-# Only images.yml at a tag of yours, in a release or promote environment, each taken by its own tags; it
+# Only images.yml at a tag of yours, in a release environment, each taken by its own tags; it
 # signs only for the run and attempt its tags name, which only a person writes
 resource "aws_iam_role" "release" {
   name                 = "images-release"
