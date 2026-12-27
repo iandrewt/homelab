@@ -63,15 +63,64 @@ resource "aws_s3_bucket_policy" "documents" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid       = "NetworksCloudFrontReads"
-      Effect    = "Allow"
-      Principal = { Service = "cloudfront.amazonaws.com" }
-      Action    = "s3:GetObject"
-      Resource  = "${aws_s3_bucket.documents.arn}/kubernetes/*"
-      Condition = { ArnLike = { "AWS:SourceArn" = "arn:aws:cloudfront::${module.accounts.ids["network"]}:distribution/*" } }
-    }]
+    Statement = [
+      {
+        Sid       = "NetworksCloudFrontReads"
+        Effect    = "Allow"
+        Principal = { Service = "cloudfront.amazonaws.com" }
+        Action    = "s3:GetObject"
+        Resource  = "${aws_s3_bucket.documents.arn}/kubernetes/*"
+        Condition = { ArnLike = { "AWS:SourceArn" = "arn:aws:cloudfront::${module.accounts.ids["network"]}:distribution/*" } }
+      },
+      {
+        Sid       = "OnlyClusterKeysWrites"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = ["s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+        Resource  = "${aws_s3_bucket.documents.arn}/*"
+        Condition = { ArnNotEquals = { "aws:PrincipalArn" = aws_iam_role.cluster_keys.arn } }
+      },
+    ]
   })
 
   depends_on = [aws_s3_bucket_public_access_block.documents]
+}
+
+data "aws_iam_policy" "tenant_boundary" {
+  name        = "tenant-boundary"
+  path_prefix = "/org/"
+}
+
+module "account_access" {
+  source = "../../../modules/account-access/trust"
+}
+
+# What platform/kubernetes writes a cluster's documents as, entitled by Platform's team file
+resource "aws_iam_role" "cluster_keys" {
+  name                 = "cluster-keys"
+  description          = "Publishes a cluster's OIDC documents"
+  assume_role_policy   = jsonencode({ Version = "2012-10-17", Statement = [module.account_access.statement] })
+  permissions_boundary = data.aws_iam_policy.tenant_boundary.arn
+}
+
+resource "aws_iam_role_policy" "cluster_keys" {
+  role = aws_iam_role.cluster_keys.id
+  name = "documents"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:GetObjectTagging", "s3:PutObject", "s3:DeleteObject", "s3:DeleteObjectVersion"]
+        Resource = "${aws_s3_bucket.documents.arn}/kubernetes/*"
+      },
+      # So a missing one is a 404, not a 403, and a destroy finds every version
+      {
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket", "s3:ListBucketVersions"]
+        Resource = aws_s3_bucket.documents.arn
+      },
+    ]
+  })
 }
