@@ -46,7 +46,7 @@ then `baseline` and `identity-center`, since a provider can't name an account th
 creates. Until `baseline` applies there it has no `TofuPlan`, so that first `baseline` apply is
 by hand, as bootstrap: `homelab aws profiles` writes its `homelab-<account>-apply` once `org` has made it,
 and `baseline` plans it as that too with `-var 'bootstrap=["<account>"]'`; until then the plan job skips the
-account, and CI plans no `baseline`. Then `identity-center`, and `homelab aws profiles` again for its `TofuPlan`. **What trusted identity
+account, and CI plans no `baseline`, but only in the run that adds it: an account CI has planned before must let it in, or the run fails. Then `identity-center`, and `homelab aws profiles` again for its `TofuPlan`. **What trusted identity
 propagation carries from GitHub is set by hand**, as bootstrap, on the seed's provider and on each member's
 after that first apply, since the provider can't: `aws iam update-open-id-connect-provider --context-provider
 '{"SubjectSourceKey":"sub","SubjectTypeValue":"workload","KeyDefinitionList":[{"SourceKey":"actor_id"},{"SourceKey":"environment"},{"SourceKey":"job_workflow_ref"},{"SourceKey":"repository_id"},{"SourceKey":"run_attempt"},{"SourceKey":"run_id"}]}'`,

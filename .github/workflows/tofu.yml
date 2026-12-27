@@ -85,6 +85,15 @@ jobs:
             jq -r --arg name "$1" '"[\($name)]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
               <<< "$credentials" >> ~/.aws/credentials
           }
+          # An account the last planned commit already had must let it in, or what changed there would go unplanned
+          # and the run still pass
+          refused() {
+            if git cat-file -e "$TM_ARG_GIT_CHANGE_BASE:tofu/platform/aws/accounts/$1.yaml"; then
+              echo "::error title=$1::Can't sign in as $2: refused, or baseline is still to be applied there by hand"
+              return 1
+            fi
+            echo "::warning title=$1::No $2 until baseline is applied there by hand"
+          }
           mkdir -p ~/.aws
           profile homelab-management-plan "arn:aws:iam::$MANAGEMENT:role/org/TofuPlan"
           accounts=$(aws organizations list-accounts --profile homelab-management-plan --query 'Accounts[].[Name,Id]' --output json |
@@ -102,7 +111,7 @@ jobs:
               account)
                 [[ $name == management ]] ||
                   profile "homelab-$name-plan" "arn:aws:iam::$(jq -r --arg s "$name" '.[$s]' <<< "$accounts"):role/org/TofuPlan" ||
-                  echo "::warning title=$name::No TofuPlan to plan it as until baseline is applied there by hand" ;;
+                  refused "$name" TofuPlan ;;
               state)
                 grep -qx "$name" <<< "$org_teams" &&
                   profile "homelab-state-$name" "arn:aws:iam::$(jq -r '.["tofu-state"]' <<< "$accounts"):role/tofu-state/tofu-state-$name" ;;
@@ -248,6 +257,14 @@ jobs:
             jq -r --arg name "$1" '"[\($name)]\naws_access_key_id = \(.AccessKeyId)\naws_secret_access_key = \(.SecretAccessKey)\naws_session_token = \(.SessionToken)\n"' \
               <<< "$credentials" >> ~/.aws/credentials
           }
+          # An account the last planned commit already had must let it in
+          refused() {
+            if git cat-file -e "$TM_ARG_GIT_CHANGE_BASE:tofu/platform/aws/accounts/$1.yaml"; then
+              echo "::error title=$1::Can't sign in as $2: refused, or baseline is still to be applied there by hand"
+              return 1
+            fi
+            echo "::warning title=$1::No $2 until baseline is applied there by hand"
+          }
           mkdir -p ~/.aws
           org_teams=$(for f in tofu/platform/aws/accounts/*.yaml; do
               [[ $(sed -n 's/^tier: //p' "$f") != team ]] && sed -n 's/^owner: //p' "$f"; done | sort -u)
@@ -256,7 +273,7 @@ jobs:
               account)
                 account=$(jq -r --arg slug "$name" --arg management "$MANAGEMENT" '.management = $management | .[$slug]' <<< "$ACCOUNTS")
                 profile "homelab-$name-apply" "arn:aws:iam::$account:role/org/OrgTofuApply" --duration-seconds 5400 ||
-                  echo "::warning title=$name::No OrgTofuApply to apply as until baseline is applied there by hand" ;;
+                  refused "$name" OrgTofuApply ;;
               state)
                 grep -qx "$name" <<< "$org_teams" &&
                   profile "homelab-state-$name" "arn:aws:iam::$(jq -r '.["tofu-state"]' <<< "$ACCOUNTS"):role/tofu-state/tofu-state-$name" ;;
