@@ -209,7 +209,7 @@ Everything else private is blocked.
   only the `restful` provider reads. An alias of an alias is as deep as it looks.
 - **A device knows it's home by the beacon**: a self-signed certificate dnsdist serves on the recursor's 443, which only
   our networks reach, pinned by its fingerprint. The certificate and its key are one PEM, `Managed Network Certificate -
-  home`. The `home` profile sends what people reach directly to the recursor (`titmuss.house`, `home`, and each name
+  home`. The `Home` profile sends what people reach directly to the recursor (`titmuss.house`, `home`, and each name
   granted to anyone who signs in); WARP must never route the recursor's address, since it keeps the beacon's out.
 - **Away, only what's ours goes through WARP, unless its user is in `Cloudflare Travel`**, whose devices send everything but
   the network they're on. Cloudflare learns of a change in the group at the next sign-in. `titmuss.au` is no exception: it's

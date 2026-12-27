@@ -64,7 +64,7 @@ resource "cloudflare_zero_trust_device_default_profile_local_domain_fallback" "a
 resource "cloudflare_zero_trust_device_managed_networks" "home" {
   account_id = local.account
 
-  name = "home"
+  name = "Home"
   type = "tls"
   config = {
     tls_sockaddr = "${local.recursor}:443"
@@ -75,7 +75,7 @@ resource "cloudflare_zero_trust_device_managed_networks" "home" {
 resource "cloudflare_zero_trust_device_custom_profile" "home" {
   account_id = local.account
 
-  name       = "home"
+  name       = "Home"
   match      = "network == \"${cloudflare_zero_trust_device_managed_networks.home.name}\""
   precedence = 100
 
@@ -98,7 +98,7 @@ resource "cloudflare_zero_trust_device_custom_profile_local_domain_fallback" "ho
 resource "cloudflare_zero_trust_device_custom_profile" "travel" {
   account_id = local.account
 
-  name  = "travel"
+  name  = "Travel"
   match = "any(identity.groups.id[*] in {\"${module.groups.object_ids[local.travellers]}\"})"
   # After home's
   precedence = 200

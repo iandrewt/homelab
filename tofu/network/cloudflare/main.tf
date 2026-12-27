@@ -11,7 +11,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "site" {
   for_each = local.sites
 
   account_id = local.account
-  name       = each.key
+  name       = title(each.key)
   config_src = "cloudflare"
 }
 
