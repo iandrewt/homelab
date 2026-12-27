@@ -59,8 +59,8 @@ Enabled=false
 """
 TRANSFER = """[Source]
 Type=url-file
-Path=https://images.invalid/%M/extensions/{name}/stable/
-MatchPattern={name}_@v.raw
+Path=https://images.invalid/{family}/extensions/{name}/stable/
+MatchPattern={name}_@v.%M.raw
 
 [Target]
 Type=regular-file
@@ -328,7 +328,8 @@ def _release(root: Path, image: Image, out: Path, version: str) -> None:
             if image.name in entry["images"]:
                 (tree / "usr" / "lib" / f"sysupdate.{name}.component").write_text(COMPONENT.format(name=name))
                 (tree / "usr" / "lib" / f"sysupdate.{name}.d").mkdir()
-                (tree / "usr" / "lib" / f"sysupdate.{name}.d" / f"{name}.transfer").write_text(TRANSFER.format(name=name))
+                (tree / "usr" / "lib" / f"sysupdate.{name}.d" / f"{name}.transfer").write_text(
+                    TRANSFER.format(name=name, family=image.profiles[0]))
         # A distribution's place for its own, since /usr/local's are Ansible's to add and remove
         trusted = tree / "usr" / "share" / "ca-certificates"
         trusted.mkdir(parents=True)

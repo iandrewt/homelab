@@ -241,7 +241,7 @@ def _contract_image_based(base: Image, vm: Vm, host_key: str) -> list[str]:
     failed += _check("the release file names the image", f"IMAGE_ID={base.name}\n" in release, release)
     url = os.environ.get("IMAGES_UPDATE_URL") or "https://images.invalid"
     paths = set(vm.ssh("grep -h '^Path=http' /usr/lib/sysupdate.d/*.transfer").split())
-    failed += _check(f"sysupdate reads {url}'s stable channel", paths == {f"Path={url}/%M/stable/"}, str(paths))
+    failed += _check(f"sysupdate reads {url}'s stable channel", paths == {f"Path={url}/{base.profiles[0]}/stable/"}, str(paths))
     for root in sorted((Repo.discover().root / "pki").glob("root-?.crt")):
         trusted = vm.ssh("openssl verify 2>&1 || true", input=root.read_text())
         failed += _check(f"it trusts {root.stem}", "OK" in trusted, trusted)

@@ -63,10 +63,10 @@ UPDATES = """
 set -eu
 rm -rf {into}
 mkdir -p {into}
-mv /out/signing/extension.raw {into}/{name}_{version}.raw
+mv /out/signing/extension.raw {into}/{name}_{version}.{image}.raw
 cd {into}
 sha256sum -- *.raw > SHA256SUMS
-cat > {name}_{version}.packages
+cat > {name}_{version}.{image}.packages
 chown -R {owner} /out/extensions
 """
 
@@ -423,10 +423,10 @@ def _assembled(images: Path, extension: Extension, image: Image, version: str, p
     assemble.join_extension(images, image, out)
     into = f"/out/extensions/{extension.name}"
     builder.run_in({out: "/out"}, "sh", "-ec", UPDATES.format(
-        name=extension.name, version=version, into=into, owner=signing.USER), input="\n".join(packages) + "\n")
+        name=extension.name, version=version, image=image.name, into=into, owner=signing.USER), input="\n".join(packages) + "\n")
     if sign == "test":
         build.sign_sums(out, out / "extensions" / extension.name)
-    say(f"built {out / 'extensions' / extension.name / f'{extension.name}_{version}.raw'}")
+    say(f"built {out / 'extensions' / extension.name / f'{extension.name}_{version}.{image.name}.raw'}")
 
 
 def _publish(args) -> int:
@@ -514,7 +514,7 @@ def _card(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
     for name in names:
         into = var / "lib" / "extensions" / f"{name}.raw.v"
         into.mkdir(parents=True)
-        shutil.copyfile(built[name], into / built[name].name)
+        shutil.copyfile(built[name], into / _installed(built[name]))
     say(f"booting it on qemu's {image.boot.board} with {', '.join(names)}")
     verdicts, ended = card.checked(work, disk, image.architecture, image.boot.board, CARD_CHECKS, test.CARD_SIZE,
                                    test.CARD_PATIENCE, var=var)
@@ -543,15 +543,15 @@ def _boot(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
             vm.ssh(INSTALL.format(name=name, url=f"{url}{name}/", verify="yes" if verify else "no"))
             installed = vm.ssh(f"sudo ls /var/lib/extensions/{name}.raw.v 2>&1 || true").split()
             failures += _check(f"sysupdate installs {name} once its component is enabled, to be tried",
-                               installed == [_tried(built[name].name)], " ".join(installed))
+                               installed == [_tried(_installed(built[name]))], " ".join(installed))
         vm.reboot()
         vm.ssh("systemctl is-system-running --wait >/dev/null || true")
         for name in names:
             kept = vm.ssh(f"sudo ls /var/lib/extensions/{name}.raw.v 2>&1 || true").split()
-            failures += _check(f"{name} is kept once the host is healthy", kept == [built[name].name], " ".join(kept))
+            failures += _check(f"{name} is kept once the host is healthy", kept == [_installed(built[name])], " ".join(kept))
         merged = vm.ssh("systemd-sysext status --no-pager")
         for name in names:
-            failures += _extension(vm, name, built[name].name, merged)
+            failures += _extension(vm, name, _installed(built[name]), merged)
         state = vm.ssh("systemctl is-system-running || true").strip()
         failures += _check("it's running with them merged, with no unit failed", state == "running",
                            state + "\n" + vm.ssh("systemctl --failed --no-legend --plain || true"))
@@ -593,6 +593,11 @@ def _play(vm: Vm, playbook: Path, extra: dict, log: Path) -> int | None:
     return int(recap[1]) if result.returncode == 0 and recap else None
 
 
+def _installed(released: Path) -> str:
+    """An extension's file as a machine names it, without the image it's for."""
+    return re.sub(r"\.[a-z0-9-]+\.raw$", ".raw", released.name)
+
+
 def _tried(file: str) -> str:
     """An extension's file as sysupdate installs it, with one try left until health-check keeps it."""
     return f"{file.removesuffix('.raw')}+1-0.raw"
@@ -609,14 +614,14 @@ def _refreshed(vm: Vm, names: list[str], built: dict[str, Path]) -> list[str]:
     """A newer version of each, installed, taken by the reboot window, and each kept once the host is healthy.
     Then one after that its check fails, rejected for the one before"""
     for name in names:
-        file = built[name].name
+        file = _installed(built[name])
         vm.ssh(f"sudo cp /var/lib/extensions/{name}.raw.v/{file} "
                f"/var/lib/extensions/{name}.raw.v/{_tried(file.removesuffix('.raw') + '.1.raw')}")
     vm.reboot(WINDOW)
     state = vm.ssh("systemctl is-system-running --wait || true").strip()
     failed = _check("the reboot window takes a newer extension, with no unit failed", state == "running",
                     state + "\n" + vm.ssh("systemctl --failed --no-legend --plain || true"))
-    versions = {name: built[name].name.removesuffix(".raw") for name in names}
+    versions = {name: _installed(built[name]).removesuffix(".raw") for name in names}
     kept = {name: vm.ssh(f"sudo ls /var/lib/extensions/{name}.raw.v").split() for name in names}
     failed += _check("each newer one is kept once the host is healthy",
                      all(f"{v}.1.raw" in kept[name] for name, v in versions.items()), str(kept))
