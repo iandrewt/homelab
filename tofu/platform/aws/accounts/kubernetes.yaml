@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=schema.json
+name: Kubernetes
+organizational_unit: Workloads/Prod
+owner: platform
+tier: team

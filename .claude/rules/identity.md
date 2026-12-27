@@ -57,7 +57,7 @@ as AWS's multi-account guidance has it: Security holds only Log Archive and Secu
 Deployments holds release machinery (Tofu State, Artifact Signing, Approvals), whose SCP
 admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`, a state role or bootstrap,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity; `Workloads/Prod` holds a team's workload
-accounts (Artifact Distribution). **An identity provider is the organisation's**:
+accounts (Artifact Distribution, Kubernetes). **An identity provider is the organisation's**:
 `Identity`'s `ProvidersAreTheOrgs` lets only an activated run, or bootstrap for a new
 account's first, make or change one, of an approved issuer (GitHub's), and `OnlyIAMFederation`
 refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until the private CA,
@@ -154,7 +154,7 @@ seed's budget action attaches `Spent`, which refuses everything, once a month's 
 the `Sandbox` budget, until you reverse it in Budgets; what's running keeps billing, so clean up then.
 
 **An account's tier is in the catalogue, and decides who applies to it.** `team` (Network,
-Artifact Distribution): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which
+Artifact Distribution, Kubernetes): CI, in its owner's `tofu-apply-<team>` environment, as `TofuApply`, which
 no person may assume. `org` (everything that sets or could loosen the bounds): `OrgTofuApply`
 once activated, or bootstrap by hand, which is break-glass. `release` (Artifact Signing,
 what signs what machines boot): a person alone, as bootstrap; CI plans its layers
