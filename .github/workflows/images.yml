@@ -23,10 +23,10 @@ env:
   # The broker that activates it once you've approved, which a run asks with its token and tag:
   # security/aws/approvals's rp_id
   APPROVALS_URL: https://d1xxnsrjxm0v8.cloudfront.net
-  # What writes the update bucket, and where machines read it: platform/aws/images's
+  # What writes the update bucket, platform/aws/images's, and where machines read it, network/aws/images's
   IMAGES_PUBLISH_ROLE: arn:aws:iam::585242447535:role/images-publish
   IMAGES_BUCKET: images-585242447535-ap-southeast-2-an
-  IMAGES_UPDATE_URL: https://d3mmebre0rx3rz.cloudfront.net
+  IMAGES_UPDATE_URL: https://images.titmuss.au
 
 jobs:
   plan:

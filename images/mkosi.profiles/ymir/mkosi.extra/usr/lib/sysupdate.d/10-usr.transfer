@@ -4,7 +4,7 @@ ProtectVersion=%A
 [Source]
 Type=url-file
 Path=https://images.invalid/%M/stable/
-MatchPattern=%M_@v.usr-%a.@u.raw
+MatchPattern=%M_@v.usr-%a.@u.raw.zst %M_@v.usr-%a.@u.raw
 
 [Target]
 Type=partition

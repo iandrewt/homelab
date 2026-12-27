@@ -54,7 +54,7 @@ def register(subparsers) -> None:
 def main(args: argparse.Namespace) -> int:
     require("sudo", "dd", "blockdev", "lsblk")
     if not (base := os.environ.get("IMAGES_UPDATE_URL")):
-        raise BootstrapError("IMAGES_UPDATE_URL names the update service: platform/aws/images's output `update_url`")
+        raise BootstrapError("IMAGES_UPDATE_URL names the update service: images.yml's, https://images.titmuss.au")
     try:
         snap = netbox.fetch()
     except netbox.Unreachable as bad:

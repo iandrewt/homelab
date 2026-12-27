@@ -102,7 +102,7 @@ what it publishes: the A/B update and rejection checks run on a test-keyed build
 nothing that isn't published. Its release publishes its update files and its disk (a qcow2, or a card's raw image as
 `.raw.xz`) to the `canary` channel
 of the update bucket (`homelab image publish`), which a site's image library pins from `stable`,
-behind CloudFront on the Free flat-rate plan, whose WAF admits every site's public aggregates from NetBox.
+at `images.titmuss.au`: Network's CloudFront (`network/aws/images`), whose WAF admits every site's public aggregates from NetBox.
 **Promoting to `stable` is the release run's last job**, in `image-promote` or `extension-promote`: you
 approve its deployment once canary has served, and it writes stable by the sums `sign-sums` signed with canary's
 (subject `<subject>.stable`, kept 31 days as the artifact `stable-<subject>`), so a release takes one touch. Only where stable has moved

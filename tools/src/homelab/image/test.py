@@ -129,6 +129,9 @@ def _image_based(images: Path, base: Image, image: Path, out: Path, sign: str) -
     updates = sign == "test"
     if updates:
         build.signed(images, base, out, following, sign, into="following")
+        # Compressed, and the rejected one not: a host takes /usr either way
+        for usr in (out / "following").glob(f"*.usr-{base.architecture}.*.raw"):
+            run("zstd", "--quiet", "--rm", "--threads=0", str(usr))
         build.signed(images, base, out, rejected, sign, into="rejected")
         build.channel(out, "next", "updates", "following")
 
