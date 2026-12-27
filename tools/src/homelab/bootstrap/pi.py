@@ -17,6 +17,7 @@ from . import blockdev
 from .download import fetch, get
 from .shell import BootstrapError, require, run, say
 
+FAMILY = "ymir"
 IMAGE = "ymir-arm64-raspi3"
 ARCHITECTURE = "arm64"
 # A machine ID is its board's: the same serial number makes the same ID, as a VM's is its SMBIOS UUID
@@ -25,10 +26,7 @@ MACHINE_IDS = uuid.UUID("9b6a1a2e-4c1e-4f3e-9d5f-6f1c0a7e2b11")
 # Signed by the release key, by its fingerprint, as a machine's sysupdate checks it
 UPDATES_KEY = "69EB345BA409151E3829D2C96AD7462C31CF8C29"
 CHECK = f"""
-set -eu
-export GNUPGHOME=$(mktemp -d)
-gpg --batch --quiet --import /keys/updates.pgp 2>/dev/null
-gpg --batch --status-fd 1 --verify /work/SHA256SUMS.gpg /work/SHA256SUMS 2>/dev/null | grep -q "^\\[GNUPG:\\] VALIDSIG {UPDATES_KEY} "
+gpgv --keyring /keys/updates.pgp --status-fd 1 /work/SHA256SUMS.gpg /work/SHA256SUMS 2>/dev/null | grep -q "^\\[GNUPG:\\] VALIDSIG {UPDATES_KEY} "
 """
 
 
@@ -46,7 +44,6 @@ def register(subparsers) -> None:
     key.add_argument("--ssh-key", type=Path, help="public key file to authorise")
     key.add_argument("--ssh-key-ref", help="1Password reference to the public key to authorise")
     parser.add_argument("--channel", default="stable", choices=("stable", "canary"))
-    parser.add_argument("--version", help="a version the channel holds; its newest by default")
     parser.add_argument("--dry-run", action="store_true", help="check the release and show the credentials, and write nothing")
     parser.set_defaults(run=main)
 
@@ -63,10 +60,10 @@ def main(args: argparse.Namespace) -> int:
     if not args.dry_run:
         _check_device(device)
 
-    channel = f"{base.rstrip('/')}/{IMAGE}/{args.channel}"
+    channel = f"{base.rstrip('/')}/{FAMILY}/{args.channel}"
     out = builder.CACHE / IMAGE / "card"
     out.mkdir(parents=True, exist_ok=True)
-    name, digest = _release(channel, out, args.version)
+    name, digest = _release(channel, out)
     say(f"{name} from {args.channel}, its sums signed by the release key")
     credentials = {
         "system.machine_id": machine_id(snap, args.site, args.hostname),
@@ -107,23 +104,17 @@ def machine_id(snap: netbox.Snapshot, site: str, hostname: str) -> str:
     raise BootstrapError(f"{hostname} is not a device at {site} in NetBox")
 
 
-def _release(channel: str, out: Path, version: str | None) -> tuple[str, str]:
-    """A card image the channel's signed sums name, and its digest: the version asked for, or the newest."""
+def _release(channel: str, out: Path) -> tuple[str, str]:
+    """The card image the channel's signed sums name, and its digest."""
     (out / "SHA256SUMS").write_text(get(f"{channel}/SHA256SUMS"))
     with urllib.request.urlopen(f"{channel}/SHA256SUMS.gpg") as response:
         (out / "SHA256SUMS.gpg").write_bytes(response.read())
     builder.run_in({out: "/work:ro", Repo.discover().root / "images" / "secure-boot": "/keys:ro"}, "sh", "-c", CHECK)
-    images = {}
     for line in (out / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split(maxsplit=1)
-        if match := re.fullmatch(rf"{re.escape(IMAGE)}_(.+)\.raw\.xz", name.lstrip("*")):
-            images[match[1]] = (name.lstrip("*"), digest)
-    if not images:
-        raise BootstrapError(f"{channel} holds no card image")
-    wanted = version or max(images, key=lambda v: tuple(int(p) for p in v.split(".")))
-    if wanted not in images:
-        raise BootstrapError(f"{channel} holds {', '.join(sorted(images))}, not {wanted}")
-    return images[wanted]
+        if re.fullmatch(rf"{re.escape(IMAGE)}_.+\.raw\.xz", name):
+            return name, digest
+    raise BootstrapError(f"{channel} holds no card image")
 
 
 def _write(image: Path, device: Path) -> None:

@@ -1,6 +1,6 @@
 """Platform's base images: each one images/images.toml names, built by mkosi in the one pinned container."""
 
-from . import build, derive, extension, keys, publish, test
+from . import build, derive, extension, keys, release, test
 
 
 def register(subparsers) -> None:
@@ -10,5 +10,5 @@ def register(subparsers) -> None:
     derive.register(verbs)
     extension.register(verbs)
     keys.register(verbs)
-    publish.register(verbs)
+    release.register(verbs)
     test.register(verbs)

@@ -85,22 +85,25 @@ def register(verbs) -> None:
     test.add_argument("--disk", type=Path,
                       help="an image derived from this one, instead of its own build; "
                       "one that boots by its kernel boots the build's")
-    build.add_sign(test)
     test.set_defaults(run=_test)
 
 
 def _test(args) -> int:
     images = builder.ensure()
     base = catalog.load(images, args.image)
+    return test(images, base, args.disk or builder.CACHE / base.name / f"{base.name}.{base.format}", "test")
+
+
+def test(images: Path, base: Image, disk: Path, sign: str) -> int:
     out = builder.CACHE / base.name
-    image = (args.disk or out / f"{base.name}.{base.format}").resolve()
+    image = disk.resolve()
     if not image.is_file():
         raise BootstrapError(f"no image at {image}: `homelab image build {base.name}`")
     out.mkdir(parents=True, exist_ok=True)
     if base.boot.board:
-        return _report(args.image, _card(base, image, out))
+        return _report(base.name, _card(base, image, out))
     if base.image_based:
-        return _report(args.image, _image_based(images, base, image, out, args.sign))
+        return _report(base.name, _image_based(images, base, image, out, sign))
 
     failures = []
     identities = []
@@ -112,7 +115,7 @@ def _test(args) -> int:
     failures += _check("each VM has its own host key and machine ID", identities[0] != identities[1],
                        f"{identities[0]} vs {identities[1]}")
 
-    return _report(args.image, failures)
+    return _report(base.name, failures)
 
 
 def _report(name: str, failures: list[str]) -> int:
@@ -129,9 +132,6 @@ def _image_based(images: Path, base: Image, image: Path, out: Path, sign: str) -
     updates = sign == "test"
     if updates:
         build.signed(images, base, out, following, sign, into="following")
-        # Compressed, and the rejected one not: a host takes /usr either way
-        for usr in (out / "following").glob(f"*.usr-{base.architecture}.*.raw"):
-            run("zstd", "--quiet", "--rm", "--threads=0", str(usr))
         build.signed(images, base, out, rejected, sign, into="rejected")
         build.channel(out, "next", "updates", "following")
 

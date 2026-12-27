@@ -21,9 +21,9 @@ import tomli_w
 
 from ..bootstrap.shell import BootstrapError, say
 from ..repo import Repo
-from . import assemble, build, builder, card, images as catalog, publish, signing, snapshot, test
+from . import assemble, build, builder, card, images as catalog, signing, snapshot
 from .images import Image
-from .test import _check, _fresh, _report
+from .test import CARD_PATIENCE, CARD_SIZE, _check, _fresh, _report
 from .vm import Vm
 
 PROFILE = "sysext"
@@ -131,38 +131,8 @@ def register(verbs) -> None:
         "<extension>/, refusing a lock that no longer resolves.",
     )
     built.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
-    build.add_sign(built)
     _add_image(built)
     built.set_defaults(run=_build)
-
-    joined = subverbs.add_parser(
-        "assemble", help="join a release's verity signature",
-        description="Joins the signature the release key answered the build's request with, "
-        f"{builder.CACHE}/<image>/signing/signatures-1.json, and lays out its update files, their sums unsigned.",
-    )
-    joined.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
-    joined.add_argument("--image", required=True, help="the image it was built over")
-    joined.set_defaults(run=_assemble)
-
-    published = subverbs.add_parser(
-        "publish", help="publish an extension's build to its canary channels",
-        description=f"Adds the extension built in the cache to each of its images' canary channels, keeping their "
-        f"newest {publish.KEEP} versions. The bucket is IMAGES_BUCKET.",
-    )
-    published.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
-    _add_image(published)
-    publish.add_stage(published, "asks for stable's too, to promote it with")
-    published.set_defaults(run=_publish)
-
-    promoted = subverbs.add_parser(
-        "promote", help="promote a version of an extension from canary to stable",
-        description="Copies a version from each of the extension's images' canary channels to stable.",
-    )
-    promoted.add_argument("name", help="an extension in images/extensions.toml, e.g. pdns-recursor")
-    promoted.add_argument("version", help="a version canary has, e.g. 5.4.9-1")
-    _add_image(promoted)
-    publish.add_stage(promoted, "asks for nothing where the answer its release was given still holds")
-    promoted.set_defaults(run=_promote)
 
     test = subverbs.add_parser(
         "test", help="boot an image with its extensions merged and check what they hold",
@@ -174,7 +144,6 @@ def register(verbs) -> None:
     test.add_argument("--playbook", type=Path, action="append",
                       help="a playbook to run against each new VM, as host `build`, twice: the second must change "
                       "nothing. Each gets a VM of its own")
-    build.add_sign(test)
     test.set_defaults(run=_test)
 
 
@@ -186,11 +155,6 @@ def _images(extension: Extension, image: str | None) -> tuple[str, ...]:
     if image and image not in extension.images:
         raise BootstrapError(f"{extension.name} isn't built over {image}: images/extensions.toml")
     return (image,) if image else extension.images
-
-
-def channel(image: str, name: str) -> publish.Channel:
-    """Where an image's machines take the extension from."""
-    return publish.Channel(f"{image}/extensions/{name}", rf"{re.escape(name)}_(.+)\.raw", r"\d+(\.\d+)*-\d+")
 
 
 def load(images: Path, name: str) -> Extension:
@@ -345,21 +309,25 @@ def _describe(name: str, locked: dict, entries: dict[str, dict], version: str) -
 def _build(args) -> int:
     images = builder.ensure()
     extension = load(images, args.name)
-    locked = read_lock(images).get(extension.name)
-    if not locked:
-        raise BootstrapError(f"{extension.name} isn't locked: `homelab image extension lock {extension.name}`")
-    for image_name in _images(extension, args.image):
-        image = catalog.load(images, image_name)
-        if entry(images, extension, image) != locked[image_name]:
-            raise BootstrapError(f"{extension.name}'s lock no longer resolves over {image_name}: "
-                                 f"`homelab image extension lock {extension.name}`")
-        _build_over(images, extension, image, locked["version"], locked[image_name]["packages"], args.sign)
+    for image in _images(extension, args.image):
+        build_locked(images, extension, catalog.load(images, image), "test")
     return 0
 
 
-def _build_over(images: Path, extension: Extension, image: Image, version: str, packages: list[str],
-                sign: str) -> None:
-    """Built unsigned, then signed by the build's own key, or asks for the release key's signature."""
+def _locked(images: Path, extension: Extension, image: Image) -> tuple[str, list[str]]:
+    """The version its lock holds, and its packages over the image."""
+    if not (locked := read_lock(images).get(extension.name)):
+        raise BootstrapError(f"{extension.name} isn't locked: `homelab image extension lock {extension.name}`")
+    return locked["version"], locked[image.name]["packages"]
+
+
+def build_locked(images: Path, extension: Extension, image: Image, sign: str) -> None:
+    """Built unsigned at its locked version, then signed by the build's own key, or asks for the release key's
+    signature."""
+    version, packages = _locked(images, extension, image)
+    if entry(images, extension, image) != read_lock(images)[extension.name][image.name]:
+        raise BootstrapError(f"{extension.name}'s lock no longer resolves over {image.name}: "
+                             f"`homelab image extension lock {extension.name}`")
     say(f"building {extension.name} {version} over {image.name}")
     out = builder.CACHE / image.name
     signing.keys(images, out, sign)
@@ -390,10 +358,11 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
     listed.unlink()
     assemble.prepare_extension(out, extension.name)
     if sign == "test":
-        signing.sign_locally(out, 1)
-        _assembled(images, extension, image, version, packages, sign)
+        signing.sign_locally(out, assemble.CONTENTS)
+        join(images, extension, image)
+        signing.sign_sums(out, out / "extensions" / extension.name)
     else:
-        say(f"built {extension.name}, unsigned: {out / signing.WORK / 'request-1.json'} asks for its signature")
+        say(f"built {extension.name}, unsigned: {out / signing.WORK / f'request-{assemble.CONTENTS}.json'} asks for its signature")
 
 
 def _check_downloads(archives: Path, packages: list[str], architecture: str) -> None:
@@ -407,75 +376,38 @@ def _check_downloads(archives: Path, packages: list[str], architecture: str) -> 
             raise BootstrapError(f"{package} isn't the file its lock names: {files or f'nothing in {archives}'}")
 
 
-def _assemble(args) -> int:
-    images = builder.ensure()
-    extension = load(images, args.name)
-    image = catalog.load(images, args.image)
-    locked = read_lock(images)[extension.name]
-    _assembled(images, extension, image, locked["version"], locked[image.name]["packages"], "release")
-    return 0
-
-
-def _assembled(images: Path, extension: Extension, image: Image, version: str, packages: list[str],
-               sign: str) -> None:
-    """Its signature joined, where sysupdate reads it, its sums signed by the build's own key."""
+def join(images: Path, extension: Extension, image: Image) -> list[Path]:
+    """Its signature joined, where a machine's sysupdate would read it: the files it's released as."""
     out = builder.CACHE / image.name
+    version, packages = _locked(images, extension, image)
     assemble.join_extension(images, image, out)
     into = f"/out/extensions/{extension.name}"
     builder.run_in({out: "/out"}, "sh", "-ec", UPDATES.format(
         name=extension.name, version=version, image=image.name, into=into, owner=signing.USER), input="\n".join(packages) + "\n")
-    if sign == "test":
-        build.sign_sums(out, out / "extensions" / extension.name)
     say(f"built {out / 'extensions' / extension.name / f'{extension.name}_{version}.{image.name}.raw'}")
-
-
-def _publish(args) -> int:
-    images = builder.ensure()
-    extension = load(images, args.name)
-    for image in _images(extension, args.image):
-        out = builder.CACHE / image
-        if not args.stage:
-            publish.finish(out)
-            continue
-        sums = (out / "extensions" / extension.name / "SHA256SUMS").read_text()
-        signing.keys(images, out, "release")
-        publish.stage(channel(image, extension.name), out, "canary", sums,
-                      {name: f"extensions/{extension.name}/{name}" for name in publish.names(sums)})
-        publish.stage_ahead(channel(image, extension.name), out, sums)
-    return 0
-
-
-def _promote(args) -> int:
-    images = builder.ensure()
-    extension = load(images, args.name)
-    for name in _images(extension, args.image):
-        out = builder.CACHE / name
-        if args.stage:
-            signing.keys(images, out, "release")
-            publish.promote(channel(name, extension.name), args.version, out)
-        else:
-            publish.finish(out)
-    return 0
+    return [p for p in (out / "extensions" / extension.name).iterdir() if p.name.startswith(f"{extension.name}_")]
 
 
 def _test(args) -> int:
-    images = builder.ensure()
-    image = catalog.load(images, args.image)
+    return test(catalog.load(builder.ensure(), args.image), args.names, args.playbook or [], "test")
+
+
+def test(image: Image, names: list[str], playbooks: list[Path], sign: str) -> int:
     out = builder.CACHE / image.name
     disk = out / f"{image.name}.{image.format}"
     if not image.image_based or not disk.is_file():
         raise BootstrapError(f"no image-based build at {disk}: `homelab image build {image.name}`")
     built = {p.parent.name: p for p in (out / "extensions").glob("*/*.raw")}
-    names = args.names or sorted(built)
+    names = names or sorted(built)
     if missing := [n for n in names if n not in built]:
         raise BootstrapError(f"not built for {image.name}: {missing}")
     if image.boot.board:
-        if args.playbook:
+        if playbooks:
             raise BootstrapError(f"qemu's {image.boot.board} has no network, so no playbook can reach it")
         return _report(f"{image.name} with {', '.join(names)}", _card(image, out, disk, names, built))
     failures = []
-    for playbook in args.playbook or [None]:
-        failures += _boot(image, out, disk, names, built, playbook, verify=args.sign == "test")
+    for playbook in playbooks or [None]:
+        failures += _boot(image, out, disk, names, built, playbook, verify=sign == "test")
     return _report(f"{image.name} with {', '.join(names)}", failures)
 
 
@@ -516,8 +448,8 @@ def _card(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
         into.mkdir(parents=True)
         shutil.copyfile(built[name], into / _installed(built[name]))
     say(f"booting it on qemu's {image.boot.board} with {', '.join(names)}")
-    verdicts, ended = card.checked(work, disk, image.architecture, image.boot.board, CARD_CHECKS, test.CARD_SIZE,
-                                   test.CARD_PATIENCE, var=var)
+    verdicts, ended = card.checked(work, disk, image.architecture, image.boot.board, CARD_CHECKS, CARD_SIZE,
+                                   CARD_PATIENCE, var=var)
     builder.run_in({out: "/out"}, "sh", "-c", "cp /out/test/serial.log /out/extensions.serial.log; rm -rf /out/test")
     failures = [f for ok, what in verdicts for f in _check(what, ok, "")]
     return failures + _check("the checks ran to their end", ended and bool(verdicts),

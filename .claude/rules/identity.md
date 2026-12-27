@@ -91,7 +91,7 @@ which its boundary, `platform/aws/signing`'s and outside `/org/`, matches agains
 and `run_attempt` by TIP before it signs, so an untagged role signs nothing. The broker's executor writes
 them, as `ReleaseActivate`, once your YubiKey has signed its statement of the run, which the run asks for
 with its token and tag; or `homelab activate`, as bootstrap. Each first checks the run's tag: signed by your
-own key, naming the run's commit, on `main`. The run removes them itself once every job that signs has ended, and promote's sign job its own.
+own key, naming the run's commit, on `main`. The run removes them itself once every job that signs has ended.
 **GitHub's settings are `security/github`'s, applied by hand alone** like the seed, since they're
 the gates CI runs behind: rulesets on `main` (signed, linear, no force-push or deletion, ci.yml's
 last job, which needs all its others, only you push) and on release tags (never moved or deleted, only you create), Actions'

@@ -2,7 +2,13 @@ name: Release Images
 
 # A signed tag's release: image/<family>/<version> each of the family's images at that version, and
 # extension/<family>/<version> each extension over them whose locked version no release has published yet.
-# images-test.yml tests everything else
+# Both are the same jobs (homelab image release). What the release key signs, each once the last is done:
+#   contents  what a machine checks as it loads it: the verity of an image's /usr or of an extension, and an image's
+#             PCR policies and systemd-boot
+#   uki       an image's UKI, which holds the signatures of its PCR policies
+#   sums      the whole release's SHA256SUMS, whatever it holds
+# An extension has no UKI, and a mutable image is only in the sums, so the jobs for the rest are skipped. What comes
+# out is one release, the same on GitHub, in canary and in stable. images-test.yml tests everything else
 on:
   push:
     tags: ["image/**", "extension/**"]
@@ -33,17 +39,13 @@ jobs:
     name: Plan Release
     runs-on: ubuntu-slim
     outputs:
-      builds: ${{ steps.plan.outputs.builds }}
-      extensions: ${{ steps.plan.outputs.extensions }}
-      version: ${{ steps.plan.outputs.version }}
       kind: ${{ steps.plan.outputs.kind }}
-      family: ${{ steps.plan.outputs.family }}
-      # The environment a release signs in, and what it publishes to a channel, each a subject of every round;
-      # the sums' round has each one's stable besides, for its promotion, and the GitHub release's
-      signing: ${{ steps.plan.outputs.signing }}
-      signed: ${{ steps.plan.outputs.signed }}
+      # contents and uki, or as many as its kind has
+      signs: ${{ steps.plan.outputs.signs }}
       subjects: ${{ steps.plan.outputs.subjects }}
-      sums: ${{ steps.plan.outputs.sums }}
+      builds: ${{ steps.plan.outputs.builds }}
+      title: ${{ steps.plan.outputs.title }}
+      contents: ${{ steps.plan.outputs.contents }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -51,158 +53,73 @@ jobs:
       # A tag runs its own commit's workflow in the release environments, so a mistagged commit stops here; a
       # workflow without this check is the activation's to refuse
       - run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME isn't on main"; exit 1; }
+      - &uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false
       - id: plan
-        shell: python3 {0}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          import json, os, pathlib, sys, tomllib, urllib.request
-
-          catalog = tomllib.loads(pathlib.Path("images/images.toml").read_text())
-          extensions = tomllib.loads(pathlib.Path("images/extensions.toml").read_text())
-          lock = tomllib.loads(pathlib.Path("images/extensions.lock").read_text())
-          kind, _, release = os.environ["GITHUB_REF_NAME"].partition("/")
-          family, _, version = release.rpartition("/")
-          # An image's family is its first profile
-          members = {i: e for i, e in catalog.items() if e["profiles"][0] == family}
-          if not members:
-              sys.exit(f"::error::{family} is no family in images/images.toml: an image's first profile is its family")
-
-          def releases():
-              for page in range(1, 100):
-                  request = urllib.request.Request(
-                      f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}/releases?per_page=100&page={page}",
-                      headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
-                  if not (batch := json.load(urllib.request.urlopen(request, timeout=30))):
-                      return
-                  yield from batch
-
-          def job(image, **more):
-              entry = catalog[image]
-              return {"image": image, "architecture": entry["architecture"], "format": entry["format"],
-                      "family": family, **more}
-
-          builds, released = [], []
-          if kind == "extension":
-              # What every extension release has published, as its assets name each: a version is released once
-              published = {a["name"] for r in releases() if r["tag_name"].startswith("extension/") for a in r["assets"]}
-              released = [job(i, subject=f"{i}.{e}", extension=e, version=lock[e]["version"])
-                          for e, entry in extensions.items() for i in entry["images"]
-                          if i in members and f"{e}-{lock[e]['version']}-{i}.raw" not in published]
-              if not released:
-                  sys.exit(f"::error::every extension over {family} is released at the version its lock holds")
-          else:
-              for image, entry in members.items():
-                  # An image-based one is signed by the release key, a mutable one's sums alone
-                  signed = any("\nVerity=defer" in pathlib.Path(f"images/mkosi.profiles/{p}/mkosi.conf").read_text()
-                               for p in entry["profiles"])
-                  builds.append(job(image, subject=image, version=version, sign="release" if signed else "test"))
-          signed = [b for b in builds if b["sign"] == "release"] or released
-          subjects = [s["subject"] for s in signed]
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              for key, value in {"version": version, "kind": kind, "family": family, "signing": f"{kind}-release",
-                                 "builds": json.dumps(builds), "extensions": json.dumps(released),
-                                 "signed": json.dumps(signed), "subjects": json.dumps(subjects),
-                                 "sums": json.dumps([*subjects, *(f"{s}.stable" for s in subjects), "release"])}.items():
-                  out.write(f"{key}={value}\n")
+        run: uv run homelab image release plan "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
   bake:
     name: Bake
     needs: plan
     uses: ./.github/workflows/bake.yml
 
-  # A release's build signs nothing: it asks for what it needs signed, round by round, and only the sign jobs hold
-  # the key. A mutable image's needs none, so it's tested here
+  # Signs nothing: it asks for its contents to be signed, and only the sign jobs hold the key
   build:
-    name: Build Image / ${{ matrix.subject }}
+    name: Build / ${{ matrix.subject }}
     needs: [plan, bake]
-    if: needs.plan.outputs.builds != '[]'
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
-      fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.builds) }}
     env:
-      IMAGE: ${{ matrix.image }}
       SUBJECT: ${{ matrix.subject }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: $/.github/actions/images
         with:
           architecture: ${{ matrix.architecture }}
-      # The test boots it under KVM where the runner offers it, emulated where it doesn't
-      - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: uv run homelab image build "$IMAGE" --version "${{ needs.plan.outputs.version }}" --sign "${{ matrix.sign }}"
-      - if: matrix.sign == 'test'
-        run: uv run homelab image test "$IMAGE"
-      # Under its subject, which names what each request is for
-      - if: matrix.sign == 'release'
-        env:
-          ASKING: "1"
-        run: &reroot |
-          set -euo pipefail
-          mkdir -p "rooted/$SUBJECT/signing"
-          cp "$HOME/.cache/homelab/images/$IMAGE/signing/request-$ASKING.json" "rooted/$SUBJECT/signing/"
-          if [ "$ASKING" = sums ]; then cp "$HOME/.cache/homelab/images/$IMAGE/signing/SHA256SUMS" "rooted/$SUBJECT/signing/"; fi
-      - if: matrix.sign == 'release'
+      - run: uv run homelab image release build "$GITHUB_REF_NAME" "$SUBJECT"
+      - if: contains(needs.plan.outputs.signs, 'contents')
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: request-1-${{ matrix.subject }}
-          path: rooted/
+          name: request-contents-${{ matrix.subject }}
+          path: ~/.cache/homelab/images/requests/
           retention-days: 1
-      - if: matrix.sign == 'release'
-        uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
-          name: state-${{ matrix.subject }}
-          path: &state |
-            ~/.cache/homelab/images/${{ matrix.image }}/signing/
-            !~/.cache/homelab/images/${{ matrix.image }}/signing/disk/
-            ~/.cache/homelab/images/${{ matrix.image }}/keys/
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.packages
-          retention-days: 1
-      # Only the last round joins the disk
-      - if: matrix.sign == 'release'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: disk-${{ matrix.image }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}/signing/disk/
-          retention-days: 1
-      # A mutable image's release, of which the release key signs only the sums
-      - if: matrix.sign == 'test'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: files-${{ matrix.subject }}
-          path: |
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.${{ matrix.format }}
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.packages
+          name: built-${{ matrix.subject }}
+          path: ~/.cache/homelab/images/${{ matrix.image }}/
           retention-days: 1
 
-  # Each round's requests, signed once images-release's tags name this run's attempt, which only a person writes.
-  # A request is the build's, so it's read as data: one for each subject the plan names, at most 16 names, each
-  # with a SHA-256 digest, and a channel's sums signed as OpenPGP by a digest of the sums and the suffix this job
-  # reads, not one it's given
-  sign-1:
-    name: Sign (Round 1)
-    needs: [plan, build, extension]
-    if: >-
-      always() && needs.plan.outputs.signed != '[]' &&
-      (needs.build.result == 'success' || needs.extension.result == 'success') &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+  # What each build asked for, signed once images-release's tags name this run's attempt, which only a person writes. A
+  # request is the build's, so it's read as data: one for each subject the plan names, at most 16 names, each with a
+  # SHA-256 digest, and a release's sums signed as OpenPGP by a digest of the sums and the suffix this job reads, not
+  # one it's given
+  sign-contents:
+    name: Sign Contents
+    needs: [plan, build]
+    if: contains(needs.plan.outputs.signs, 'contents')
     runs-on: ubuntu-26.04
     timeout-minutes: 40
-    environment: ${{ needs.plan.outputs.signing }}
-    permissions:
+    environment: ${{ needs.plan.outputs.kind }}-release
+    permissions: &signs
       id-token: write
     env:
       SUBJECTS: ${{ needs.plan.outputs.subjects }}
-    outputs:
+      REQUEST: contents
+    outputs: &signatures
       signatures: ${{ steps.sign.outputs.signatures }}
-    steps:
+    steps: &signing
       # Asks the broker once, unless this attempt is already activated: what it mails you is a statement of
       # this run, its tag and who signed it, which your YubiKey signs. homelab activate still does it by hand
-      - name: activation
-        run: &activation |
+      - &activation
+        name: activation
+        run: |
           ask() {
             local token tag body answer
             token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -233,36 +150,35 @@ jobs:
                 --signing-algorithm RSASSA_PKCS1_V1_5_SHA_256 --dry-run 2>&1 >/dev/null) || true
             [[ $refusal == *DryRunOperation* ]]
           }
-          if [[ ${WAIT:-true} != true ]]; then ask; exit 0; fi
           asked=false
           for _ in $(seq 60); do
             activated && exit 0
-            if [[ ${ASK:-true} == true && $asked == false ]]; then ask; asked=true; fi
+            [ "$asked" = true ] || { ask; asked=true; }
             sleep 30
           done
           echo "::error::Not activated within 30 minutes"
           exit 1
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: request-1-*
+          pattern: request-${{ env.REQUEST }}-*
           path: requests
           merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
+      - &signer
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
-      - id: sign
-        run: &sign |
+      - &sign
+        id: sign
+        run: |
           set -euo pipefail
           shopt -s nullglob
-          requests=(requests/*/signing/request-*.json)
-          asked=$(for request in "${requests[@]}"; do subject=${request#requests/}; echo "${subject%%/*}"; done |
-            jq -Rnc '[inputs] | sort')
+          requests=(requests/*.json)
+          asked=$(for request in "${requests[@]}"; do basename "$request" .json; done | jq -Rnc '[inputs] | sort')
           [ "$asked" = "$(jq -c sort <<< "$SUBJECTS")" ] || { echo "::error::requests for $asked, not $SUBJECTS"; exit 1; }
           signed='{}'
           for request in "${requests[@]}"; do
-            subject=${request#requests/}; subject=${subject%%/*}
-            [[ $subject =~ ^[a-z0-9-]{1,64}(\.[a-z0-9-]{1,64}){0,2}$ ]] || { echo "::error::a request for $subject"; exit 1; }
+            subject=$(basename "$request" .json)
             digests=$(jq -ce '.digests | select(type == "object" and length <= 16)
               | with_entries(select((.key | test("^[a-z0-9-]{1,32}$")) and (.value | test("^[0-9a-f]{64}$"))))' "$request")
             [ "$(jq length <<< "$digests")" = "$(jq '.digests | length' "$request")" ] ||
@@ -270,9 +186,8 @@ jobs:
             suffix=$(jq -r '.suffix // ""' "$request")
             if [ -n "$suffix" ]; then
               [[ $suffix =~ ^[0-9a-f]{2,1024}$ ]] || { echo "::error::$subject's suffix isn't hex"; exit 1; }
-              sums=$(dirname "$request")/SHA256SUMS
-              echo "$subject's sums:"; cat "$sums"
-              digest=$(cat "$sums" <(xxd -r -p <<< "$suffix") | sha256sum | cut -d' ' -f1)
+              echo "$subject's sums:"; cat "requests/$subject.sums"
+              digest=$(cat "requests/$subject.sums" <(xxd -r -p <<< "$suffix") | sha256sum | cut -d' ' -f1)
               digests=$(jq -c --arg digest "$digest" '. + {sums: $digest}' <<< "$digests")
             fi
             answer='{}'
@@ -286,22 +201,19 @@ jobs:
           done
           echo "signatures=$signed" >> "$GITHUB_OUTPUT"
 
-  # Between rounds, with no environment: what's signed joined, and the next round asked for
-  assemble-1:
+  # Its PCR signatures go in the UKI, whose own signature, Secure Boot's, covers them
+  assemble-uki:
     name: Assemble UKI / ${{ matrix.subject }}
-    needs: [plan, build, sign-1]
-    # Each job after sign-1 says what it needs: success() alone is false under any skipped ancestor, and sign-1's
-    # always include one (build or extension)
-    if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'image-release' }}
+    needs: [plan, sign-contents]
+    if: contains(needs.plan.outputs.signs, 'uki')
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 30
     strategy:
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.signed) }}
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
     env:
-      IMAGE: ${{ matrix.image }}
       SUBJECT: ${{ matrix.subject }}
-      ROUND: 1
+      SIGNED: ${{ needs.sign-contents.outputs.signatures }}
     steps:
       - uses: actions/checkout@v7.0.1
       # For the tools tree, which joins them
@@ -311,70 +223,47 @@ jobs:
           bake: none
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: state-${{ matrix.subject }}
+          name: built-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
-      - env:
-          SIGNED: ${{ needs.sign-1.outputs.signatures }}
-        run: &answer jq -e --arg subject "$SUBJECT" '.[$subject]' <<< "$SIGNED" > "$HOME/.cache/homelab/images/$IMAGE/signing/signatures-$ROUND.json"
-      - run: uv run homelab image assemble "$IMAGE"
-      - env:
-          ASKING: "2"
-        run: *reroot
+      - run: uv run homelab image release join "$SUBJECT" <<< "$SIGNED"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: request-2-${{ matrix.subject }}
-          path: rooted/
+          name: request-uki-${{ matrix.subject }}
+          path: ~/.cache/homelab/images/requests/
           retention-days: 1
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: state-2-${{ matrix.image }}
-          path: *state
+          name: assembled-${{ matrix.subject }}
+          path: ~/.cache/homelab/images/${{ matrix.image }}/
           retention-days: 1
 
-  # The UKI's Secure Boot signature, which covers its PCR signatures
-  sign-2:
-    name: Sign (Round 2)
-    needs: [plan, assemble-1]
-    if: ${{ !cancelled() && !failure() && needs.assemble-1.result == 'success' }}
+  sign-uki:
+    name: Sign UKI
+    needs: [plan, assemble-uki]
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    environment: image-release
-    permissions:
-      id-token: write
+    timeout-minutes: 40
+    environment: ${{ needs.plan.outputs.kind }}-release
+    permissions: *signs
     env:
       SUBJECTS: ${{ needs.plan.outputs.subjects }}
-    outputs:
-      signatures: ${{ steps.sign.outputs.signatures }}
-    steps:
-      - name: activation
-        run: *activation
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: request-2-*
-          path: requests
-          merge-multiple: true
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
-      - id: sign
-        run: *sign
+      REQUEST: uki
+    outputs: *signatures
+    steps: *signing
 
-  # The image whole, its disk joined, and tested as it's released: booted twice, its update chain only in a build
-  # with its own key, since the release key signs only what's published
-  assembled:
-    name: Test Signed Image / ${{ matrix.subject }}
-    needs: [plan, sign-2]
-    if: ${{ !cancelled() && !failure() && needs.sign-2.result == 'success' }}
+  # Whole, and tested as it's released: an image booted twice, an extension on the family's newest release
+  test:
+    name: Test / ${{ matrix.subject }}
+    needs: [plan, build, sign-contents, sign-uki]
+    # The default, success(), but for a sign job skipped above, which would skip this and every job after it
+    if: &unless-failed ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
     timeout-minutes: 45
     strategy:
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.signed) }}
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
     env:
-      IMAGE: ${{ matrix.image }}
       SUBJECT: ${{ matrix.subject }}
-      ROUND: 2
+      SIGNED: ${{ needs.sign-uki.outputs.signatures || needs.sign-contents.outputs.signatures }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: $/.github/actions/images
@@ -383,485 +272,110 @@ jobs:
           bake: none
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: state-2-${{ matrix.image }}
+          name: ${{ contains(needs.plan.outputs.signs, 'uki') && 'assembled' || 'built' }}-${{ matrix.subject }}
           path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: disk-${{ matrix.image }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}/signing/disk
-      - env:
-          SIGNED: ${{ needs.sign-2.outputs.signatures }}
-        run: *answer
-      - run: uv run homelab image assemble "$IMAGE"
+      - run: uv run homelab image release join "$SUBJECT" <<< "$SIGNED"
+      # It boots under KVM where the runner offers it, emulated where it doesn't
       - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: uv run homelab image test "$IMAGE" --sign release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run homelab image release test "$GITHUB_REF_NAME" "$SUBJECT"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: release-${{ matrix.subject }}
-          path: |
-            ~/.cache/homelab/images/${{ matrix.image }}/updates/
-            ~/.cache/homelab/images/${{ matrix.image }}/keys/
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.${{ matrix.format }}
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.packages
-          retention-days: 1
-      # What carries the earlier rounds' signatures, which the sums' round checks are all published
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: payload-${{ matrix.subject }}
-          path: |
-            ~/.cache/homelab/images/*/updates/*.efi
-            ~/.cache/homelab/images/*/updates/*.systemd-boot
-            ~/.cache/homelab/images/*/updates/*-verity-sig.*.raw
-          retention-days: 1
-      # What a release ships: the image as it's taken, its packages, and the keyring its updates are checked by
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: files-${{ matrix.subject }}
-          path: |
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.${{ matrix.format }}
-            ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.packages
-            ~/.cache/homelab/images/${{ matrix.image }}/keys/tree/usr/lib/systemd/import-pubring.pgp
+          name: finished-${{ matrix.subject }}
+          path: ~/.cache/homelab/images/release/
           retention-days: 1
 
-  # Canary's sums with the release added, and stable's as they'll be once it's promoted, read through the publish
-  # role and checked against the release key
-  stage:
-    name: Stage Channels / ${{ matrix.subject }}
-    needs: [plan, assembled, extension-assembled]
-    if: >-
-      always() && (needs.assembled.result == 'success' || needs.extension-assembled.result == 'success') &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+  # Every subject's files together, all or none, and their sums, asked to be signed
+  collect:
+    name: Collect Release
+    needs: test
+    if: *unless-failed
     runs-on: ubuntu-26.04
     timeout-minutes: 20
-    environment: ${{ needs.plan.outputs.signing }}
-    permissions:
-      contents: read
-      id-token: write
-    strategy:
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.signed) }}
-    env:
-      IMAGE: ${{ matrix.image }}
-      EXTENSION: ${{ matrix.extension }}
-      SUBJECT: ${{ matrix.subject }}
     steps:
       - uses: actions/checkout@v7.0.1
-      # Nothing another job cached, in a job its environment lets sign
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: false
+      - *uv
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: release-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
-          aws-profile: images-publish
-      - run: &staged |
-          if [ -n "$EXTENSION" ]; then
-            uv run homelab image extension publish "$EXTENSION" --image "$IMAGE" ${STAGE:+--stage}
-          else
-            uv run homelab image publish "$IMAGE" ${STAGE:+--stage}
-          fi
-        env:
-          STAGE: "yes"
-      - env:
-          ASKING: sums
-        run: *reroot
-      - env:
-          ASKING: sums
-          IMAGE: ${{ matrix.image }}/stable
-          SUBJECT: ${{ matrix.subject }}.stable
-        run: *reroot
-      - run: mkdir -p ahead && mv "$HOME/.cache/homelab/images/$IMAGE/stable" "ahead/$SUBJECT"
-      # As long as a promotion's approval may wait
+          pattern: finished-*
+          path: release
+          merge-multiple: true
+      - run: uv run homelab image release collect release
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: stable-${{ matrix.subject }}
-          path: ahead/
-          retention-days: 31
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: request-sums-${{ matrix.subject }}
-          path: rooted/
+          name: request-sums
+          path: ~/.cache/homelab/images/requests/
           retention-days: 1
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: staged-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}/signing/
-          retention-days: 1
-      # A card's image, compressed here, so publish and the GitHub release upload the bytes these sums name:
-      # compressing it again needn't give the same ones
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: card-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}/${{ matrix.image }}.raw.xz
-          if-no-files-found: ignore
+          name: release
+          path: release/
           retention-days: 1
 
-  # The sums, each channel's and the GitHub release's, once every signature this attempt made is in a file they
-  # publish: the build's requests are its own, so what proves nothing was signed in secret is that it's all released
+  # The release's sums, once every signature this attempt made is in a file they name: the builds' requests are
+  # their own, so what proves nothing was signed in secret is that it's all released
   sign-sums:
     name: Sign Checksums
-    needs: [plan, sign-1, sign-2, stage, release-staged]
-    if: >-
-      always() && needs.release-staged.result == 'success' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    needs: [plan, sign-contents, sign-uki, collect]
+    if: *unless-failed
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    environment: ${{ needs.plan.outputs.signing }}
-    permissions:
-      id-token: write
+    timeout-minutes: 40
+    environment: ${{ needs.plan.outputs.kind }}-release
+    permissions: *signs
     env:
-      SUBJECTS: ${{ needs.plan.outputs.sums }}
-    outputs:
-      signatures: ${{ steps.sign.outputs.signatures }}
+      SUBJECTS: '["release"]'
+    outputs: *signatures
     steps:
-      - name: activation
-        run: *activation
+      - *activation
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: request-sums-*
+          name: request-sums
           path: requests
-          merge-multiple: true
       - uses: actions/download-artifact@v8.0.2
         with:
-          pattern: payload-*
-          path: payload
-          merge-multiple: true
+          name: release
+          path: release
       - name: published
         env:
-          EARLIER: ${{ format('[{0},{1}]', needs.sign-1.outputs.signatures || '{}', needs.sign-2.outputs.signatures || '{}') }}
+          EARLIER: ${{ format('[{0},{1}]', needs.sign-contents.outputs.signatures || '{}', needs.sign-uki.outputs.signatures || '{}') }}
         shell: python3 {0}
         run: |
           import base64, hashlib, json, os, pathlib, sys
 
+          # What carries a signature: a UKI, systemd-boot, a verity signature's partition or an extension's image
+          files = {}
+          for line in pathlib.Path("requests/release.sums").read_text().splitlines():
+              digest, name = line.split(maxsplit=1)
+              if name.endswith((".efi", ".systemd-boot", ".raw")):
+                  files[name] = pathlib.Path("release", name).read_bytes()
+                  if hashlib.sha256(files[name]).hexdigest() != digest:
+                      sys.exit(f"::error::{name} isn't what the sums name")
           for answered in json.loads(os.environ["EARLIER"]):
               for subject, signatures in answered.items():
-                  # Canary's, and stable's once it's promoted
-                  published = [{name: digest for digest, name in (line.split(maxsplit=1) for line in sums.read_text().splitlines())}
-                               for sums in (pathlib.Path("requests", s, "signing", "SHA256SUMS") for s in (subject, f"{subject}.stable"))]
-                  files = []
-                  for f in sorted(pathlib.Path("payload", subject).rglob("*")):
-                      if f.is_file():
-                          files.append(data := f.read_bytes())
-                          if any(sums.get(f.name) != hashlib.sha256(data).hexdigest() for sums in published):
-                              sys.exit(f"::error::{subject}'s {f.name} isn't what its sums publish")
                   for name, value in signatures.items():
                       raw = base64.b64decode(value)
                       # Raw, as Secure Boot holds it, or in base64 at any alignment, as JSON holds a PKCS#7 or a PCR signature
                       forms = [raw, *(base64.b64encode(bytes(pad) + raw)[4:-4] for pad in range(3))]
-                      if not any(form in data for data in files for form in forms):
-                          sys.exit(f"::error::{subject}'s {name} signature is in nothing it publishes")
-                      print(f"{subject}'s {name} is published")
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
-      - id: sign
-        run: *sign
-
-  publish:
-    name: Publish to Canary / ${{ matrix.subject }}
-    needs: [plan, sign-sums]
-    if: ${{ !cancelled() && !failure() && needs.sign-sums.result == 'success' && needs.plan.outputs.signed != '[]' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    environment: ${{ needs.plan.outputs.signing }}
-    permissions:
-      contents: read
-      id-token: write
-    strategy:
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.signed) }}
-    env:
-      IMAGE: ${{ matrix.image }}
-      EXTENSION: ${{ matrix.extension }}
-      SUBJECT: ${{ matrix.subject }}
-      ROUND: sums
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: false
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: release-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: staged-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}/signing
-      # A pattern, since only a card's image made one
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: card-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}
-          merge-multiple: true
-      - env:
-          SIGNED: ${{ needs.sign-sums.outputs.signatures }}
-        run: *answer
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
-          aws-profile: images-publish
-      - run: *staged
-
-  # The GitHub release: what it ships under the names it ships them by, and its sums, asked to be signed in the
-  # sums' round with the channels'
-  release-staged:
-    name: Stage GitHub Release
-    needs: [plan, build, stage]
-    if: >-
-      always() &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
-      (needs.stage.result == 'success' || (needs.plan.outputs.signed == '[]' && needs.build.result == 'success'))
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    env:
-      KIND: ${{ needs.plan.outputs.kind }}
-      VERSION: ${{ needs.plan.outputs.version }}
-      IMAGE: release
-      SUBJECT: release
-      SHIPPED: ${{ needs.plan.outputs.kind == 'extension' && needs.plan.outputs.extensions || needs.plan.outputs.builds }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: false
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: files-*
-          path: files
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: card-*
-          path: cards
-          merge-multiple: true
-      - run: |
-          set -euo pipefail
-          mkdir release
-          # download-artifact leaves out an artifact's directory where only one matches
-          if [ "$(jq length <<< "$SHIPPED")" = 1 ]; then
-            mv files only && mkdir files && mv only "files/files-$(jq -r '.[0].subject' <<< "$SHIPPED")"
-          fi
-          for dir in files/files-*; do
-            if [ "$KIND" = extension ]; then mv "$dir"/* release/; continue; fi
-            image=${dir#files/files-}
-            # An image-based one's: what bootstrap pi and images/secure-boot/updates.pgp check its sums by, one for
-            # every image of the family
-            keyring=$dir/keys/tree/usr/lib/systemd/import-pubring.pgp
-            if [ -f "$keyring" ] && [ -f release/updates.pgp ]; then cmp "$keyring" release/updates.pgp; fi
-            if [ -f "$keyring" ]; then cp "$keyring" release/updates.pgp; fi
-            for file in "$dir/$image".*; do
-              name=${file##*/}
-              mv "$file" "release/$image-$VERSION.${name#"$image".}"
-            done
-            if [ -f "release/$image-$VERSION.raw" ]; then
-              rm "release/$image-$VERSION.raw"
-              mv "cards/$image.raw.xz" "release/$image-$VERSION.raw.xz"
-            fi
-          done
-          (cd release && sha256sum -- * > SHA256SUMS)
-          cat release/SHA256SUMS
-      - run: uv run homelab image release-sums release --stage
-      - env:
-          ASKING: sums
-        run: *reroot
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: request-sums-release
-          path: rooted/
-          retention-days: 1
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: github-release
-          path: release/
-          retention-days: 1
-
-  # Attested by the workflow: SLSA provenance for every file SHA256SUMS names, which `gh attestation verify` checks,
-  # and the sums signed by the release key. A pre-release until promote-publish writes stable
-  release:
-    name: Create GitHub Release
-    needs: [plan, release-staged, sign-sums, publish]
-    if: >-
-      !cancelled() && !failure() && needs.sign-sums.result == 'success' &&
-      (needs.publish.result == 'success' || needs.plan.outputs.signed == '[]')
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    env:
-      KIND: ${{ needs.plan.outputs.kind }}
-      FAMILY: ${{ needs.plan.outputs.family }}
-      VERSION: ${{ needs.plan.outputs.version }}
-      RELEASED: ${{ needs.plan.outputs.signed }}
-      SIGNED: ${{ needs.sign-sums.outputs.signatures }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: false
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: github-release
-          path: release
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: request-sums-release
-          path: ~/.cache/homelab/images
-      - run: |
-          jq -e '.release' <<< "$SIGNED" > ~/.cache/homelab/images/release/signing/signatures-sums.json
-          uv run homelab image release-sums release
-      - uses: actions/attest@v4.2.2
-        with:
-          subject-checksums: release/SHA256SUMS
-      - run: |
-          set -euo pipefail
-          mapfile -t files < <(awk '{print "release/" $2}' release/SHA256SUMS)
-          notes="Built from $GITHUB_SHA: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/images.md"
-          title="$FAMILY $VERSION"
-          if [ "$KIND" = extension ]; then
-            title="$FAMILY extensions $VERSION"
-            notes+=$'\n\n'$(jq -r '[.[] | "- \(.extension) \(.version)"] | unique | join("\n")' <<< "$RELEASED")
-          fi
-          # A release a channel takes is a pre-release until it's promoted to stable; Latest is one release of the
-          # whole repository's, which every family and the broker share
-          prerelease=()
-          if [ "$RELEASED" != '[]' ]; then prerelease=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false "${prerelease[@]}" \
-            --title "$title" --notes "$notes" "${files[@]}" release/SHA256SUMS release/SHA256SUMS.gpg
-
-  # A family's extensions' release: each built over each of its images, its verity signature its one round, tested
-  # on the newest release of the family, as its machines run it, then staged for the images' canary channels
-  extension:
-    name: Build Extension / ${{ matrix.subject }}
-    needs: [plan, bake]
-    if: needs.plan.outputs.extensions != '[]'
-    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.extensions) }}
-    env:
-      EXTENSION: ${{ matrix.extension }}
-      IMAGE: ${{ matrix.image }}
-      SUBJECT: ${{ matrix.subject }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: $/.github/actions/images
-        with:
-          architecture: ${{ matrix.architecture }}
-      - run: uv run homelab image extension build "$EXTENSION" --image "$IMAGE" --sign release
-      - env:
-          ASKING: "1"
-        run: *reroot
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: request-1-${{ matrix.subject }}
-          path: rooted/
-          retention-days: 1
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: state-${{ matrix.subject }}
-          path: |
-            ~/.cache/homelab/images/${{ matrix.image }}/signing/
-            ~/.cache/homelab/images/${{ matrix.image }}/keys/
-          retention-days: 1
-
-  extension-assembled:
-    name: Test Signed Extension / ${{ matrix.subject }}
-    needs: [plan, sign-1]
-    if: ${{ !cancelled() && !failure() && needs.sign-1.result == 'success' && needs.plan.outputs.signing == 'extension-release' }}
-    runs-on: ubuntu-26.04${{ matrix.architecture == 'arm64' && '-arm' || '' }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.signed) }}
-    env:
-      EXTENSION: ${{ matrix.extension }}
-      IMAGE: ${{ matrix.image }}
-      SUBJECT: ${{ matrix.subject }}
-      FAMILY: ${{ matrix.family }}
-      ROUND: 1
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: $/.github/actions/images
-        with:
-          architecture: ${{ matrix.architecture }}
-          bake: none
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: state-${{ matrix.subject }}
-          path: ~/.cache/homelab/images/${{ matrix.image }}
-      - env:
-          SIGNED: ${{ needs.sign-1.outputs.signatures }}
-        run: *answer
-      - run: uv run homelab image extension assemble "$EXTENSION" --image "$IMAGE"
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
-            | grep "^image/$FAMILY/" | sort -V | tail -1)
-          echo "testing on $tag"
-          disk=~/.cache/homelab/images/"$IMAGE/$IMAGE.${{ matrix.format }}"
-          mkdir -p "$(dirname "$disk")"
-          # A raw image, for a card, ships compressed
-          if [ "${{ matrix.format }}" = raw ]; then
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$IMAGE-*.raw.xz" --output - | xz -d > "$disk"
-          else
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$IMAGE-*.${{ matrix.format }}" --output "$disk"
-          fi
-      - run: ls -l /dev/kvm || echo "no KVM here"
-      - run: uv run homelab image extension test "$IMAGE" "$EXTENSION" --sign release
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: release-${{ matrix.subject }}
-          path: |
-            ~/.cache/homelab/images/${{ matrix.image }}/extensions/${{ matrix.extension }}/
-            ~/.cache/homelab/images/${{ matrix.image }}/keys/
-          retention-days: 1
-      # Under its subject, as the sums' round finds what each subject publishes; and named by its version and image,
-      # as the GitHub release ships it beside the others, and the next set's plan reads what's released
-      - run: |
-          mkdir -p "payload/$SUBJECT" release
-          cp ~/.cache/homelab/images/"$IMAGE"/extensions/"$EXTENSION"/*.raw "payload/$SUBJECT/"
-          for file in ~/.cache/homelab/images/"$IMAGE"/extensions/"$EXTENSION"/*.{raw,packages}; do
-            cp "$file" "release/$EXTENSION-${{ matrix.version }}-$IMAGE.${file##*.}"
-          done
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: payload-${{ matrix.subject }}
-          path: payload/
-          retention-days: 1
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: files-${{ matrix.subject }}
-          path: release/*
-          retention-days: 1
+                      found = next((f for f, data in files.items() if any(form in data for form in forms)), None)
+                      if not found:
+                          sys.exit(f"::error::{subject}'s {name} signature is in nothing the release holds")
+                      print(f"{subject}'s {name} is in {found}")
+      - *signer
+      - *sign
 
   # Disarmed once every job that signs has ended, however it ended: images-release removes its own tags
   deactivate:
     name: Deactivate Signing
-    needs: [plan, sign-1, sign-2, sign-sums]
+    needs: [plan, sign-contents, sign-uki, sign-sums]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    environment: ${{ needs.plan.outputs.signing }}
-    permissions:
-      id-token: write
+    environment: ${{ needs.plan.outputs.kind }}-release
+    permissions: *signs
     steps:
       - name: deactivation
-        run: &deactivation |
+        run: |
           token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           credentials=$(aws sts assume-role-with-web-identity --role-arn "$IMAGES_RELEASE_ROLE" --web-identity-token "$token" \
@@ -872,163 +386,82 @@ jobs:
             aws iam untag-role --role-name images-release --tag-keys activation-run activation-attempt ||
             echo "::warning::images-release may still be activated for this run: untag it as bootstrap"
 
-  # Once canary has served it: approving this deployment writes stable, by the sums signed with the release. Where
-  # stable has moved since, as when two releases wait and one's promoted, those would drop what it gained: they're
-  # staged again, and the broker asked. The jobs after are in the release environment, so the one approval covers
-  # them. Each subject is taken in turn, since a family's extensions share an image's cache
-  promote:
-    name: Promote to Stable
-    needs: [plan, sign-sums, release]
-    if: >-
-      !cancelled() && !failure() && needs.release.result == 'success' && needs.plan.outputs.signed != '[]'
+  # Attested by the workflow: SLSA provenance for every file SHA256SUMS names, which `gh attestation verify` checks,
+  # and the sums signed by the release key. A pre-release until it's promoted; and never Latest, which is one release
+  # of the whole repository's, which every family and the broker share
+  release:
+    name: Create GitHub Release
+    needs: [plan, sign-sums]
+    if: *unless-failed
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    environment: ${{ needs.plan.outputs.kind == 'extension' && 'extension-promote' || 'image-promote' }}
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TITLE: ${{ needs.plan.outputs.title }}
+      CONTENTS: ${{ needs.plan.outputs.contents }}
+      SIGNED: ${{ needs.sign-sums.outputs.signatures }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - *uv
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+          path: release
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: request-sums
+          path: ~/.cache/homelab/images/requests
+      - run: uv run homelab image release sign release <<< "$SIGNED"
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --prerelease --title "$TITLE" \
+            --notes "$CONTENTS, built from $GITHUB_SHA: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/images.md" \
+            release/*
+
+  canary:
+    name: Publish to Canary
+    needs: [plan, release]
+    if: *unless-failed
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: ${{ needs.plan.outputs.kind }}-release
     permissions:
       contents: read
       id-token: write
     env:
-      RELEASED: ${{ needs.plan.outputs.signed }}
-      SIGNED: ${{ needs.sign-sums.outputs.signatures }}
-    outputs:
-      moved: ${{ steps.promote.outputs.moved }}
-    steps:
+      RING: canary
+      GH_TOKEN: ${{ github.token }}
+    steps: &publishing
       - uses: actions/checkout@v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: false
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: stable-*
-          path: ahead
-          merge-multiple: true
+      - *uv
+      # What GitHub holds, not an artifact: a promotion may wait for weeks
+      - run: gh release download "$GITHUB_REF_NAME" --dir release
       - uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
-          aws-profile: images-publish
-      - id: promote
-        run: |
-          set -euo pipefail
-          moved='[]'
-          mapfile -t entries < <(jq -c '.[]' <<< "$RELEASED")
-          for entry in "${entries[@]}"; do
-            image=$(jq -r .image <<< "$entry")
-            extension=$(jq -r '.extension // ""' <<< "$entry")
-            version=$(jq -r .version <<< "$entry")
-            subject=$(jq -r .subject <<< "$entry")
-            cache=$HOME/.cache/homelab/images/$image
-            verb=(image promote "$image" "$version")
-            if [ -n "$extension" ]; then verb=(image extension promote "$extension" "$version" --image "$image"); fi
-            rm -rf "$cache/signing" "$cache/keys"
-            mkdir -p "$cache"
-            cp -R "ahead/$subject/signing" "ahead/$subject/keys" "$cache/"
-            jq -e --arg subject "$subject.stable" '.[$subject]' <<< "$SIGNED" > "$cache/signing/signatures-sums.json"
-            uv run homelab "${verb[@]}" --stage
-            if [ -f "$cache/signing/signatures-sums.json" ]; then
-              uv run homelab "${verb[@]}"
-            else
-              mkdir -p "promoted/$subject"
-              mv "$cache/signing" "$cache/keys" "promoted/$subject/"
-              moved=$(jq -c --argjson entry "$entry" '. + [$entry]' <<< "$moved")
-            fi
-          done
-          echo "moved=$moved" >> "$GITHUB_OUTPUT"
-      - if: steps.promote.outputs.moved != '[]'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: promoted
-          path: promoted/
-          retention-days: 1
-      # The promotion's own request, so what you approve says so: promote-sign only waits for it
-      - name: approval
-        if: steps.promote.outputs.moved != '[]'
-        env:
-          WAIT: "false"
-        run: *activation
+      - run: uv run homelab image release publish "$GITHUB_REF_NAME" "$RING" release
+      - if: env.RING == 'stable'
+        run: gh release edit "$GITHUB_REF_NAME" --prerelease=false
 
-  promote-sign:
-    name: Sign Changed Stable Channels
-    needs: [plan, promote]
-    if: ${{ !cancelled() && !failure() && needs.promote.result == 'success' && needs.promote.outputs.moved != '[]' }}
+  # Once canary has served it, and you approve this deployment
+  stable:
+    name: Promote to Stable
+    needs: [plan, canary]
+    if: *unless-failed
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
-    environment: ${{ needs.plan.outputs.signing }}
-    permissions:
-      id-token: write
-    env:
-      SUBJECTS: ${{ toJSON(fromJSON(needs.promote.outputs.moved).*.subject) }}
-    outputs:
-      signatures: ${{ steps.sign.outputs.signatures }}
-    steps:
-      - name: activation
-        env:
-          ASK: "false"
-        run: *activation
-      - uses: actions/download-artifact@v8.0.2
-        with:
-          name: promoted
-          path: requests
-      - uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: ${{ env.IMAGES_RELEASE_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
-      - id: sign
-        run: *sign
-      - name: deactivation
-        if: always()
-        run: *deactivation
-
-  # Where stable had moved, written now it's signed again; then the GitHub release is no longer a pre-release
-  promote-publish:
-    name: Finish Promotion
-    needs: [plan, promote, promote-sign]
-    if: >-
-      !cancelled() && !failure() && needs.promote.result == 'success' &&
-      (needs.promote-sign.result == 'success' || needs.promote.outputs.moved == '[]')
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    environment: ${{ needs.plan.outputs.signing }}
+    timeout-minutes: 30
+    environment: ${{ needs.plan.outputs.kind }}-promote
     permissions:
       contents: write
       id-token: write
     env:
-      MOVED: ${{ needs.promote.outputs.moved }}
-      SIGNED: ${{ needs.promote-sign.outputs.signatures }}
+      RING: stable
       GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - if: env.MOVED != '[]'
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-        with:
-          enable-cache: false
-      - if: env.MOVED != '[]'
-        uses: actions/download-artifact@v8.0.2
-        with:
-          name: promoted
-          path: promoted
-      - if: env.MOVED != '[]'
-        uses: aws-actions/configure-aws-credentials@v6.3.3
-        with:
-          role-to-assume: ${{ env.IMAGES_PUBLISH_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
-          aws-profile: images-publish
-      - if: env.MOVED != '[]'
-        run: |
-          set -euo pipefail
-          mapfile -t entries < <(jq -c '.[]' <<< "$MOVED")
-          for entry in "${entries[@]}"; do
-            image=$(jq -r .image <<< "$entry")
-            extension=$(jq -r '.extension // ""' <<< "$entry")
-            version=$(jq -r .version <<< "$entry")
-            subject=$(jq -r .subject <<< "$entry")
-            cache=$HOME/.cache/homelab/images/$image
-            verb=(image promote "$image" "$version")
-            if [ -n "$extension" ]; then verb=(image extension promote "$extension" "$version" --image "$image"); fi
-            rm -rf "$cache/signing" "$cache/keys"
-            mkdir -p "$cache"
-            cp -R "promoted/$subject/signing" "promoted/$subject/keys" "$cache/"
-            jq -e --arg subject "$subject" '.[$subject]' <<< "$SIGNED" > "$cache/signing/signatures-sums.json"
-            uv run homelab "${verb[@]}"
-          done
-      - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease=false
+    steps: *publishing

@@ -5,7 +5,6 @@ from pathlib import Path
 
 from ..bootstrap.shell import require, run, say
 from ..repo import Repo
-from . import signing as release
 
 CACHE = Path.home() / ".cache" / "homelab" / "images"
 # Every image's and the bake's artifacts, together, as BaseTrees=%O/bake_%a.tar expects
@@ -44,19 +43,14 @@ def run_in(mounts: dict[Path, str], *command: str, privileged: bool = False, use
 
 
 def mkosi(images: Path, *args: str, mounts: dict[Path, str] | None = None, detach: str | None = None,
-          devices: tuple[str, ...] = (), signing: Path | None = None) -> str:
+          devices: tuple[str, ...] = ()) -> str:
     """mkosi on a copy of images/, as root, so its tools tree, caches and output stay beside the cache, never
     in the checkout: mkosi replaces the tools tree it builds where it looks for one, in the project. Returns
-    the container's ID if detached. `signing` is a release's module and its config, whose server runs
-    beside the verb, the last argument."""
+    the container's ID if detached."""
     for path in (OUTPUT, CACHE / "mkosi", CACHE / "packages"):
         path.mkdir(parents=True, exist_ok=True)
     run_in({images: "/images:ro", CACHE: "/cache"}, "rsync", "--archive", "--delete", "--exclude", "/mkosi.tools", "--exclude", "/mkosi.tools.manifest",
            "/images/", "/cache/project/")
     command = ["mkosi", "-C", "/cache/project", "--output-directory", "/cache/output",
                "--cache-directory", "/cache/mkosi", "--package-cache-directory", "/cache/packages", *args]
-    if signing:
-        command = ["sh", "-c", release.SERVER, "sh", command[-1], *command[:-1]]
-    return run_in({CACHE: "/cache", **(mounts or {}), **(release.mounts(signing) if signing else {})},
-                  *command, privileged=True, detach=detach, devices=devices,
-                  env=release.env() if signing else None)
+    return run_in({CACHE: "/cache", **(mounts or {})}, *command, privileged=True, detach=detach, devices=devices)

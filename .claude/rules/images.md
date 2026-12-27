@@ -76,41 +76,42 @@ own `paths`, less what only extensions and roles read. `main` only bakes, since 
 tested, and a PR or a tag restores no caches but its own and `main`'s; a bot's PR runs once you approve its
 workflows. Each role's playbook is a job, since one VM can't hold them all: two serve port 80.
 
-**A family is released by a signed tag**, `image/<family>/<YYYY.MM.N>` on `main`, which `images.yml`
-checks first: it builds and tests every image of the family at that commit, all or none, and publishes them as
-one GitHub release with their package manifests and `SHA256SUMS`, every file it names carrying the workflow's
-build provenance (`actions/attest`; `docs/images.md` says how to check one), and the sums signed by the release
-key, a mutable family's included, so every release was approved. A request's subject is what it's for: an image,
-an extension over one (`<image>.<extension>`), either's stable (`<subject>.stable`), or `release`, the GitHub release's sums; each sign job signs exactly
-the plan's subjects, and a job's requests go up re-rooted under theirs, since a family's extensions share an image's
-cache. An image-based one is signed by the release key,
-`alias/images` in KMS, which only `images-release` may sign with: from `image-release`, or
-`extension-release` for an extension, once the broker tags it with the run's attempt, which its boundary
+**A family is released by a signed tag** on `main`, which `images.yml` checks first: `image/<family>/<YYYY.MM.N>` is
+every image of the family at that commit, and `extension/<family>/<YYYY.MM.N>` every extension over it whose locked
+version no extension release on GitHub has a file for, all or none. Both are the same jobs, the steps of
+`homelab image release`: each **subject** (an image, or `<image>.<extension>`) is built apart and signed, and
+what they finish is one directory with one `SHA256SUMS`, signed last. **That directory is the release**: GitHub holds
+it, each file with the workflow's build provenance (`actions/attest`; `docs/images.md` says how to check one), and
+publishing to a channel is copying it from there, so one signature covers both channels and a promotion signs nothing.
+What differs is only what's signed before the sums: `contents` (a verity's root hash, and an image's PCR policies and
+systemd-boot), then `uki` for an image, since its Secure Boot signature covers the PCR signatures in it. An extension has
+no UKI, and a mutable image is only in the sums, which are always signed, so every release was approved. `plan` says which
+(`signs`), and nothing after it asks what kind of release it is.
+
+The release key is `alias/images` in KMS, which only `images-release` may sign with, from `image-release` or
+`extension-release`, once the broker tags it with the run's attempt, which its boundary
 checks: the first signing job of an attempt asks it, mailing you a page whose statement your YubiKey signs
 (`docs/approvals.md`), and `homelab activate <run>` still does it by hand.
 Each signing job waits for it before it takes credentials, and `deactivate` removes the tags
-once they've all ended. **What signs only signs**: a build (`--sign release`) leaves `request-<n>.json`, the
-digests each signature covers; a sign job, inline bash in `images.yml`, checks it with `jq` and signs each by
-`aws kms sign --message-type DIGEST`; and `homelab image assemble` joins the answers with systemd's own tools
-from the tools tree, asking for the next round's, since each signature covers the last. The sums' signature is
-an OpenPGP packet `openpgp.py` writes around the digest. `--sign test` signs with a key made for the build. The key and role are in the Artifact Signing account (`platform/aws/signing`), the release tier, which only a
+once they've all ended. **What signs only signs**: a build asks by a request, `<subject>.json`, the
+digests each signature covers; a sign job, inline bash in `images.yml`, checks it's for exactly the plan's subjects, with
+`jq`, and signs each by `aws kms sign --message-type DIGEST`; and `join` puts the answers in with systemd's own tools
+from the tools tree, asking for an image's UKI once its contents' are in. The sums' signature is
+an OpenPGP packet `openpgp.py` writes around the digest, made only once every signature the run was given is in a file
+they name. `homelab image build` signs with a key made for the build. The key and role are in the Artifact Signing account (`platform/aws/signing`), the release tier, which only a
 person changes, as bootstrap: no one who administers Platform, and no run, can make themselves the signer; it only signs, and
-`images-publish` writes the update bucket, in Artifact Distribution (`platform/aws/images`), as the
-profile `publish` names, staged (`--stage`) to be signed and refused if the channel moved since. db trusts
+`images-publish` writes the update bucket, in Artifact Distribution (`platform/aws/images`). db trusts
 the key by `images/secure-boot/db.crt`, issued by KEK (`homelab image db`). A release's test boots only
 what it publishes: the A/B update and rejection checks run on a test-keyed build alone, so the key signs
-nothing that isn't published. Its release publishes its update files and its disk (a qcow2, or a card's raw image as
-`.raw.xz`) to the `canary` channel
-of the update bucket (`homelab image publish`), which a site's image library pins from `stable`,
-at `images.titmuss.au`: Network's CloudFront (`network/aws/images`), whose WAF admits every site's public aggregates from NetBox.
-**Promoting to `stable` is the release run's last job**, in `image-promote` or `extension-promote`: you
-approve its deployment once canary has served, and it writes stable by the sums `sign-sums` signed with canary's
-(subject `<subject>.stable`, kept 31 days as the artifact `stable-<subject>`), so a release takes one touch. Only where stable has moved
-since does `promote` stage it again and ask the broker, since those sums would drop what it gained. The key, role, bucket and update URL are `images.yml`'s constants, and a release ships the
-keyring its updates are checked by, `updates.pgp`. Each channel keeps five versions, its `SHA256SUMS`
-checked against the release key before anything's added. **An extension is released alike**, by
-`extension/<family>/<YYYY.MM.N>`, every extension over the family whose locked version no extension release
-on GitHub has an asset for (`<extension>-<version>-<image>.raw`), each at that version, tested on the family's
-newest release, into `<image>/extensions/<extension>/{canary,stable}/`; one approval releases the set, and one
-promotes it. **A release on GitHub is a pre-release while a channel holds it in canary**, a release once
-stable has it, and never Latest, which the repository's families and the broker would share.
+nothing that isn't published. An extension is tested on the family's newest release.
+
+**A family has a folder in the update bucket**, `<family>/{canary,stable}/`, holding every image of it, and each
+extension its own, `<family>/extensions/<extension>/{canary,stable}/`, since a machine takes each at its own version:
+`<image>_<version>.<what it is>`, `<extension>_<version>.<image>.raw`, and a machine's patterns take its own. A
+channel's `SHA256SUMS` is its newest release's as it was signed, naming files another folder has too, since sysupdate
+takes the newest version it matches. The files of the last five versions stay, for a site's image library, which pins one from
+`stable`. `images.titmuss.au` serves them: Network's CloudFront (`network/aws/images`), whose WAF admits every site's public aggregates from NetBox.
+**Promoting is the run's last job**, in `image-promote` or `extension-promote`: you approve its deployment once canary
+has served, and it publishes the same release to `stable`, passing over a channel that holds a newer one, so two may
+wait and be approved in either order. **A release on GitHub is a pre-release until then**, and never Latest, which the
+repository's families and the broker would share. The key, role, bucket and update URL are `images.yml`'s constants.

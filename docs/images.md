@@ -22,8 +22,8 @@ sums are signed by Platform's release key, which only a release can use, and whi
 
 **It updates from Platform's update service**, which admits the sites' public addresses alone: each
 release goes to a `canary` channel, and is promoted to `stable`, which a machine follows. A version's
-qcow2 is beside its update files, `<image>/<channel>/<image>_<version>.qcow2`, for a new machine to
-start from, until its channel keeps five newer.
+qcow2 is beside its update files, `<family>/<channel>/<image>_<version>.qcow2`, for a new machine to
+start from, until its channel has five newer.
 `systemd-sysupdate-update.timer` installs the newest of the image and of every component the machine
 has enabled, and `systemd-sysupdate-reboot.timer` reboots into whatever's new, the image or an extension,
 daily at 04:10 UTC; a machine is staggered by its channel, not its time. A machine
@@ -163,10 +163,10 @@ fixed, `/opt` and `/srv` included: data belongs in `/var/lib`, or on a disk of i
 
 Each family is released by a tag of this repo, `image/<family>/<YYYY.MM.N>`, every image of it at
 that version: `image/ymir/2026.12.4`, `image/debian-13/2026.12.0`. Its release holds each image and
-its package manifest, an image-based family's keyring (`updates.pgp`), and `SHA256SUMS`, which the
+its package manifest, what an image-based one updates from, and `SHA256SUMS`, which the
 release key signs (`SHA256SUMS.gpg`), so it was released by an approval, not only built. Every file
-the sums name carries build provenance from the workflow that built it. A release a channel takes is a
-pre-release until it's promoted to `stable`. Check the sums against the release key, each file was
+the sums name carries build provenance from the workflow that built it. A channel holds the same files under
+the same sums, and a release is a pre-release until it's promoted to `stable`. Check the sums against the release key, each file was
 built by [`images.yml`](../.github/workflows/images.yml) at that tag, and the files against the sums:
 
 ```
@@ -181,8 +181,7 @@ done
 ```
 
 `updates.pgp` is the release key, `69EB345BA409151E3829D2C96AD7462C31CF8C29`
-([its README](../images/secure-boot/README.md)): check it against your clone, not the copy a
-release ships. An older release, tagged by image (`image/<image>/<version>`, or
+([its README](../images/secure-boot/README.md)). An older release, tagged by image (`image/<image>/<version>`, or
 `extension/<extension>/<version>`), has no `SHA256SUMS.gpg`, and an older one still has
 `SHA256SUMS.sigstore.json` beside its sums instead: check that with `cosign verify-blob`, the same
 workflow at the same tag its identity.

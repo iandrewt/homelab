@@ -84,18 +84,7 @@ def register(verbs) -> None:
     )
     build.add_argument("image", help="an image in images/images.toml, e.g. debian-13-amd64-vm")
     build.add_argument("--version", default="dev", help="what its release file names it (default: dev)")
-    add_sign(build)
     build.set_defaults(run=_build)
-
-    joined = verbs.add_parser(
-        "assemble", help="join a round of an image-based release's signatures",
-        description="Joins the signatures the release key answered the build's last request with, "
-        f"{builder.CACHE}/<image>/signing/signatures-<round>.json, and asks for the next round's in "
-        "request-<round>.json; once it's whole, lays out its disk and update files, as a build with its own key "
-        "does, their sums unsigned.",
-    )
-    joined.add_argument("image", help="an image-based image in images/images.toml, e.g. ymir-amd64-vm")
-    joined.set_defaults(run=_assemble)
 
     bake = verbs.add_parser(
         "bake", help="bake the distribution for an architecture",
@@ -110,64 +99,46 @@ def register(verbs) -> None:
 
 def _build(args) -> int:
     images = builder.ensure()
-    image = catalog.load(images, args.image)
+    build(images, catalog.load(images, args.image), args.version, "test")
+    return 0
+
+
+def build(images: Path, image: Image, version: str, sign: str) -> None:
+    """The image over its bake. An image-based one is signed by its own key, or asks for the release key's
+    signatures, and isn't whole until they're joined."""
     bake(images, image.architecture)
     out = builder.CACHE / image.name
     out.mkdir(parents=True, exist_ok=True)
     if image.image_based:
-        signing.keys(images, out, args.sign)
-        signed(images, image, out, args.version, args.sign)
+        signing.keys(images, out, sign)
+        signed(images, image, out, version, sign)
     else:
         say(f"building {image.name} over its bake")
-        _release(images.parent, image, out, args.version)
-        _clear(f"{image.name}_{args.version}")
-        builder.mkosi(images, *image.args, "--image-version", args.version, "--extra-tree", "/out/release:/",
+        _release(images.parent, image, out, version)
+        _clear(f"{image.name}_{version}")
+        builder.mkosi(images, *image.args, "--image-version", version, "--extra-tree", "/out/release:/",
                       *snapshot.sandbox(image.snapshot, image.sandbox_trees, out), "build", mounts={out: "/out"})
-    _collect(image, out, args.version)
+    collect(image, out, version)
     say(f"built {out / f'{image.name}.{image.format}'}")
-    return 0
-
-
-def _assemble(args) -> int:
-    images = builder.ensure()
-    image = catalog.load(images, args.image)
-    out = builder.CACHE / image.name
-    if version := assemble.assemble(images, image, out):
-        _collect(image, out, version)
-        say(f"assembled {out / f'{image.name}.{image.format}'}")
-    return 0
-
-
-def add_sign(parser) -> None:
-    parser.add_argument("--sign", choices=("test", "release"), default="test",
-                        help="what an image-based image is signed by: the build's own key, here (default), or the "
-                        "release key, which `homelab image assemble` asks for, round by round")
 
 
 def signed(images: Path, image: Image, out: Path, version: str, sign: str, into: str = "updates") -> None:
     """The image-based image at a version, signed whole by the build's own key, its update files in `into`;
-    or by the release key, whose first round it asks for."""
+    or by the release key, which it asks."""
     lay_out(images, image, out, version)
     assemble.prepare(images, image, out, version)
     if sign == "test":
-        for number in (1, 2):
-            signing.sign_locally(out, number)
+        for what in (assemble.CONTENTS, assemble.UKI):
+            signing.sign_locally(out, what)
             assemble.assemble(images, image, out, into)
-        sign_sums(out, out / into)
+        signing.sign_sums(out, out / into)
 
 
 def channel(out: Path, into: str, *sources: str) -> None:
     """Versions' update files together, in out, as a channel holds them, their sums signed by the build's key."""
     builder.run_in({out: "/out"}, "sh", "-c", CHANNEL, "sh", f"/out/{into}", *(f"/out/{s}" for s in sources),
                    env={"OWNER": signing.USER})
-    sign_sums(out, out / into)
-
-
-def sign_sums(out: Path, directory: Path) -> None:
-    """A directory's sums, signed by the build's own key."""
-    signing.request(out, "sums", {}, (directory / "SHA256SUMS").read_bytes())
-    signing.sign_locally(out, "sums")
-    (directory / "SHA256SUMS.gpg").write_bytes(signing.sums_signature(out, "sums"))
+    signing.sign_sums(out, out / into)
 
 
 def _bake_verb(args) -> int:
@@ -279,7 +250,7 @@ def lay_out(images: Path, image: Image, out: Path, version: str) -> None:
                   "--extra-tree", "/out/release:/", *keys, "build", mounts={out: "/out"})
 
 
-def _collect(image: Image, out: Path, version: str) -> None:
+def collect(image: Image, out: Path, version: str) -> None:
     """The image's artifacts under its own name, where a test, a derivation and a release look."""
     built = f"{image.name}_{version}"
     for suffix in (image.format, "packages"):
