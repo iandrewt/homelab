@@ -1,4 +1,4 @@
-# A private bucket served at a name of ours, on CloudFront's Free plan: an account may have three. The bucket may be another
+# Private buckets served at a name of ours, on CloudFront's Free plan: an account may have three. A bucket may be another
 # account's, whose policy lets the distribution read it; one encrypted with a KMS key needs the key's to as well
 
 terraform {
@@ -24,6 +24,7 @@ resource "aws_acm_certificate" "this" {
 
   domain_name       = var.domain
   validation_method = "DNS"
+  key_algorithm     = "EC_secp384r1"
 
   lifecycle {
     create_before_destroy = true
@@ -86,14 +87,17 @@ resource "aws_cloudfront_distribution" "this" {
   http_version    = "http2and3"
   web_acl_id      = aws_wafv2_web_acl.this.arn
 
-  origin {
-    origin_id                = "bucket"
-    domain_name              = var.bucket_domain_name
-    origin_access_control_id = aws_cloudfront_origin_access_control.this.id
+  dynamic "origin" {
+    for_each = toset([for b in concat([var.bucket_domain_name], var.paths[*].bucket_domain_name) : b if b != null])
+    content {
+      origin_id                = origin.value
+      domain_name              = origin.value
+      origin_access_control_id = aws_cloudfront_origin_access_control.this.id
+    }
   }
 
   default_cache_behavior {
-    target_origin_id       = "bucket"
+    target_origin_id       = var.bucket_domain_name
     viewer_protocol_policy = "https-only"
     allowed_methods        = ["GET", "HEAD"]
     cached_methods         = ["GET", "HEAD"]
@@ -101,14 +105,14 @@ resource "aws_cloudfront_distribution" "this" {
   }
 
   dynamic "ordered_cache_behavior" {
-    for_each = var.uncached_paths
+    for_each = var.paths
     content {
-      path_pattern           = ordered_cache_behavior.value
-      target_origin_id       = "bucket"
+      path_pattern           = ordered_cache_behavior.value.pattern
+      target_origin_id       = coalesce(ordered_cache_behavior.value.bucket_domain_name, var.bucket_domain_name)
       viewer_protocol_policy = "https-only"
       allowed_methods        = ["GET", "HEAD"]
       cached_methods         = ["GET", "HEAD"]
-      cache_policy_id        = data.aws_cloudfront_cache_policy.disabled.id
+      cache_policy_id        = ordered_cache_behavior.value.cached ? data.aws_cloudfront_cache_policy.optimized.id : data.aws_cloudfront_cache_policy.disabled.id
     }
   }
 
@@ -121,8 +125,11 @@ resource "aws_cloudfront_distribution" "this" {
   viewer_certificate {
     acm_certificate_arn      = aws_acm_certificate_validation.this.certificate_arn
     ssl_support_method       = "sni-only"
-    minimum_protocol_version = "TLSv1.2_2021"
+    minimum_protocol_version = var.tls_policy
   }
+
+  # What the console lists it by
+  tags = { Name = var.name }
 }
 
 # The plan requires one

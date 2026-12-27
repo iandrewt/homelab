@@ -1,5 +1,5 @@
 variable "name" {
-  description = "What its web ACL and origin access control are named."
+  description = "What the distribution, its web ACL and its origin access control are named."
   type        = string
 }
 
@@ -19,7 +19,7 @@ variable "zone_id" {
 }
 
 variable "bucket_domain_name" {
-  description = "The bucket's regional domain name."
+  description = "The regional domain name of the bucket behind every path that names no other."
   type        = string
 }
 
@@ -29,8 +29,18 @@ variable "ip_sets" {
   default     = null
 }
 
-variable "uncached_paths" {
-  description = "Paths that change in place, which CloudFront asks the bucket for every time: at most four on the Free plan."
-  type        = list(string)
-  default     = []
+variable "paths" {
+  description = "Paths served another way, the first match winning: from a bucket of their own, or asked for every time since they change in place. At most four on the Free plan."
+  type = list(object({
+    pattern            = string
+    bucket_domain_name = optional(string)
+    cached             = optional(bool, true)
+  }))
+  default = []
+}
+
+variable "tls_policy" {
+  description = "CloudFront's security policy: the oldest TLS a client may speak, and its ciphers."
+  type        = string
+  default     = "TLSv1.3_2025"
 }
