@@ -1,11 +1,19 @@
 ---
-# Each at its exact version, by hand: Galaxy never replaces a published one, and Dependabot reads none
+# From GitHub, since Galaxy's outages stopped every check here, each at its commit, by hand: Dependabot reads none
 collections:
-  - name: community.general
-    version: 14.1.0
-  - name: ansible.posix
-    version: 2.2.2
-  - name: community.crypto
-    version: 3.6.0
-  - name: netbox.netbox
-    version: 3.24.0
+  - name: https://github.com/ansible-collections/community.general
+    type: git
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd  # 14.1.0
+  - name: https://github.com/ansible-collections/ansible.posix
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # 2.2.2
+  - name: https://github.com/ansible-collections/community.crypto
+    type: git
+    version: 5ef61780c071f43dd84786089b25138643b10bcd  # 3.6.0
+  - name: https://github.com/netbox-community/ansible_modules
+    type: git
+    version: 8b58fa01f5871c64708c6ceb11a0b22f8f08b85f  # 3.24.0
+  # What community.general depends on, or ansible-galaxy asks Galaxy for it
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f  # 1.1.5

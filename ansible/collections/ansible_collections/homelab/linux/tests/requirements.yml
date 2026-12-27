@@ -1,6 +1,12 @@
 ---
 collections:
-  - name: community.docker
-    version: 5.4.1
-  - name: ansible.posix
-    version: 2.2.2
+  - name: https://github.com/ansible-collections/community.docker
+    type: git
+    version: 0d98c821a838b721716fb5de47096df11a92534c  # 5.4.1
+  - name: https://github.com/ansible-collections/ansible.posix
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c  # 2.2.2
+  # What community.docker depends on, or ansible-galaxy asks Galaxy for it
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f  # 1.1.5

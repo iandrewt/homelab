@@ -106,7 +106,6 @@ task runs, so a run asks the desktop app once (`OP_ACCOUNT=<name>`):
 
 ```
 uv run ansible-galaxy collection install -r ansible/requirements.yml
-uv run ansible-galaxy role install -p ansible/roles -r ansible/requirements.yml
 uv run ansible-galaxy role install -p ansible/roles -r ansible/collections/ansible_collections/homelab/debian/requirements.yml
 cd ansible/network && uv run ansible-playbook site.yml --limit <hostname>
 cd ansible/network && uv run ansible-playbook site.yml --limit <hostname> --skip-tags cis   # routine runs
