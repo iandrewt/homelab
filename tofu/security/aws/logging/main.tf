@@ -216,5 +216,39 @@ resource "aws_cloudtrail" "organisation" {
   cloud_watch_logs_group_arn = "${aws_cloudwatch_log_group.trail.arn}:*"
   cloud_watch_logs_role_arn  = aws_iam_role.trail_logs.arn
 
+  advanced_event_selector {
+    name = "Management events"
+
+    field_selector {
+      field  = "eventCategory"
+      equals = ["Management"]
+    }
+  }
+
+  # Whoever writes an issuer's documents can be any of its identities, and can delete the versions that would show it
+  advanced_event_selector {
+    name = "Writes to OIDC issuers"
+
+    field_selector {
+      field  = "eventCategory"
+      equals = ["Data"]
+    }
+
+    field_selector {
+      field  = "resources.type"
+      equals = ["AWS::S3::Object"]
+    }
+
+    field_selector {
+      field       = "resources.ARN"
+      starts_with = ["arn:aws:s3:::oidc-"]
+    }
+
+    field_selector {
+      field  = "readOnly"
+      equals = ["false"]
+    }
+  }
+
   depends_on = [aws_s3_bucket_policy.trail, aws_s3_bucket_object_lock_configuration.trail, aws_iam_role_policy.trail_logs]
 }
