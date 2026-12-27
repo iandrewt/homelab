@@ -71,6 +71,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "updates" {
   depends_on = [aws_s3_bucket_versioning.updates]
 }
 
+# Today's, which images up to the first at images.titmuss.au read, and network/aws/images's
+locals {
+  distributions = [aws_cloudfront_distribution.updates.arn, "arn:aws:cloudfront::${module.accounts.ids["network"]}:distribution/*"]
+}
+
 resource "aws_s3_bucket_policy" "updates" {
   bucket = aws_s3_bucket.updates.id
 
@@ -83,7 +88,7 @@ resource "aws_s3_bucket_policy" "updates" {
         Principal = { Service = "cloudfront.amazonaws.com" }
         Action    = "s3:GetObject"
         Resource  = "${aws_s3_bucket.updates.arn}/*"
-        Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.updates.arn } }
+        Condition = { ArnLike = { "AWS:SourceArn" = local.distributions } }
       },
       # systemd-pull tries each signature's name in turn, and only a 404 moves it on to the next
       {
@@ -92,7 +97,7 @@ resource "aws_s3_bucket_policy" "updates" {
         Principal = { Service = "cloudfront.amazonaws.com" }
         Action    = "s3:ListBucket"
         Resource  = aws_s3_bucket.updates.arn
-        Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.updates.arn } }
+        Condition = { ArnLike = { "AWS:SourceArn" = local.distributions } }
       },
     ]
   })

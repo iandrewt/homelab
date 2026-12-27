@@ -50,6 +50,12 @@ terraform {
 }
 
 provider "aws" {
+  alias   = "management"
+  region  = "ap-southeast-2"
+  profile = "homelab-management-plan"
+}
+
+provider "aws" {
   region  = "ap-southeast-2"
   profile = terraform.applying ? "homelab-artifact-distribution-apply" : "homelab-artifact-distribution-plan"
 
