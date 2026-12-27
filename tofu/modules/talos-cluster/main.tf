@@ -158,6 +158,13 @@ locals {
         kind          = "KubeAPIServerConfig"
         certExtraSANs = [for f in local.family_order : var.api.addresses[f]]
       },
+      # Tokens issued before it had an issuer of its own name the API's address
+      {
+        apiVersion = "v1alpha1"
+        kind       = "KubeServiceAccountConfig"
+        issuer     = { issuerURL = var.service_account_issuer }
+        accepted   = { issuers = [var.api.endpoint], audiences = [var.service_account_issuer, var.api.endpoint] }
+      },
       {
         apiVersion = "v1alpha1"
         kind       = "KubeAuthenticationConfig"

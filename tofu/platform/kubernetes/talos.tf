@@ -44,6 +44,8 @@ module "talos" {
     ]
   }
 
+  service_account_issuer = local.issuer
+
   oidc = {
     issuer    = "https://login.microsoftonline.com/${data.azuread_client_config.this.tenant_id}/v2.0"
     client_id = data.azuread_application.this.client_id

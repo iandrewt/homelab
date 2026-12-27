@@ -38,6 +38,14 @@ terraform {
       source  = "hashicorp/external"
       version = "~> 2.3"
     }
+    restful = {
+      source  = "magodo/restful"
+      version = "~> 0.26"
+    }
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.66"
+    }
   }
 
   # A workspace per cluster

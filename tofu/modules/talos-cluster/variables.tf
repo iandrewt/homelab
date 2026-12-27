@@ -71,6 +71,11 @@ variable "bgp" {
   description = "The cluster's ASN, the node-internal ones, and every block the cluster may advertise."
 }
 
+variable "service_account_issuer" {
+  type        = string
+  description = "The URL its service account tokens name as their issuer, where whoever checks them finds its keys."
+}
+
 variable "oidc" {
   type = object({
     issuer    = string

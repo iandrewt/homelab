@@ -25,6 +25,11 @@ flux-operator-bootstrap's Job, from the files Flux reads - never `helm_release`.
 Talos's: an inline manifest rendered by `helm_template`, since `talos_cluster`'s health checks
 wait on the kubelet certificates it approves.
 
+**A cluster's service account tokens are AWS's to check**, at `https://oidc.titmuss.au/kubernetes/<name>`: its layer reads the
+public keys from the API and publishes them (`issuer.tf`, as `cluster-keys` in the `Kubernetes` account), and a destroy
+takes them away. Network serves them (`network/aws/oidc`). Which accounts trust a cluster is each account's, in its
+catalogue file.
+
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:
 
