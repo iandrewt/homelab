@@ -9,6 +9,10 @@ module "regions" {
   source = "../../../modules/regions"
 }
 
+module "issuers" {
+  source = "../../../modules/issuers"
+}
+
 module "runbook" {
   source = "../../../modules/runbook"
 }

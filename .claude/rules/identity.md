@@ -58,9 +58,14 @@ admits no person but as `SecurityAudit`, the account's `TofuPlan` or `Activate`,
 and which Identity Center's Administrator, Sandbox's alone, never reaches; Infrastructure holds Network and Identity; `Workloads/Prod` holds a team's workload
 accounts (Artifact Distribution, Kubernetes). **An identity provider is the organisation's**:
 `Identity`'s `ProvidersAreTheOrgs` lets only an activated run, or bootstrap for a new
-account's first, make or change one, of an approved issuer (GitHub's), and `OnlyIAMFederation`
+account's first, make or change one, of an approved issuer (GitHub's, or a cluster's under
+`oidc.titmuss.au/kubernetes/`), and `OnlyIAMFederation`
 refuses every other way in - SAML, a Cognito identity pool, Roles Anywhere until the private CA,
-an Identity Center account instance; a role's trust in one is its own. **The seed (`security/aws/seed`) is what CI can't create**, applied
+an Identity Center account instance; a role's trust in one is its own. **An account trusts the clusters its catalogue
+file lists** (`clusters`): `baseline` makes each one's provider there, and a role's own trust says which service accounts.
+The `Federation` RCPs say only which issuers may be used where: GitHub's and our clusters' in the organisation, GitHub's
+alone in Security and Deployments. A provider outlives its
+cluster, since AWS reads the keys from the issuer, so only a new name needs an activation. **The seed (`security/aws/seed`) is what CI can't create**, applied
 from a laptop alone: management's GitHub OIDC provider; management's `TofuPlan` and `OrgTofuApply`, the latter under
 a boundary that leaves out IAM, Identity Center, EventBridge, SNS, every member, and anything that would
 outlast its run (`NothingStanding`): inviting an account, or which services act across the

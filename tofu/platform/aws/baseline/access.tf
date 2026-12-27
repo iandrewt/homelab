@@ -19,6 +19,23 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+module "issuers" {
+  source = "../../../modules/issuers"
+}
+
+# Outlives its cluster: AWS reads the keys from the issuer, so rebuilding one changes nothing here
+resource "aws_iam_openid_connect_provider" "cluster" {
+  for_each = merge([
+    for slug, account in local.catalogue : {
+      for cluster in try(account.clusters, []) : "${slug}/${cluster}" => { account = slug, cluster = cluster }
+    }
+  ]...)
+  provider = aws.account[each.value.account]
+
+  url            = "https://${module.issuers.kubernetes}/${each.value.cluster}"
+  client_id_list = ["sts.amazonaws.com"]
+}
+
 module "account_access" {
   source = "../../../modules/account-access"
 

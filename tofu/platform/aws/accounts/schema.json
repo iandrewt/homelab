@@ -31,6 +31,12 @@
         "release",
         "team"
       ]
+    },
+    "clusters": {
+      "description": "The Kubernetes clusters whose pods may take roles here, by name: `baseline` makes each one's identity provider, and a role's trust says which service accounts.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
     }
   }
 }

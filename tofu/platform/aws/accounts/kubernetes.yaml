@@ -3,3 +3,4 @@ name: Kubernetes
 organizational_unit: Workloads/Prod
 owner: platform
 tier: team
+clusters: [au1-k8s-shared]

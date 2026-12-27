@@ -83,11 +83,32 @@ module "github" {
   source = "../../../modules/github"
 }
 
-# Each approved issuer's outer limit, inside which a role's trust is its own: GitHub's tokens
+locals {
+  # By OU, or the organisation's where one isn't named. Whether an account has a provider at all is baseline's
+  usable_issuers = {
+    organisation = local.identity_provider_issuers
+    Deployments  = [local.github_issuer]
+    Security     = [local.github_issuer]
+  }
+
+  only_issuers = {
+    for where, issuers in local.usable_issuers : where => {
+      Sid       = "OnlyTheseProviders"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Resource  = "*"
+      Condition = {
+        Null          = { "aws:FederatedProvider" = "false" }
+        StringNotLike = { "aws:FederatedProvider" = [for issuer in issuers : "arn:aws:iam::*:oidc-provider/${issuer}"] }
+      }
+    }
+  }
+}
+
+# Which issuers' tokens may take a role, and each one's outer limit, inside which a role's trust is its own: GitHub's
 # federate only from this repository's own workflows, at main or a tag, which only you push, or at a
-# pull request's merge ref to read. A subject's environment proves nothing: naming one makes it. A
-# token without the claims is another issuer's, which the Identity SCP limits; a cluster's will pin
-# its subjects to its team's accounts
+# pull request's merge ref to read. A subject's environment proves nothing: naming one makes it
 resource "aws_organizations_policy" "federation" {
   name = "Federation"
   type = "RESOURCE_CONTROL_POLICY"
@@ -95,6 +116,7 @@ resource "aws_organizations_policy" "federation" {
   content = jsonencode({
     Version = "2012-10-17"
     Statement = [
+      local.only_issuers.organisation,
       {
         Sid       = "OnlyThisRepository"
         Effect    = "Deny"
@@ -132,6 +154,21 @@ resource "aws_organizations_policy" "federation" {
       },
     ]
   })
+}
+
+resource "aws_organizations_policy" "ou_federation" {
+  for_each = { for ou, statement in local.only_issuers : ou => statement if ou != "organisation" }
+
+  name    = "Federation - ${each.key}"
+  type    = "RESOURCE_CONTROL_POLICY"
+  content = jsonencode({ Version = "2012-10-17", Statement = [each.value] })
+}
+
+resource "aws_organizations_policy_attachment" "ou_federation" {
+  for_each = aws_organizations_policy.ou_federation
+
+  policy_id = each.value.id
+  target_id = local.ou_ids[each.key]
 }
 
 # Nothing of the organisation's reaches into the lab but management, through bootstrap

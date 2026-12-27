@@ -94,7 +94,8 @@ locals {
 
 locals {
   # Every identity provider's issuer, as IAM's issuer keys give it: OIDC's host and path
-  identity_provider_issuers = ["token.actions.githubusercontent.com"]
+  github_issuer             = "token.actions.githubusercontent.com"
+  identity_provider_issuers = [local.github_issuer, "${module.issuers.kubernetes}/*"]
 
   identity_provider_actions = [
     "iam:CreateOpenIDConnectProvider",
@@ -417,8 +418,8 @@ resource "aws_organizations_policy" "identity" {
         Action   = ["iam:CreateOpenIDConnectProvider", "iam:UpdateSAMLProvider"]
         Resource = "*"
         Condition = {
-          Null                          = { "iam:RequestIdentityProviderIssuers" = "false" }
-          "ForAnyValue:StringNotEquals" = { "iam:RequestIdentityProviderIssuers" = local.identity_provider_issuers }
+          Null                        = { "iam:RequestIdentityProviderIssuers" = "false" }
+          "ForAnyValue:StringNotLike" = { "iam:RequestIdentityProviderIssuers" = local.identity_provider_issuers }
         }
       },
       {
@@ -440,9 +441,9 @@ resource "aws_organizations_policy" "identity" {
         Action   = local.identity_provider_actions
         Resource = "*"
         Condition = {
-          Bool                          = { "iam:EnableIdentityPropagation" = "true" }
-          Null                          = { "iam:ResourceIdentityProviderIssuers" = "false" }
-          "ForAnyValue:StringNotEquals" = { "iam:ResourceIdentityProviderIssuers" = local.identity_provider_issuers }
+          Bool                        = { "iam:EnableIdentityPropagation" = "true" }
+          Null                        = { "iam:ResourceIdentityProviderIssuers" = "false" }
+          "ForAnyValue:StringNotLike" = { "iam:ResourceIdentityProviderIssuers" = local.identity_provider_issuers }
         }
       },
       {
