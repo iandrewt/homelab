@@ -114,11 +114,13 @@ module "fleet" {
     apps_zone              = local.apps_zone
     dns_primary            = local.cluster.dns_primary
     proxmox_ccm_hash       = local.proxmox_ccm_hash
+    proxmox_csi_version    = tostring(local.proxmox_csi_version)
+    proxmox_hosts          = jsonencode([for cell in local.proxmox : { matchName = split(":", split("/", cell.endpoint)[2])[0] }])
     secrets_account        = data.aws_caller_identity.kubernetes.account_id
     private_ca_roots       = base64encode(local.roots)
   })
 
-  depends_on = [module.talos, kubernetes_secret_v1.proxmox_ccm]
+  depends_on = [module.talos, kubernetes_secret_v1.proxmox_ccm, aws_ssm_parameter.proxmox_csi]
 }
 
 output "fleet" {

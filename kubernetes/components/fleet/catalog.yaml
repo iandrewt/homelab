@@ -39,3 +39,6 @@ spec:
         dependsOn: [cilium, cert-manager]
       issuers:
         dependsOn: [cert-manager, external-secrets, private-ca]
+      # Proxmox CCM labels each node with the cell and host its volumes are on
+      proxmox-csi:
+        dependsOn: [pools, proxmox-ccm, external-secrets]

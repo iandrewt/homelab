@@ -123,6 +123,7 @@
                 "minimum": 1024
               },
               "disk_gb": {
+                "description": "As a node is made: a change resizes none that exists.",
                 "type": "integer",
                 "minimum": 8
               },

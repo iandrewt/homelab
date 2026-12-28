@@ -32,3 +32,44 @@ resource "aws_ssm_parameter" "dns_update_key" {
   # Raised as network/update-keys rolls it
   value_wo_version = 1
 }
+
+# admin/access's, a token per cell
+ephemeral "onepassword_item" "proxmox_csi" {
+  for_each = local.volume_cells
+
+  vault = data.onepassword_vault.team.uuid
+  title = "Proxmox API Token - ${each.key} tenant-${local.team}-${local.name}-csi"
+}
+
+locals {
+  volume_cells = { for pve, cell in local.proxmox : pve => cell if can(local.cluster.proxmox_integrations.csi) }
+
+  # Raised as admin/access rolls a token, or what's below changes. The component's Secret is named
+  # by it, so the driver starts again with the new one
+  proxmox_csi_version = 1
+}
+
+resource "aws_ssm_parameter" "proxmox_csi" {
+  provider = aws.secrets
+  count    = length(local.volume_cells) > 0 ? 1 : 0
+
+  name        = "/${local.name}/platform/proxmox-csi"
+  description = "Makes and attaches the cluster's volumes"
+  type        = "SecureString"
+  key_id      = "alias/cluster-secrets"
+  value_wo = yamlencode({
+    # The VM that owns the volumes, never made, so rebuilding a node leaves them. The driver's
+    # documentation spells this controllerVMID, which it ignores
+    features = { controllerVmID = 9000 + local.cluster.number }
+    clusters = [
+      for pve, cell in local.volume_cells : {
+        url          = "${trimsuffix(cell.endpoint, "/")}/api2/json"
+        ca_file      = "/etc/private-ca/roots.pem"
+        token_id     = split("=", ephemeral.onepassword_item.proxmox_csi[pve].password)[0]
+        token_secret = split("=", ephemeral.onepassword_item.proxmox_csi[pve].password)[1]
+        region       = pve
+      }
+    ]
+  })
+  value_wo_version = local.proxmox_csi_version
+}

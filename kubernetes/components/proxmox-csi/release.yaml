@@ -1,0 +1,153 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: proxmox-csi
+  labels:
+    homelab.io/team: platform
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: proxmox-csi-plugin
+  namespace: proxmox-csi
+spec:
+  interval: 1h
+  url: oci://ghcr.io/sergelogvinov/charts/proxmox-csi-plugin
+  ref:
+    tag: 0.5.19
+    digest: sha256:a447bbaaa1d21e272daec75d23d79e13430e1ebbb1ff66f265ea2f2868a5a755
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: proxmox-csi-plugin
+  namespace: proxmox-csi
+spec:
+  interval: 1h
+  releaseName: proxmox-csi-plugin
+  chartRef:
+    kind: OCIRepository
+    name: proxmox-csi-plugin
+  values:
+    existingConfigSecret: proxmox-${proxmox_csi_version}
+    logVerbosityLevel: 2
+
+    # Kubernetes lets nobody change a class's parameters, so a different one takes a new name
+    storageClass:
+      # Two disks hold every block. A volume outlives its claim, until it's deleted by hand
+      - name: mirrored
+        annotations:
+          storageclass.kubernetes.io/is-default-class: "true"
+        storage: tank-${cluster_name}
+        reclaimPolicy: Retain
+        cache: none
+        ssd: true
+        extraParameters: &parameters
+          backup: "false"
+          discard: "on"
+      # One disk, so for what can be made again
+      - name: fast
+        storage: nvme-${cluster_name}
+        reclaimPolicy: Delete
+        cache: none
+        ssd: true
+        extraParameters: *parameters
+
+    # It can delete every volume the cluster has, so it runs where no tenant's pods do
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+
+    controller:
+      # The pool Proxmox's API admits
+      podAnnotations:
+        ipam.cilium.io/ip-pool: storage
+      plugin:
+        resources: &resources
+          requests: { cpu: 10m, memory: 32Mi }
+      attacher:
+        resources: *resources
+      provisioner:
+        resources: *resources
+      resizer:
+        resources: *resources
+
+    node:
+      plugin:
+        resources: *resources
+      # Platform's own pods have volumes on the control planes
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+      # Metal has no Proxmox to attach a disk
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - { key: topology.proxmox.sinextra.dev/region, operator: Exists }
+
+    extraVolumes:
+      - name: private-ca
+        configMap:
+          name: private-ca
+    extraVolumeMounts:
+      - { name: private-ca, mountPath: /etc/private-ca, readOnly: true }
+  # The chart can't mount the token by hand
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: controller
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false
+                    volumes:
+                      - name: token
+                        projected:
+                          sources:
+                            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+                            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+                            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+                    containers:
+                      - name: proxmox-csi-plugin-controller
+                        volumeMounts: &mounts
+                          - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+                      - name: csi-attacher
+                        volumeMounts: *mounts
+                      - name: csi-provisioner
+                        volumeMounts: *mounts
+                      - name: csi-resizer
+                        volumeMounts: *mounts
+          - target:
+              kind: DaemonSet
+            patch: |
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: node
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false
+                    volumes:
+                      - name: token
+                        projected:
+                          sources:
+                            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+                            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+                            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+                    containers:
+                      - name: proxmox-csi-plugin-node
+                        volumeMounts:
+                          - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }

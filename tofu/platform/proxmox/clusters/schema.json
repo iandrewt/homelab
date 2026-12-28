@@ -201,6 +201,15 @@
             "description": "zfspool only.",
             "type": "boolean"
           },
+          "kubernetes": {
+            "description": "zfspool only: the Kubernetes clusters with volumes here, each with a storage, `<id>-<cluster>`, on `<pool>/<cluster>`.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
           "tenants": {
             "description": "A storage per tenant, `<id>-<tenant>`, instead of one: zfspool on `<pool>/<tenant>`, nfs on `<export>/<tenant>`.",
             "type": "boolean"

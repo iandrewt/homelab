@@ -36,16 +36,20 @@ storages:
     tenants: true
     content: [backup]
 
-  # A storage per tenant, on tank/<tenant>: Ansible makes the dataset and sets its quota
+  # A storage per tenant, and per Kubernetes cluster for its volumes, on tank/<either>: Ansible
+  # makes the dataset and sets its quota
   tank:
     type: zfspool
     pool: tank
     tenants: true
+    kubernetes: [au1-k8s-shared]
     content: [images, rootdir]
 
+  # One disk, so only for what can be lost
   nvme:
     type: zfspool
     pool: nvme
+    kubernetes: [au1-k8s-shared]
     content: [images]
 
 guest_defaults:

@@ -48,9 +48,15 @@ nodes:
 tenants: {}
 
 secrets:
-  platform: [cert-manager]
+  platform: [cert-manager, proxmox-csi]
 
 proxmox_integrations:
   ccm:
     comment: "proxmox-cloud-controller-manager: finds each node's VM, for its provider ID and topology."
     pool: [VM.Audit]
+  csi:
+    comment: "proxmox-csi-plugin: makes the cluster's volumes, and attaches each to the node that uses it."
+    pool: [VM.Audit, VM.Config.Disk]
+    storages:
+      tank-au1-k8s-shared: [Datastore.Allocate, Datastore.AllocateSpace, Datastore.Audit]
+      nvme-au1-k8s-shared: [Datastore.Allocate, Datastore.AllocateSpace, Datastore.Audit]

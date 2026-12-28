@@ -116,6 +116,11 @@ resource "proxmox_virtual_environment_vm" "this" {
   operating_system {
     type = "l26"
   }
+
+  # A cluster attaches its volumes as disks, and an update would detach every one not named here
+  lifecycle {
+    ignore_changes = [disk]
+  }
 }
 
 # Against what the guest sends, not what reaches it: what it admits is its own firewall's

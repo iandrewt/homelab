@@ -39,7 +39,8 @@ variable "disk_datastore_id" {
 }
 
 variable "disk_size_gb" {
-  type = number
+  description = "As the VM is made: a change resizes none that exists."
+  type        = number
 }
 
 variable "vnets" {

@@ -107,6 +107,12 @@ a pod needing the Proxmox API gets a pod pool of its own, on a NetBox prefix the
 admits. Proxmox picks VMIDs and MACs; a node is reached at the EUI-64 of the MAC in its VM's
 config. IPv6 comes first wherever Kubernetes orders families.
 
+**A cluster's volumes are disks on its Proxmox cells**, made and attached by `proxmox-csi`. Each split storage the cell's file
+gives the cluster (`kubernetes`) is a dataset of its own with a quota, since the driver's token can delete anything on a
+storage it may use. `mirrored`, the default, keeps a volume until it's deleted by hand; `fast` is one disk, for what can be made
+again. A volume belongs to VM `9000 + number`, which is never made, so rebuilding a node leaves it; `talos-vm` ignores its
+disks for the same reason, so `disk_gb` sizes only a new node. No volume is in a VM's backup or snapshotted: a database backs itself up.
+
 **Pods are addressed like EKS prefix delegation**: Cilium's multi-pool IPAM hands nodes `/28`s
 and `/80`s from shared pools as their pods need them, and BGP advertises the chunks. A pool is a
 NetBox sub-pool of the cluster's block (`pods-default`, `pods-storage`), or a block of its own

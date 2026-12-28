@@ -276,8 +276,8 @@ updated, loaded with their files.
 **On a Proxmox node, Ansible owns the host OS and tofu owns Proxmox's resources**: SDN, the
 firewall, storage definitions, access and guests are tofu's; the node's interfaces, resolvers,
 apt and ZFS are Ansible's, since Proxmox's API makes no dataset. Ansible never reads a cluster
-file: a split storage's tenants are stated on both sides (its `tenants` in the cluster file, a
-dataset with a quota each in `proxmox_node_datasets`), and a missing one leaves the storage
+file: who a storage is split between is stated on both sides (its `tenants` and `kubernetes` in the cluster
+file, a dataset with a quota each in `proxmox_node_datasets`), and a missing one leaves the storage
 inactive. A node's certificate is ordered by `admin/root`, from the cell's `acme_directory`, and renewed by the node.
 The SDN zone is the nodes' tagged bridge in NetBox, its name and MTU the same on every
 node or the cluster layer fails. SDN owns `<bridge>.<vid>` for every VNet, so a node joins a

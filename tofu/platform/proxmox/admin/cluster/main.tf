@@ -114,15 +114,25 @@ resource "proxmox_storage_directory" "this" {
 }
 
 locals {
-  # A storage marked `tenants` is one per tenant, on the tenant's own dataset: backups', for those backed up
+  # Whose a split storage is, each on a dataset of its own: the tenants', or for backups those backed
+  # up, and the Kubernetes clusters'
+  shares = {
+    for id, s in local.cluster.storages : id => concat(
+      [
+        for tenant, grant in local.cluster.tenants : tenant
+        if try(s.tenants, false) && (id != local.cluster.backup.storage || can(grant.backup))
+      ],
+      try(s.kubernetes, []),
+    )
+  }
+
   storages = { for split in flatten([
     for id, s in local.cluster.storages : [
-      for tenant in try(s.tenants, false) ? keys(local.cluster.tenants) : [""] : {
-        id     = tenant == "" ? id : "${id}-${tenant}"
+      for share in try(s.tenants, false) || can(s.kubernetes) ? local.shares[id] : [""] : {
+        id     = share == "" ? id : "${id}-${share}"
         s      = s
-        suffix = tenant == "" ? "" : "/${tenant}"
+        suffix = share == "" ? "" : "/${share}"
       }
-      if tenant == "" || id != local.cluster.backup.storage || can(local.cluster.tenants[tenant].backup)
     ]
   ]) : split.id => split }
 }

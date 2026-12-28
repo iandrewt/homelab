@@ -40,7 +40,7 @@
     enabled: true
   loop: "{{ proxmox_node_zpools | list }}"
 
-- name: Tenant datasets
+- name: Datasets
   community.general.zfs:
     name: "{{ item.key }}"
     state: present
