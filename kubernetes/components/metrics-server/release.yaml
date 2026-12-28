@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: metrics-server
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: metrics-server
+  namespace: metrics-server
+spec:
+  interval: 1h
+  url: https://kubernetes-sigs.github.io/metrics-server/
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: metrics-server
+  namespace: metrics-server
+spec:
+  interval: 1h
+  releaseName: metrics-server
+  chart:
+    spec:
+      chart: metrics-server
+      version: 3.14.0
+      sourceRef:
+        kind: HelmRepository
+        name: metrics-server
+  values:
+    # Every kubelet's certificate is the cluster CA's, once Talos's cloud controller approves it
+    args:
+      - --kubelet-certificate-authority=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+
+    apiService:
+      insecureSkipTLSVerify: false
+      annotations:
+        cert-manager.io/inject-ca-from: metrics-server/metrics-server
+    tls:
+      type: existingSecret
+      existingSecret:
+        name: metrics-server
+
+    # An API with nothing behind it stops every namespace from being deleted
+    replicas: 2
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: metrics-server
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+    extraVolumes:
+      - name: token
+        projected:
+          sources:
+            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+    extraVolumeMounts:
+      - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+  # The chart can't turn off the token every pod is given
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: metrics-server
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

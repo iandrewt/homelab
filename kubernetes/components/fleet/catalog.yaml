@@ -34,5 +34,7 @@ spec:
         dependsOn: [cilium]
       cert-manager:
         dependsOn: [cilium]
+      metrics-server:
+        dependsOn: [cilium, cert-manager]
       issuers:
         dependsOn: [cert-manager, external-secrets, private-ca]

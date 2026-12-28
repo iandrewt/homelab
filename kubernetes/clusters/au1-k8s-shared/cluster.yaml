@@ -20,4 +20,5 @@ spec:
       - descheduler
       - external-secrets
       - cert-manager
+      - metrics-server
       - issuers
