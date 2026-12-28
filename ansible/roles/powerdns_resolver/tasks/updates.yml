@@ -83,3 +83,43 @@
   vars:
     declared: "{{ [item.item.0 if 'zone' in item.item.1 else '1'] }}"
   when: item.json.metadata != declared
+
+# octoDNS never sees these zones, so nothing else would bring a changed SOA to one that exists
+- name: Read each zone's SOA
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/zones/{{ item }}.?rrset_name={{ item }}.&rrset_type=SOA"
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+  loop: "{{ powerdns_resolver_update_keys.keys() | list }}"
+  register: powerdns_resolver_update_soas_held
+  check_mode: false
+
+- name: Bring each in line with NetBox's, but for its serial
+  ansible.builtin.uri:
+    url: "{{ powerdns_resolver_api_url }}/zones/{{ item.item }}."
+    method: PATCH
+    headers:
+      X-Api-Key: "{{ powerdns_resolver_api_key }}"
+    body_format: json
+    body:
+      rrsets:
+        - name: "{{ item.item }}."
+          type: SOA
+          changetype: REPLACE
+          ttl: "{{ wanted.soa_ttl | int }}"
+          records:
+            - content: "{{ declared[0] }} {{ declared[1] }} {{ held[2] }} {{ declared[3:] | join(' ') }}"
+              disabled: false
+    status_code: [204]
+  loop: "{{ powerdns_resolver_update_soas_held.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  changed_when: true
+  vars:
+    wanted: "{{ powerdns_resolver_zones | selectattr('name', 'eq', item.item) | first }}"
+    rrset: "{{ item.json.rrsets | first }}"
+    declared: "{{ wanted.soa.split() }}"
+    held: "{{ (rrset.records | first).content.split() }}"
+  when: >-
+    rrset.ttl | int != wanted.soa_ttl | int
+    or held[:2] + held[3:] != declared[:2] + declared[3:]
