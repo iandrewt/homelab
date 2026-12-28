@@ -42,6 +42,15 @@ original, and the layer copies it. List only a namespace the team holds: whoever
 the `Role`, and a `SecretStore`, as `components/issuers` has them. The cluster-wide kinds are off. Platform's
 secrets for a cluster are written by the cluster's own layer (`secrets.tf`).
 
+**Platform's services run on the control planes, and nothing of a tenant's does.** A component that isn't a DaemonSet
+tolerates the control plane's taint, and one whose token could take over the cluster selects those nodes. It asks for the
+memory it uses, has `system-cluster-critical` priority, and runs two of a webhook, with a disruption budget, and one of a
+controller. Its service account token is a projected volume, never automounted, so a sidecar doesn't get it.
+
+**A component's namespace lets nothing in or out but what its `network-policy.yaml` names**, in Cilium's own policies: the
+API server is an entity, and what's outside the cluster a DNS name, so DNS goes through Cilium's proxy. What an issuer needs
+is beside the issuer. The webhooks admit the API server alone.
+
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:
 

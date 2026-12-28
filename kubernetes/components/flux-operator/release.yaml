@@ -24,3 +24,12 @@ spec:
   chartRef:
     kind: OCIRepository
     name: flux-operator
+  values:
+    priorityClassName: system-cluster-critical
+    # A cluster admin, so it runs where no tenant's pods do
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+    resources:
+      requests: { cpu: 10m, memory: 192Mi }

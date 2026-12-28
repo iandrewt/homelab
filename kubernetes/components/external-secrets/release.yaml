@@ -48,3 +48,48 @@ spec:
       createClusterGenerator: false
       createClusterPushSecret: false
       createPushSecret: false
+
+    # Its token reads every team's secrets, so it runs where no tenant's pods do
+    global:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+
+    priorityClassName: system-cluster-critical
+    resources: &resources
+      requests: { cpu: 10m, memory: 64Mi }
+    serviceAccount:
+      automount: false
+    extraVolumes: &token
+      - name: token
+        projected:
+          sources:
+            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+    extraVolumeMounts: &token-mount
+      - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+
+    certController:
+      priorityClassName: system-cluster-critical
+      resources: *resources
+      serviceAccount:
+        automount: false
+      extraVolumes: *token
+      extraVolumeMounts: *token-mount
+
+    webhook:
+      replicaCount: 2
+      podDisruptionBudget:
+        enabled: true
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+      priorityClassName: system-cluster-critical
+      resources: *resources
+      serviceAccount:
+        automount: false
+      extraVolumes: *token
+      extraVolumeMounts: *token-mount

@@ -138,13 +138,6 @@ locals {
         kind       = "KubeControllerManagerConfig"
         extraArgs  = { allocate-node-cidrs = "false" } # using cilium multi-pool instead
       },
-      # Control planes run workloads, and advertise LoadBalancer addresses like any other node
-      {
-        apiVersion = "v1alpha1"
-        kind       = "KubeNodeConfig"
-        labels     = { "node.kubernetes.io/exclude-from-external-load-balancers" = { "$patch" = "delete" } }
-        taints     = { "node-role.kubernetes.io/control-plane" = { "$patch" = "delete" } }
-      },
       {
         apiVersion = "v1alpha1"
         kind       = "LinkConfig"

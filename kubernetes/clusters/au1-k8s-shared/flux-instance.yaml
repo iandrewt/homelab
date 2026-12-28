@@ -24,6 +24,16 @@ spec:
   # A fix is deployed at once, not after the broken version's health checks time out
   kustomize:
     patches:
+      # Cluster admins, so they run where no tenant's pods do
+      - target:
+          kind: Deployment
+        patch: |
+          - op: add
+            path: /spec/template/spec/nodeSelector
+            value: { kubernetes.io/os: linux, node-role.kubernetes.io/control-plane: "" }
+          - op: add
+            path: /spec/template/spec/tolerations
+            value: [{ key: node-role.kubernetes.io/control-plane, effect: NoSchedule }]
       - target:
           kind: Deployment
           name: kustomize-controller

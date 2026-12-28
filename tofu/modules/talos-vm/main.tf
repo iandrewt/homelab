@@ -7,6 +7,9 @@ resource "proxmox_virtual_environment_vm" "this" {
   started     = var.started
   on_boot     = var.on_boot
 
+  # An apply changes every VM at once, and etcd survives losing one
+  reboot_after_update = false
+
   bios       = "ovmf"
   machine    = "q35"
   boot_order = ["scsi0", "ide3"]

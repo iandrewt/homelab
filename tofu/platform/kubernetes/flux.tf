@@ -107,6 +107,7 @@ module "fleet" {
     talos_workload_asn     = tostring(local.asn.workload)
     talos_workload_address = module.talos.workload.address
     acme_directory         = local.cluster.acme_directory
+    acme_host              = split("/", local.cluster.acme_directory)[2]
     apps_zone              = local.apps_zone
     dns_primary            = local.cluster.dns_primary
     secrets_account        = data.aws_caller_identity.kubernetes.account_id

@@ -37,8 +37,55 @@ spec:
     global:
       leaderElection:
         namespace: cert-manager
+      priorityClassName: system-cluster-critical
+      # Its token writes any namespace's secrets, so it runs where no tenant's pods do
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
     # It would approve every request: approver-policy approves what a policy permits
     disableAutoApproval: true
+    # Flux retries what needs the webhook until it answers
+    startupapicheck:
+      enabled: false
+
+    tolerations: &tolerations
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+    resources: &resources
+      requests: { cpu: 10m, memory: 64Mi }
+    automountServiceAccountToken: false
+    volumes: &token
+      - name: token
+        projected:
+          sources:
+            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+    volumeMounts: &token-mount
+      - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+
+    cainjector:
+      tolerations: *tolerations
+      resources: *resources
+      automountServiceAccountToken: false
+      volumes: *token
+      volumeMounts: *token-mount
+
+    webhook:
+      replicaCount: 2
+      podDisruptionBudget:
+        enabled: true
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/instance: cert-manager
+              app.kubernetes.io/component: webhook
+      tolerations: *tolerations
+      resources: *resources
+      automountServiceAccountToken: false
+      volumes: *token
+      volumeMounts: *token-mount
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
@@ -68,3 +115,41 @@ spec:
   chartRef:
     kind: OCIRepository
     name: approver-policy
+  values:
+    replicaCount: 2
+    podDisruptionBudget:
+      enabled: true
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: cert-manager-approver-policy
+    priorityClassName: system-cluster-critical
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+    volumes:
+      - name: token
+        projected:
+          sources:
+            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+    volumeMounts:
+      - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+  # The chart can't turn off the token every pod is given
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: cert-manager-approver-policy
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

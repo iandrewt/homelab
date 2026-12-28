@@ -26,6 +26,8 @@ spec:
     # Spreads replicas back out once the nodes they belong on are up, after a bootstrap or a drain
     kind: Deployment
     deschedulingInterval: 5m
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
 
     deschedulerPolicy:
       profiles:

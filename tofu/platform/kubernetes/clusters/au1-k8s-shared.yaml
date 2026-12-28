@@ -21,7 +21,7 @@ classes:
     install_disk: disk.dev_path == "/dev/sda"
     vm:
       cores: 4
-      memory_mb: 10240
+      memory_mb: 8192
       disk_gb: 32
   gpu:
     machine_type: worker
