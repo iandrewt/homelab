@@ -24,23 +24,9 @@ variable "charts" {
   description = "Prerequisite charts in install order, each an OCIRepository then its HelmRelease; `adopt` is the DaemonSet Flux takes over."
 }
 
-variable "chart_values" {
-  type        = map(string)
-  default     = {}
-  description = "YAML merged over a prerequisite chart's values, by release name: what the HelmRelease takes from a Secret."
-}
-
 variable "manifests" {
   type        = list(string)
   description = "Prerequisite manifests."
-}
-
-variable "secrets" {
-  type = map(object({
-    type = optional(string, "Opaque")
-    data = map(string)
-  }))
-  description = "Secrets in flux-system, by name."
 }
 
 variable "runtime_info" {
@@ -68,7 +54,6 @@ resource "terraform_data" "files" {
   triggers_replace = {
     revision = var.revision
     module   = filesha256("${path.module}/main.tf")
-    secrets  = nonsensitive(sha256(jsonencode([var.secrets, var.chart_values])))
   }
 
   lifecycle {
@@ -121,31 +106,16 @@ module "flux" {
       yamls = local.files.manifests
       charts = [
         for c in local.charts : {
-          name             = c.HelmRelease.spec.releaseName
-          repository       = trimprefix(c.OCIRepository.spec.url, "oci://")
-          namespace        = try(c.HelmRelease.spec.targetNamespace, c.HelmRelease.metadata.namespace)
-          create_namespace = false
-          version          = c.OCIRepository.spec.ref.tag
-          values_yaml = yamlencode(merge(
-            try(c.HelmRelease.spec.values, {}),
-            yamldecode(lookup(var.chart_values, c.HelmRelease.spec.releaseName, "{}")),
-          ))
+          name                = c.HelmRelease.spec.releaseName
+          repository          = trimprefix(c.OCIRepository.spec.url, "oci://")
+          namespace           = try(c.HelmRelease.spec.targetNamespace, c.HelmRelease.metadata.namespace)
+          create_namespace    = false
+          version             = c.OCIRepository.spec.ref.tag
+          values_yaml         = yamlencode(try(c.HelmRelease.spec.values, {}))
           flux_adoption_check = { resource = "daemonset", api_group = "apps", name = c.adopt, namespace = try(c.HelmRelease.spec.targetNamespace, c.HelmRelease.metadata.namespace) }
         }
       ]
     }
-  }
-
-  managed_resources = {
-    secrets_yaml = join("\n---\n", [
-      for name, secret in var.secrets : yamlencode({
-        apiVersion = "v1"
-        kind       = "Secret"
-        metadata   = { name = name }
-        type       = secret.type
-        stringData = secret.data
-      })
-    ])
   }
 
   job = {

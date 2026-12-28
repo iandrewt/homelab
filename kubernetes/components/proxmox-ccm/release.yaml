@@ -26,10 +26,11 @@ spec:
   chartRef:
     kind: OCIRepository
     name: proxmox-cloud-controller-manager
-  valuesFrom:
-    - kind: Secret
-      name: proxmox-ccm-config
   values:
+    existingConfigSecret: proxmox-ccm-config
+    # It reads the Secret only at start
+    podAnnotations:
+      checksum/proxmox-ccm-config: sha256-${proxmox_ccm_hash}
     enabledControllers:
       - cloud-node
       - cloud-node-lifecycle

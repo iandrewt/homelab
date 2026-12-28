@@ -28,21 +28,19 @@ locals {
   cilium     = one([for d in split("\n---\n", local.fleet["components/cilium/release.yaml"]) : yamldecode(d).spec.ref.tag if yamldecode(d).kind == "OCIRepository"])
   cilium_crd = toset([for d in flatten([for m in local.manifests : split("\n---\n", m)]) : "${split("/", yamldecode(d).apiVersion)[1]}/${lower(yamldecode(d).kind)}s" if startswith(yamldecode(d).apiVersion, "cilium.io/")])
 
-  # Merged over the chart's values, by Flux and the bootstrap alike
-  proxmox_ccm = {
-    config = {
-      features = { provider = "default" }
-      clusters = [
-        for pve, token in data.onepassword_item.proxmox_ccm : {
-          url = "${trimsuffix(local.proxmox[pve].endpoint, "/")}/api2/json"
-          # The item holds the whole token, `user@realm!name=secret`, as the providers take it
-          token_id     = split("=", token.password)[0]
-          token_secret = split("=", token.password)[1]
-          region       = pve
-        }
-      ]
-    }
-  }
+  proxmox_ccm = yamlencode({
+    features = { provider = "default" }
+    clusters = [
+      for pve, token in data.onepassword_item.proxmox_ccm : {
+        url = "${trimsuffix(local.proxmox[pve].endpoint, "/")}/api2/json"
+        # The item holds the whole token, `user@realm!name=secret`, as the providers take it
+        token_id     = split("=", token.password)[0]
+        token_secret = split("=", token.password)[1]
+        region       = pve
+      }
+    ]
+  })
+  proxmox_ccm_hash = nonsensitive(sha256(local.proxmox_ccm))
 
   roots = join("", [for f in sort(fileset("${path.module}/../../../pki", "root-*.crt")) : file("${path.module}/../../../pki/${f}")])
 
@@ -68,6 +66,21 @@ data "onepassword_item" "proxmox_ccm" {
   title = "Proxmox API Token - ${each.key} tenant-${local.team}-${local.name}-ccm"
 }
 
+# Never in the chart's values: a plan prints a release's old ones as they are
+resource "kubernetes_secret_v1" "proxmox_ccm" {
+  count = contains(local.taken, "proxmox-ccm") ? 1 : 0
+
+  metadata {
+    name      = "proxmox-ccm-config"
+    namespace = "kube-system"
+  }
+
+  data_wo          = { "config.yaml" = local.proxmox_ccm }
+  data_wo_revision = parseint(substr(local.proxmox_ccm_hash, 0, 12), 16)
+
+  depends_on = [module.talos]
+}
+
 data "http" "cilium_crd" {
   for_each = local.cilium_crd
 
@@ -87,12 +100,6 @@ module "fleet" {
   ]
   manifests = concat([for crd in data.http.cilium_crd : crd.response_body], local.manifests)
 
-  secrets = contains(local.taken, "proxmox-ccm") ? {
-    proxmox-ccm-config = { data = { "values.yaml" = yamlencode(local.proxmox_ccm) } }
-  } : {}
-
-  chart_values = contains(local.taken, "proxmox-ccm") ? { proxmox-cloud-controller-manager = yamlencode(local.proxmox_ccm) } : {}
-
   runtime_info = merge(local.pool_info, {
     cluster_name           = local.name
     cluster_id             = tostring(local.cluster.number)
@@ -106,11 +113,12 @@ module "fleet" {
     acme_host              = split("/", local.cluster.acme_directory)[2]
     apps_zone              = local.apps_zone
     dns_primary            = local.cluster.dns_primary
+    proxmox_ccm_hash       = local.proxmox_ccm_hash
     secrets_account        = data.aws_caller_identity.kubernetes.account_id
     private_ca_roots       = base64encode(local.roots)
   })
 
-  depends_on = [module.talos]
+  depends_on = [module.talos, kubernetes_secret_v1.proxmox_ccm]
 }
 
 output "fleet" {
