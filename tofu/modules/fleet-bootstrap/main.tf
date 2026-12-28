@@ -20,9 +20,14 @@ variable "charts" {
   type = list(object({
     release = string
     adopt   = string
-    values  = optional(string)
   }))
-  description = "Prerequisite charts in install order, each an OCIRepository then its HelmRelease. `values` replaces the HelmRelease's; `adopt` is the DaemonSet Flux takes over."
+  description = "Prerequisite charts in install order, each an OCIRepository then its HelmRelease; `adopt` is the DaemonSet Flux takes over."
+}
+
+variable "chart_values" {
+  type        = map(string)
+  default     = {}
+  description = "YAML merged over a prerequisite chart's values, by release name: what the HelmRelease takes from a Secret."
 }
 
 variable "manifests" {
@@ -49,22 +54,40 @@ variable "revision" {
   description = "Bump to run the bootstrap again."
 }
 
-locals {
-  docs = {
-    operator = [for d in split("\n---\n", var.operator) : yamldecode(d)]
-    charts   = [for c in var.charts : [for d in split("\n---\n", c.release) : yamldecode(d)]]
+# Flux keeps all of this once it's running, so the Job sees the ring's files again only when it has
+# another reason to run: older ones would bring back what the ring has since dropped
+resource "terraform_data" "files" {
+  # Not secret, but thousands of lines in a plan
+  input = sensitive({
+    instance  = templatestring(var.instance, var.runtime_info)
+    operator  = templatestring(var.operator, var.runtime_info)
+    charts    = [for c in var.charts : { release = templatestring(c.release, var.runtime_info), adopt = c.adopt }]
+    manifests = [for m in var.manifests : templatestring(m, var.runtime_info)]
+  })
+
+  triggers_replace = {
+    revision = var.revision
+    module   = filesha256("${path.module}/main.tf")
+    secrets  = nonsensitive(sha256(jsonencode([var.secrets, var.chart_values])))
   }
 
-  operator_source = one([for d in local.docs.operator : d.spec if d.kind == "OCIRepository"])
+  lifecycle {
+    ignore_changes = [input]
+  }
+}
+
+locals {
+  files = terraform_data.files.output
+
+  operator = {
+    for d in split("\n---\n", local.files.operator) : yamldecode(d).kind => yamldecode(d).spec
+  }
 
   charts = [
-    for i, c in var.charts : {
-      source = one([for d in local.docs.charts[i] : d.spec if d.kind == "OCIRepository"])
-      helm   = one([for d in local.docs.charts[i] : d if d.kind == "HelmRelease"])
-      adopt  = c.adopt
-      # yamlencode quotes a variable, which would make a substituted number a string; Flux's own doesn't
-      values = replace(coalesce(c.values, yamlencode(try(one([for d in local.docs.charts[i] : d if d.kind == "HelmRelease"]).spec.values, {}))), "/\"(\\$\\{\\w+\\})\"/", "$1")
-    }
+    for c in local.files.charts : merge(
+      { for d in split("\n---\n", c.release) : yamldecode(d).kind => yamldecode(d) },
+      { adopt = c.adopt },
+    )
   ]
 }
 
@@ -86,25 +109,28 @@ module "flux" {
   revision = var.revision
 
   gitops_resources = {
-    instance_yaml = var.instance
+    instance_yaml = local.files.instance
 
     operator_chart = {
-      repository  = trimprefix(local.operator_source.url, "oci://")
-      version     = local.operator_source.ref.tag
-      values_yaml = yamlencode(try(one([for d in local.docs.operator : d if d.kind == "HelmRelease"]).spec.values, {}))
+      repository  = trimprefix(local.operator.OCIRepository.url, "oci://")
+      version     = local.operator.OCIRepository.ref.tag
+      values_yaml = yamlencode(try(local.operator.HelmRelease.values, {}))
     }
 
     prerequisites = {
-      yamls = var.manifests
+      yamls = local.files.manifests
       charts = [
         for c in local.charts : {
-          name                = c.helm.spec.releaseName
-          repository          = trimprefix(c.source.url, "oci://")
-          namespace           = try(c.helm.spec.targetNamespace, c.helm.metadata.namespace)
-          create_namespace    = false
-          version             = c.source.ref.tag
-          values_yaml         = c.values
-          flux_adoption_check = { resource = "daemonset", api_group = "apps", name = c.adopt, namespace = try(c.helm.spec.targetNamespace, c.helm.metadata.namespace) }
+          name             = c.HelmRelease.spec.releaseName
+          repository       = trimprefix(c.OCIRepository.spec.url, "oci://")
+          namespace        = try(c.HelmRelease.spec.targetNamespace, c.HelmRelease.metadata.namespace)
+          create_namespace = false
+          version          = c.OCIRepository.spec.ref.tag
+          values_yaml = yamlencode(merge(
+            try(c.HelmRelease.spec.values, {}),
+            yamldecode(lookup(var.chart_values, c.HelmRelease.spec.releaseName, "{}")),
+          ))
+          flux_adoption_check = { resource = "daemonset", api_group = "apps", name = c.adopt, namespace = try(c.HelmRelease.spec.targetNamespace, c.HelmRelease.metadata.namespace) }
         }
       ]
     }
@@ -120,11 +146,6 @@ module "flux" {
         stringData = secret.data
       })
     ])
-
-    runtime_info = {
-      labels = { "reconcile.fluxcd.io/watch" = "Enabled" }
-      data   = var.runtime_info
-    }
   }
 
   job = {
@@ -135,4 +156,17 @@ module "flux" {
       KUBERNETES_SERVICE_PORT = "7445"
     }
   }
+}
+
+# After the Job, which makes the namespace; Flux waits for it
+resource "kubernetes_config_map_v1" "runtime_info" {
+  metadata {
+    name      = "flux-runtime-info"
+    namespace = "flux-system"
+    labels    = { "reconcile.fluxcd.io/watch" = "Enabled" }
+  }
+
+  data = var.runtime_info
+
+  depends_on = [module.flux]
 }

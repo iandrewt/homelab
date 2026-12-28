@@ -83,7 +83,9 @@ release. **A cluster syncs only its ring from Git**, `kubernetes/fleet/<name>/`:
 OCIRepository by semver range (`>=0.0.0-0` canary, `>=0.0.0` stable), verified against the
 workflow's keyless signature. Promoting is tagging a release canary has run. **The bootstrap
 installs exactly what the ring runs**: `homelab fleet files` resolves the ring to its artifact
-and reads files at its commit with `git show`, never the working tree.
+and reads files at its commit with `git show`, never the working tree. It runs once: a later
+release is Flux's to roll out, and changes nothing in tofu but `flux-runtime-info`. A new secret, module
+version or `revision` runs it again, on what the ring holds by then.
 
 **Machine secrets and configs are never in state or on Proxmox storage.** The secrets are
 generated ephemerally, written once to 1Password (`_wo`) and read back ephemerally; a node boots

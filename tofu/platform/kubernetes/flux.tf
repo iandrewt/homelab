@@ -44,21 +44,19 @@ locals {
     }
   }
 
-  # Padded to a multiple of three bytes, so its base64 has no `=`, which the bootstrap may drop
   roots = join("", [for f in sort(fileset("${path.module}/../../../pki", "root-*.crt")) : file("${path.module}/../../../pki/${f}")])
 
   # The default pool is the bootstrap's, so a manifest of its own; the rest are the pools
-  # component's inputs. Compact JSON has no spaces, which Flux's substitution needs, and single
-  # quotes, since the bootstrap writes each value between double ones.
+  # component's inputs
   pool_info = merge(
     { for f, prefix in local.owned["pods-default"] : "pods_default_${f}" => prefix },
     {
-      pools = replace(jsonencode([
+      pools = jsonencode([
         for purpose, pool in local.pools : merge(
           { for k, v in pool : k => v if k != "role" },
           local.owned[purpose],
         ) if purpose != "pods-default" && length(local.owned[purpose]) > 0
-      ]), "\"", "'")
+      ])
     },
   )
 }
@@ -85,10 +83,6 @@ module "fleet" {
     for name in local.bootstrap.chart : {
       release = one(local.component_files[name])
       adopt   = local.catalog[name].bootstrap.adopt
-      values = name == "proxmox-ccm" ? yamlencode(merge(
-        yamldecode(one([for d in split("\n---\n", one(local.component_files[name])) : d if yamldecode(d).kind == "HelmRelease"])).spec.values,
-        local.proxmox_ccm,
-      )) : null
     }
   ]
   manifests = concat([for crd in data.http.cilium_crd : crd.response_body], local.manifests)
@@ -96,6 +90,8 @@ module "fleet" {
   secrets = contains(local.taken, "proxmox-ccm") ? {
     proxmox-ccm-config = { data = { "values.yaml" = yamlencode(local.proxmox_ccm) } }
   } : {}
+
+  chart_values = contains(local.taken, "proxmox-ccm") ? { proxmox-cloud-controller-manager = yamlencode(local.proxmox_ccm) } : {}
 
   runtime_info = merge(local.pool_info, {
     cluster_name           = local.name
@@ -111,7 +107,7 @@ module "fleet" {
     apps_zone              = local.apps_zone
     dns_primary            = local.cluster.dns_primary
     secrets_account        = data.aws_caller_identity.kubernetes.account_id
-    private_ca_roots       = base64encode("${local.roots}${substr("\n\n", 0, (3 - length(local.roots) % 3) % 3)}")
+    private_ca_roots       = base64encode(local.roots)
   })
 
   depends_on = [module.talos]
