@@ -16,6 +16,7 @@ spec:
       - pools
       - host-firewall
       - oidc-rbac
+      - admission
       - intel-gpu
       - descheduler
       - external-secrets

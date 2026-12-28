@@ -3,6 +3,7 @@ kind: Namespace
 metadata:
   name: intel-gpu
   labels:
+    homelab.io/team: platform
     pod-security.kubernetes.io/enforce: privileged
     # xpumd watches every GPU on its node through an adminAccess claim
     resource.kubernetes.io/admin-access: "true"

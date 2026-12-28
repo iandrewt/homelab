@@ -26,6 +26,7 @@ spec:
       host-firewall:
         dependsOn: [cilium]
       oidc-rbac: {}
+      admission: {}
       intel-gpu:
         dependsOn: [cilium]
       descheduler:

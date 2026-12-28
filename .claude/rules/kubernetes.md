@@ -47,6 +47,11 @@ tolerates the control plane's taint, and one whose token could take over the clu
 memory it uses, has `system-cluster-critical` priority, and runs two of a webhook, with a disruption budget, and one of a
 controller. Its service account token is a projected volume, never automounted, so a sidecar doesn't get it.
 
+**`components/admission` refuses what breaks that**, by namespace. No pod may have a token automounted, but in `kube-system`
+and the bootstrap's; and outside Platform's, none may tolerate the control planes' taint or name its node. A namespace is
+Platform's by its `homelab.io/team: platform` label, so a new component's needs it. `kubectl debug node` makes its pod in
+`kube-system` (`-n`), since `default` is held to both.
+
 **A component's namespace lets nothing in or out but what its `network-policy.yaml` names**, in Cilium's own policies: the
 API server is an entity, and what's outside the cluster a DNS name, so DNS goes through Cilium's proxy. What an issuer needs
 is beside the issuer. The webhooks admit the API server alone.

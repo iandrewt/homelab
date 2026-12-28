@@ -1,0 +1,66 @@
+# Holds every namespace but Platform's, so a team's is held to it without being named
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: control-planes
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - expression: >-
+        !object.spec.?tolerations.orValue([]).exists(t,
+          t.?key.orValue("") in ["", "node-role.kubernetes.io/control-plane"] &&
+          t.?effect.orValue("") in ["", "NoSchedule"])
+      message: The control planes run only Platform's services, so a pod can't tolerate their taint, by name or with a toleration for every taint.
+    # A pod given its node never meets the scheduler, which is what heeds the taint
+    - expression: oldObject != null || object.spec.?nodeName.orValue("") == ""
+      message: The scheduler chooses a pod's node. Use a node selector or affinity in place of nodeName.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: control-planes
+spec:
+  policyName: control-planes
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }
+        # These are made by something else, so they carry no label of ours
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-system, flux-operator-bootstrap] }
+---
+# Platform's namespaces too: theirs are the tokens worth stealing
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: service-account-tokens
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  validations:
+    - expression: '!object.spec.?volumes.orValue([]).exists(v, v.name.startsWith("kube-api-access-"))'
+      message: Set automountServiceAccountToken to false. A container that needs the token mounts it from a projected volume.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: service-account-tokens
+spec:
+  policyName: service-account-tokens
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        # Talos's own pods and the CNI's automount theirs, and refusing those would take the cluster down
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-operator-bootstrap] }

@@ -3,6 +3,7 @@ kind: Namespace
 metadata:
   name: cert-manager
   labels:
+    homelab.io/team: platform
     pod-security.kubernetes.io/enforce: restricted
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
