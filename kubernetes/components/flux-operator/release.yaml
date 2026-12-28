@@ -33,3 +33,14 @@ spec:
       - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
     resources:
       requests: { cpu: 10m, memory: 192Mi }
+    serviceAccount:
+      automount: false
+    extraVolumes:
+      - name: token
+        projected:
+          sources:
+            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+    extraVolumeMounts:
+      - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
