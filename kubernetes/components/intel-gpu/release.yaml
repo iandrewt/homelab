@@ -40,6 +40,8 @@ spec:
     disableSchemaValidation: true
   values:
     kubeletPlugin:
+      resources:
+        requests: { cpu: 10m, memory: 64Mi }
       nodeSelector:
         node.homelab.io/gpu: arc
       # Only the VFIO DeviceClass needs the driver to rebind a GPU, and nothing here runs KubeVirt

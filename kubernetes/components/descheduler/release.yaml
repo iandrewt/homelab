@@ -26,6 +26,9 @@ spec:
     # Spreads replicas back out once the nodes they belong on are up, after a bootstrap or a drain
     kind: Deployment
     deschedulingInterval: 5m
+    # The chart asks for half a core
+    resources:
+      requests: { cpu: 10m, memory: 128Mi }
     tolerations:
       - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
 

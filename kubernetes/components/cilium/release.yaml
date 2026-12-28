@@ -31,10 +31,17 @@ spec:
 
     # A changed ConfigMap does nothing until each reads it again
     rollOutCiliumPods: true
+    # Its BPF maps count as its own memory
+    resources:
+      requests: { cpu: 100m, memory: 1Gi }
     operator:
       rollOutPods: true
+      resources:
+        requests: { cpu: 10m, memory: 128Mi }
     envoy:
       rollOutPods: true
+      resources:
+        requests: { cpu: 10m, memory: 64Mi }
 
     k8sServiceHost: localhost
     k8sServicePort: 7445
@@ -85,6 +92,8 @@ spec:
     hubble:
       relay:
         enabled: true
+        resources:
+          requests: { cpu: 10m, memory: 64Mi }
         tolerations:
           - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
       # Cilium's own certgen issues and renews these: Helm would re-key them on every upgrade
@@ -92,6 +101,8 @@ spec:
         auto:
           method: cronJob
     certgen:
+      resources:
+        requests: { cpu: 10m, memory: 64Mi }
       tolerations:
         - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
 
