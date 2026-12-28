@@ -37,6 +37,11 @@ Each is a `SecureString` under `alias/cluster-secrets`, which `TofuPlan` can't d
 with `-refresh=false`. That's a secret's only home, unless something outside the cluster still reads it from 1Password: the item is then the
 original, and the layer copies it. List only a namespace the team holds: whoever can make that account in it reads them all.
 
+**External Secrets reads them, and holds no right of its own to**: it can't mint a token for any service account until a
+`Role` in the namespace names `secrets-reader`. So a team's namespace takes that account, annotated with its reader role,
+the `Role`, and a `SecretStore`, as `components/platform-secrets` has them. The cluster-wide kinds are off. Platform's
+secrets for a cluster are written by the cluster's own layer (`secrets.tf`).
+
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:
 

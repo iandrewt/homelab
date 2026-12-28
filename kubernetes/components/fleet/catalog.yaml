@@ -30,3 +30,7 @@ spec:
         dependsOn: [cilium]
       descheduler:
         dependsOn: [cilium]
+      external-secrets:
+        dependsOn: [cilium]
+      platform-secrets:
+        dependsOn: [external-secrets]

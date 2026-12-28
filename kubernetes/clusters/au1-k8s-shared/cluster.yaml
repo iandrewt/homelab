@@ -18,3 +18,5 @@ spec:
       - oidc-rbac
       - intel-gpu
       - descheduler
+      - external-secrets
+      - platform-secrets

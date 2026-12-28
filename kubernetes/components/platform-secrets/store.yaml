@@ -1,0 +1,65 @@
+# Platform's secrets for this cluster, `/<cluster>/platform/<name>` in Parameter Store
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: secrets-reader
+  namespace: external-secrets
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::${secrets_account}:role/secrets-reader-${cluster_name}-platform
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: secrets-reader-token
+  namespace: external-secrets
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    resourceNames: [secrets-reader]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: secrets-reader-token
+  namespace: external-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: secrets-reader-token
+subjects:
+  - kind: ServiceAccount
+    name: external-secrets
+    namespace: external-secrets
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: platform
+  namespace: external-secrets
+spec:
+  provider:
+    aws:
+      service: ParameterStore
+      region: ap-southeast-2
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: secrets-reader
+---
+# Holds nothing: it proves a secret gets from OpenTofu to here, until a real one does
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hello
+  namespace: external-secrets
+spec:
+  refreshInterval: 6h
+  secretStoreRef:
+    kind: SecretStore
+    name: platform
+  data:
+    - secretKey: hello
+      remoteRef:
+        key: /${cluster_name}/platform/hello

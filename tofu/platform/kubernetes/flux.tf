@@ -106,6 +106,7 @@ module "fleet" {
     cilium_veth            = module.talos.workload.veth
     talos_workload_asn     = tostring(local.asn.workload)
     talos_workload_address = module.talos.workload.address
+    secrets_account        = data.aws_caller_identity.kubernetes.account_id
     private_ca_roots       = base64encode("${local.roots}${substr("\n\n", 0, (3 - length(local.roots) % 3) % 3)}")
   })
 
