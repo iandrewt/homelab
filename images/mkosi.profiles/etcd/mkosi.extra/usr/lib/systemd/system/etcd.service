@@ -1,0 +1,38 @@
+[Unit]
+Description=etcd
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/etcd/etcd.yaml
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/etcd --config-file /etc/etcd/etcd.yaml
+Restart=always
+RestartSec=5
+# It waits for a majority before it's ready, however long the others take
+TimeoutStartSec=infinity
+LimitNOFILE=65536
+DynamicUser=yes
+LoadCredential=node.key:/etc/etcd/node.key
+StateDirectory=etcd
+StateDirectoryMode=0700
+CapabilityBoundingSet=
+PrivateDevices=yes
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

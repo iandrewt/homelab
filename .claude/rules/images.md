@@ -40,7 +40,9 @@ console, as the extension test does with each extension laid in its `/var`, so n
 **A workload on ymir is a system extension**, on a cadence of its own: a profile in `mkosi.profiles/`
 with the `sysext` one, built `Overlay=yes` over the image's tree (`--format directory`, no boot chain),
 so it holds only what it adds, named in `extensions.toml`. A vendor's train has no snapshot, so its
-source is let through only signed by a key in `images/vendors/`. **`extensions.lock` is what each was
+source is let through only signed by a key in `images/vendors/`; a program with no packages is taken from
+its project's container image (`release` in `extensions.toml`), locked by digest once cosign finds the identity
+named there signed it. **`extensions.lock` is what each was
 last released from**, per image: what apt adds over the tree, every bundled package at its version and
 its file's hash, and its own files'. Only a moved lock rebuilds one, at upstream's version and a count (`5.4.9-2`, as
 Arch's pkgrel): the base's libraries move with the base, under Debian's ABI and the release file's

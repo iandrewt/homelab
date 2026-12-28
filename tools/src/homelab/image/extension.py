@@ -45,7 +45,8 @@ apt() {
     -o APT::Install-Recommends=false -o Acquire::ForceHash=SHA256 "$@"
 }
 apt update >&2
-apt --yes --print-uris install "$@" | grep "^'"
+apt --yes --print-uris install "$@" > /work/uris
+sed -n "/^'/p" /work/uris
 """
 
 # A machine taking the extension, as it would its release's, from a test's channel instead
@@ -87,6 +88,46 @@ sudo sh -c 'systemd-dissect --list /var/lib/extensions/{name}.raw.v/{file}' \\
 """
 
 
+# A train's newest release and its digest, once its publisher is found to have signed it
+NEWEST = """
+set -eu
+tag=$(skopeo list-tags "docker://$1" | python3 -c '
+import json, re, sys
+tags = [t for t in json.load(sys.stdin)["Tags"] if re.fullmatch(re.escape(sys.argv[1]) + r"\\.\\d+", t)]
+print(max(tags, key=lambda t: int(t.rsplit(".", 1)[1])))' "$2")
+digest=$(skopeo inspect --raw "docker://$1:$tag" | sha256sum | cut -d" " -f1)
+cosign verify --certificate-identity "$3" --certificate-oidc-issuer "$4" "$1@sha256:$digest" > /dev/null
+echo "$tag $digest"
+"""
+
+# Files out of an image, by the digest it was locked at, into /usr/bin of a tree
+UNPACK = """
+set -eu
+image=$1 architecture=$2 owner=$3; shift 3
+work=$(mktemp -d)
+skopeo copy --quiet --override-arch "$architecture" "docker://$image" "dir:$work"
+mkdir -p /out/usr/bin
+for layer in $(python3 -c 'import json, sys; print(*(l["digest"][7:] for l in json.load(open(sys.argv[1]))["layers"]))' \\
+    "$work/manifest.json"); do
+  mkdir "$work/tree-$layer"
+  tar --extract --file "$work/$layer" --directory "$work/tree-$layer"
+  for file; do [ ! -f "$work/tree-$layer$file" ] || install -m 0755 "$work/tree-$layer$file" /out/usr/bin/; done
+done
+for file; do test -f "/out/usr/bin/${file##*/}"; done
+chown -R "$owner" /out
+"""
+
+
+@dataclass(frozen=True)
+class Release:
+    """A program its project releases only as a signed container image, and who signs it."""
+    image: str
+    train: str
+    identity: str
+    issuer: str
+    files: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class Extension:
     name: str
@@ -100,6 +141,7 @@ class Extension:
     files: tuple[tuple[str, Path], ...]
     # What its build reads, besides the packages it resolves to
     inputs: tuple[Path, ...]
+    release: Release | None = None
 
     def args(self, image: Image) -> list[str]:
         # Its release file is named by its output, which systemd-sysext looks for under any version: bare, here,
@@ -211,6 +253,7 @@ def load(images: Path, name: str) -> Extension:
         # The release key's certificate too: an extension signed by a new key is a new release
         inputs=(images / "mkosi.profiles" / PROFILE, images / "mkosi.profiles" / name, *trees,
                 *(source for _, source in files), images / "secure-boot" / "db.crt"),
+        release=Release(**{**entry["release"], "files": tuple(entry["release"]["files"])}) if "release" in entry else None,
     )
 
 
@@ -257,6 +300,15 @@ def _base_inputs(images: Path) -> list[str]:
     return [str(p.relative_to(images.parent)) for p in sorted(paths)]
 
 
+def released(extension: Extension) -> list[str]:
+    """Its train's newest signed release, as `package=version sha256`, an image's digest being its hash."""
+    if not (release := extension.release):
+        return []
+    tag, digest = builder.run_in({}, "sh", "-c", NEWEST, "newest", release.image, release.train, release.identity,
+                                 release.issuer, capture=True).split()
+    return [f"{extension.package}={tag.removeprefix('v')} {digest}"]
+
+
 def resolve(images: Path, extension: Extension, image: Image) -> list[str]:
     """What building the extension over the image's tree would add, as `package=version sha256`."""
     base = tree(images, image)
@@ -286,7 +338,7 @@ def resolve(images: Path, extension: Extension, image: Image) -> list[str]:
 
 def entry(images: Path, extension: Extension, image: Image) -> dict:
     return {"inputs": build._fingerprint(images.parent, *(str(p.relative_to(images.parent)) for p in extension.inputs)),
-            "packages": resolve(images, extension, image)}
+            "packages": sorted(resolve(images, extension, image) + released(extension))}
 
 
 def next_version(extension: Extension, locked: dict, entries: dict[str, dict]) -> str | None:
@@ -372,8 +424,14 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
     for dest, source in extension.files:
         (staged / dest.lstrip("/")).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, staged / dest.lstrip("/"))
-    files = ["--extra-tree", f"/out/extension-files/{extension.name}:/"] if extension.files else []
-    files += ["--environment", f"EXTENSION_PACKAGES={' '.join(p.split('=', 1)[0] for p in packages)}"]
+    installed = packages
+    if release := extension.release:
+        ours = next(p for p in packages if p.startswith(f"{extension.package}="))
+        installed = [p for p in packages if p != ours]
+        builder.run_in({staged: "/out"}, "sh", "-c", UNPACK, "unpack", f"{release.image}@sha256:{ours.split(' ')[1]}",
+                       DEBIAN_ARCHITECTURES[image.architecture], signing.USER, *release.files)
+    files = ["--extra-tree", f"/out/extension-files/{extension.name}:/"] if staged.exists() else []
+    files += ["--environment", f"EXTENSION_PACKAGES={' '.join(p.split('=', 1)[0] for p in installed)}"]
     builder.mkosi(images, *extension.args(image), "--image-version", version, "--base-tree", f"/cache/output/{base.name}",
                   "--workspace-directory", "/cache/workspace", *keys, *files,
                   *snapshot.sandbox(extension.snapshot, extension.sandbox_trees, out), "build",
@@ -383,9 +441,9 @@ def _build_over(images: Path, extension: Extension, image: Image, version: str, 
     beneath = builder.run_in({base: "/base:ro"}, "dpkg-query", "--admindir=/base/var/lib/dpkg", "--show",
                              "--showformat", "${Package}=${Version}\n", capture=True).split()
     added = sorted(built - set(beneath))
-    if added != (named := [p.split(" ")[0] for p in packages]):
+    if added != (named := [p.split(" ")[0] for p in installed]):
         raise BootstrapError(f"{extension.name} added {sorted(set(added) ^ set(named))} other than its lock says")
-    _check_downloads(builder.CACHE / "packages" / "cache" / "apt" / "archives", packages,
+    _check_downloads(builder.CACHE / "packages" / "cache" / "apt" / "archives", installed,
                      DEBIAN_ARCHITECTURES[image.architecture])
     listed.unlink()
     assemble.prepare_extension(out, extension.name)
@@ -533,7 +591,7 @@ def _boot(image: Image, out: Path, disk: Path, names: list[str], built: dict[str
     failures = []
     try:
         builder.run_in(vm.mounts, "qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2",
-                       "-b", f"/image/{disk.name}", "/work/disk.qcow2", "4G")
+                       "-b", f"/image/{disk.name}", "/work/disk.qcow2", "8G")
         vm.start("disk.qcow2")
         vm.wait_for_ssh()
         # Once the boot is assessed, or it keeps what's installed before then as if it had tried it

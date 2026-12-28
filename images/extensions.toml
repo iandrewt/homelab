@@ -7,6 +7,18 @@ images = ["ymir-amd64-vm", "ymir-arm64-raspi3"]
 package = "dnsdist"
 files = { "/usr/libexec/homelab/dns-health" = "ansible/roles/powerdns_resolver/files/dns-health" }
 
+# A member moves between trains one at a time, and never back
+[etcd]
+images = ["ymir-amd64-vm"]
+package = "etcd"
+
+[etcd.release]
+image = "registry.k8s.io/etcd"
+train = "v3.7"
+identity = "krel-trust@k8s-releng-prod.iam.gserviceaccount.com"
+issuer = "https://accounts.google.com"
+files = ["/usr/local/bin/etcd", "/usr/local/bin/etcdctl", "/usr/local/bin/etcdutl"]
+
 [frr]
 images = ["ymir-amd64-vm", "ymir-arm64-raspi3"]
 package = "frr"
@@ -23,6 +35,10 @@ package = "pdns-server"
 [pdns-recursor]
 images = ["ymir-amd64-vm", "ymir-arm64-raspi3"]
 package = "pdns-recursor"
+
+[postgresql-18]
+images = ["ymir-amd64-vm"]
+package = "postgresql-18"
 
 [step-ca]
 images = ["ymir-amd64-vm"]

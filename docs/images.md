@@ -75,6 +75,8 @@ image's `/usr` and holding only what they add, its verity signed by the release 
 | `frr` | FRR | `deb.frrouting.org`, the 10.7 train |
 | `haproxy` | HAProxy | Debian, at the image's snapshot |
 | `cloudflared` | Cloudflare Tunnel's connector | `pkg.cloudflare.com`, its latest |
+| `postgresql-18` | Postgres 18, and Patroni | `apt.postgresql.org` |
+| `etcd` | etcd, and its clients | `registry.k8s.io`, the 3.7 train |
 | `step-ca` | step-ca, and OpenSSL's TPM 2.0 provider | `packages.smallstep.com`, never a release candidate |
 
 **Each is a sysupdate component, disabled until a machine takes it**, and then updated on its own

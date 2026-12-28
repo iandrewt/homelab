@@ -1,0 +1,4 @@
+Explanation: main's is the newest major's
+Package: libpq5
+Pin: version 18.*
+Pin-Priority: 1001
