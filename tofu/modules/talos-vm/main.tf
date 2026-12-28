@@ -102,6 +102,15 @@ resource "proxmox_virtual_environment_vm" "this" {
     device = "socket"
   }
 
+  # The emulated display is so slow beside a passed-through GPU that drawing Talos's dashboard to
+  # it keeps a CPU busy for good
+  dynamic "vga" {
+    for_each = var.pci_mapping == null ? [] : [1]
+    content {
+      type = "serial0"
+    }
+  }
+
   tablet_device = false
 
   operating_system {
