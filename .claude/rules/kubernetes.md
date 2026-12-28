@@ -39,7 +39,7 @@ original, and the layer copies it. List only a namespace the team holds: whoever
 
 **External Secrets reads them, and holds no right of its own to**: it can't mint a token for any service account until a
 `Role` in the namespace names `secrets-reader`. So a team's namespace takes that account, annotated with its reader role,
-the `Role`, and a `SecretStore`, as `components/platform-secrets` has them. The cluster-wide kinds are off. Platform's
+the `Role`, and a `SecretStore`, as `components/issuers` has them. The cluster-wide kinds are off. Platform's
 secrets for a cluster are written by the cluster's own layer (`secrets.tf`).
 
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly

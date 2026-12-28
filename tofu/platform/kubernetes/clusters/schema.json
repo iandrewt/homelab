@@ -169,6 +169,15 @@
         "additionalProperties": false
       }
     },
+    "acme_directory": {
+      "description": "Our CA's ACME directory, which cert-manager asks for names in the cluster's own zone.",
+      "type": "string",
+      "format": "uri"
+    },
+    "dns_primary": {
+      "description": "The zones' one primary, by its name, which cert-manager writes challenges to: a re-IP doesn't change it.",
+      "type": "string"
+    },
     "secrets": {
       "description": "Teams whose secrets it reads from Parameter Store, at `/<cluster>/<team>/`, each with the namespaces that may: their `secrets-reader` service account takes the team's reader role. platform/aws/kubernetes makes the roles.",
       "type": "object",

@@ -32,5 +32,7 @@ spec:
         dependsOn: [cilium]
       external-secrets:
         dependsOn: [cilium]
-      platform-secrets:
-        dependsOn: [external-secrets]
+      cert-manager:
+        dependsOn: [cilium]
+      issuers:
+        dependsOn: [cert-manager, external-secrets, private-ca]

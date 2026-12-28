@@ -9,6 +9,9 @@ gateway_api: v1.6.3
 
 vnets: [shrdsan]
 
+acme_directory: https://server.ca.au1.sys.titmuss.zone/acme/acme/directory
+dns_primary: ratatoskr.titmuss.zone
+
 classes:
   controlplane:
     machine_type: controlplane
@@ -45,7 +48,7 @@ nodes:
 tenants: {}
 
 secrets:
-  platform: [external-secrets]
+  platform: [cert-manager]
 
 proxmox_integrations:
   ccm:

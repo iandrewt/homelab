@@ -19,4 +19,5 @@ spec:
       - intel-gpu
       - descheduler
       - external-secrets
-      - platform-secrets
+      - cert-manager
+      - issuers
