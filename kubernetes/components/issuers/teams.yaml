@@ -1,0 +1,38 @@
+# A team's namespaces may have its own names too. One policy has to permit all a request asks for, so
+# each repeats `internal`'s rule.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: certificate-policies
+  namespace: flux-system
+spec:
+  inputs: ${teams}
+  resourcesTemplate: |
+    apiVersion: policy.cert-manager.io/v1alpha1
+    kind: CertificateRequestPolicy
+    metadata:
+      name: internal-<< inputs.team >>
+    spec:
+      selector:
+        issuerRef:
+          group: cert-manager.io
+          kind: ClusterIssuer
+          name: internal
+        namespace:
+          matchLabels:
+            homelab.io/team: << inputs.team >>
+      allowed:
+        dnsNames:
+          required: true
+          validations:
+            - rule: >-
+                self.endsWith('.' + cr.namespace + '.${apps_zone}') || self.endsWith('.<< inputs.team >>.int.titmuss.zone')
+                || (self in ${short_names} && ${short_names}[self] == '<< inputs.team >>')
+              message: >-
+                a name must end in .<namespace>.${apps_zone} or .<< inputs.team >>.int.titmuss.zone,
+                or be a short name NetBox gives << inputs.team >>
+        usages: [digital signature, server auth]
+      constraints:
+        privateKey:
+          algorithm: ECDSA
+          minSize: 384

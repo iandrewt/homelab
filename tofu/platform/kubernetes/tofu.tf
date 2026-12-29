@@ -115,6 +115,13 @@ provider "netbox" {
   api_token  = ephemeral.onepassword_item.netbox.credential
 }
 
+# Reads what the netbox provider can't: the DNS plugin's records
+provider "restful" {
+  alias    = "netbox"
+  base_url = ephemeral.onepassword_item.netbox.hostname
+  header   = { Authorization = "Bearer ${ephemeral.onepassword_item.netbox.credential}" }
+}
+
 provider "azuread" {}
 
 ephemeral "onepassword_item" "proxmox" {

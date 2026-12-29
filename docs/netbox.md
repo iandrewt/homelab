@@ -163,7 +163,10 @@ its NetBox name is where it is, which the repo never needs.
   network, and `<team>.int` for each team, all under `titmuss.zone`, and a reverse zone per
   block. One a team, a cluster or a NAS writes itself is tagged `rfc2136`, its tenant the
   team whose vault has its key, and it's in `tofu/network/update-keys/zones.yaml` too. Its SOA's
-  minimum is 30 seconds, so a challenge looked up before it's written isn't denied for long after. A zone is signed while
+  minimum is 30 seconds, so a challenge looked up before it's written isn't denied for long after.
+  A service's short name is two CNAMEs in `int`, `grafana` and `_acme-challenge.grafana`, each to
+  the same name in its team's zone (`grafana.<team>.int`), which is what makes it that team's.
+  Remove it before the service it names. A zone is signed while
   its DNSSEC policy is active. A name is in one view, never both.
 - The reverse zone of the prefix an ISP delegates is `public`, and Route53's: PTRs for what's
   internet-facing, and an NS for each internal block's reverse zone, naming the nameservers.

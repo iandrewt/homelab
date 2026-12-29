@@ -22,7 +22,9 @@ spec:
       - external-secrets
       - cert-manager
       - metrics-server
+      - gateway
       - issuers
+      - external-dns
       - proxmox-csi
       - cloudnative-pg
       - postgres

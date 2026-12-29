@@ -113,6 +113,10 @@ module "fleet" {
     acme_host              = split("/", local.cluster.acme_directory)[2]
     apps_zone              = local.apps_zone
     dns_primary            = local.cluster.dns_primary
+    dns_update_key_version = tostring(local.dns_update_key_version)
+    gateway_addresses      = jsonencode([for a in local.gateway : { type = "IPAddress", value = a }])
+    short_names            = jsonencode(local.short_names)
+    teams                  = jsonencode([for team in keys(module.tenancy.teams) : { team = team }])
     proxmox_ccm_hash       = local.proxmox_ccm_hash
     proxmox_csi_version    = tostring(local.proxmox_csi_version)
     proxmox_hosts          = jsonencode([for cell in local.proxmox : { matchName = split(":", split("/", cell.endpoint)[2])[0] }])

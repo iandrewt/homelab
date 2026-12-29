@@ -37,8 +37,12 @@ spec:
         dependsOn: [cilium]
       metrics-server:
         dependsOn: [cilium, cert-manager]
+      gateway:
+        dependsOn: [pools]
       issuers:
         dependsOn: [cert-manager, external-secrets, private-ca]
+      external-dns:
+        dependsOn: [external-secrets, gateway]
       # Proxmox CCM labels each node with the cell and host its volumes are on
       proxmox-csi:
         dependsOn: [pools, proxmox-ccm, external-secrets]

@@ -13,6 +13,10 @@ provider "aws" {
 locals {
   # Beside its API's own name, under the cluster's
   apps_zone = replace(local.api.ipv6.dns_name, "/^[^.]+/", "apps")
+
+  # Raised as network/update-keys rolls it. external-dns's Secret is named by it, so it starts again
+  # with the new one
+  dns_update_key_version = 1
 }
 
 # network/update-keys's, which the resolvers play reads from here too
@@ -24,13 +28,12 @@ ephemeral "onepassword_item" "dns_update_key" {
 resource "aws_ssm_parameter" "dns_update_key" {
   provider = aws.secrets
 
-  name        = "/${local.name}/platform/dns-update-key"
-  description = "Writes ${local.apps_zone}"
-  type        = "SecureString"
-  key_id      = "alias/cluster-secrets"
-  value_wo    = ephemeral.onepassword_item.dns_update_key.password
-  # Raised as network/update-keys rolls it
-  value_wo_version = 1
+  name             = "/${local.name}/platform/dns-update-key"
+  description      = "Writes ${local.apps_zone}"
+  type             = "SecureString"
+  key_id           = "alias/cluster-secrets"
+  value_wo         = ephemeral.onepassword_item.dns_update_key.password
+  value_wo_version = local.dns_update_key_version
 }
 
 # admin/access's, a token per cell

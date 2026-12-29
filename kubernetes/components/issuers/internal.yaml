@@ -1,4 +1,5 @@
-# Our CA, for names in the cluster's own zone
+# Our CA. Every name is proved in the cluster's own zone, which is all this key writes: a team's name gets
+# there by a CNAME from its `_acme-challenge`.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -11,6 +12,7 @@ spec:
       name: internal-acme-account
     solvers:
       - dns01:
+          cnameStrategy: Follow
           rfc2136:
             nameserver: ${dns_primary}:53
             protocol: TCP
@@ -51,7 +53,6 @@ metadata:
 rules:
   - apiGroups: [policy.cert-manager.io]
     resources: [certificaterequestpolicies]
-    resourceNames: [internal]
     verbs: [use]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-dns
+  labels:
+    homelab.io/team: platform
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  interval: 1h
+  url: oci://registry.k8s.io/external-dns/charts/external-dns
+  ref:
+    tag: 1.24.0
+    digest: sha256:1273036048cd516dfd077a27b653c15c28aba69b676ec3b081e00be90abec8a5
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+# Writes the cluster's own zone, which nothing else writes an address in
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  interval: 1h
+  releaseName: external-dns
+  chartRef:
+    kind: OCIRepository
+    name: external-dns
+  values:
+    sources: [gateway-httproute, gateway-grpcroute, gateway-tlsroute]
+    gatewayNamespace: gateway
+    enableGatewayListenerSets: true
+    # Only for a route that states no hostname, and needed to ignore annotations
+    fqdnTemplates: ["{{ .Name }}.{{ .Namespace }}.${apps_zone}"]
+    domainFilters: ["${apps_zone}"]
+    managedRecordTypes: [A, AAAA]
+    policy: sync
+    registry: noop
+    interval: 5m
+    triggerLoopOnEvent: true
+
+    provider:
+      name: rfc2136
+    extraArgs:
+      # The admission policy checks a route's hostnames, and not its annotations
+      ignore-hostname-annotation: true
+      rfc2136-host: ${dns_primary}
+      rfc2136-port: 53
+      rfc2136-zone: ${apps_zone}
+      rfc2136-tsig-keyname: ${apps_zone}
+      rfc2136-tsig-secret-alg: hmac-sha256
+      rfc2136-axfr: true
+      rfc2136-min-ttl: 300s
+    env:
+      - name: EXTERNAL_DNS_RFC2136_TSIG_SECRET
+        valueFrom:
+          secretKeyRef: { name: "dns-update-key-${dns_update_key_version}", key: key }
+
+    priorityClassName: system-cluster-critical
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+    automountServiceAccountToken: false
+    extraVolumes:
+      - name: token
+        projected:
+          sources:
+            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+    extraVolumeMounts:
+      - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }

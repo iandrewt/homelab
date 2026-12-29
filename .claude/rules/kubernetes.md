@@ -56,6 +56,16 @@ Platform's by its `homelab.io/team: platform` label, so a new component's needs 
 API server is an entity, and what's outside the cluster a DNS name, so DNS goes through Cilium's proxy. What an issuer needs
 is beside the issuer. The webhooks admit the API server alone.
 
+**An app is reached through one shared Gateway, by its team's own objects.** `components/gateway` is Platform's: one address
+per family from the `home` pool, named `gateway.<name>.k8s.<region>.sys` in NetBox, whose own port 80 only redirects. A team
+adds a `ListenerSet`, a route and a `Certificate` in its namespace. A namespace may use names ending in
+`.<namespace>.apps.<name>.k8s.<region>.sys`, its team's, `.<team>.int`, and the short names NetBox gives its team
+(`<name>.int`), which the layer passes on (`names.tf`): `components/admission` holds listeners and routes to that, and a
+`CertificateRequestPolicy` for each team holds certificates to it. external-dns writes the first kind, from routes' hostnames
+alone, and is the only writer of addresses in that zone. A team's name is two CNAMEs the team writes: the name to the app's,
+and its `_acme-challenge` to the app's `_acme-challenge`, so the cluster never holds a team's key. An app's network policy
+admits the Gateway as `fromEntities: [ingress]`.
+
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:
 

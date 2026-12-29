@@ -94,6 +94,9 @@ jobs:
           export pools='[{"name":"a","kind":"pod","ipv4":"10.0.0.0/27","ipv6":"2001:db8::/64","mask4":30},{"name":"b","kind":"lb","exposure":"b","ipv4":"10.0.1.0/27","ipv6":"2001:db8:1::/64"}]'
           flux envsubst --strict < components/pools/pools.yaml > "$RUNNER_TEMP/pools.yaml"
           flux-operator build resourceset -f "$RUNNER_TEMP/pools.yaml" > /dev/null
+          export teams='[{"team":"a"}]' short_names='{"b.example":"a"}' apps_zone=apps.example
+          flux envsubst --strict < components/issuers/teams.yaml > "$RUNNER_TEMP/teams.yaml"
+          flux-operator build resourceset -f "$RUNNER_TEMP/teams.yaml" > /dev/null
 
   # tofu.yml's policy, against its own cases: a rule that matched nothing would pass every plan
   policy:

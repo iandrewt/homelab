@@ -1,0 +1,82 @@
+# The Gateway is shared, so it's here that a namespace is held to its own names: those under it in the
+# cluster's zone, its team's, and the short names NetBox gives its team. cert-manager's policy holds
+# its certificates to the same.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gateway-names
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [listenersets, httproutes, grpcroutes, tlsroutes]
+  variables:
+    - name: names
+      expression: >-
+        object.kind == "ListenerSet"
+          ? object.spec.listeners.map(l, l.?hostname.orValue(""))
+          : object.spec.?hostnames.orValue([])
+    - name: team
+      expression: namespaceObject.metadata.?labels["homelab.io/team"].orValue("")
+    - name: suffixes
+      expression: >-
+        ["." + object.metadata.namespace + ".${apps_zone}"] +
+          (variables.team == "" ? [] : ["." + variables.team + ".int.titmuss.zone"])
+    - name: shortNames
+      expression: >-
+        ${short_names}
+  validations:
+    - expression: >-
+        size(variables.names) > 0 && variables.names.all(n,
+          variables.suffixes.exists(s, n.endsWith(s)) ||
+          (n in variables.shortNames && variables.shortNames[n] == variables.team))
+      messageExpression: >-
+        "Every hostname must be stated, and end in " + variables.suffixes.join(" or ") + ", or be a short name NetBox gives the team"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gateway-names
+spec:
+  policyName: gateway-names
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gateway-listeners
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [gateway.networking.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [gateways, listenersets]
+  validations:
+    - expression: object.kind != "Gateway"
+      message: Platform runs the Gateway. Add listeners to it with a ListenerSet.
+    # A listener with no name to tell it by takes its port from every other team
+    - expression: >-
+        object.kind != "ListenerSet" ||
+          object.spec.listeners.all(l, l.protocol in ["HTTPS", "TLS"] && l.port == 443)
+      message: A listener is HTTPS or TLS, on port 443.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gateway-listeners
+spec:
+  policyName: gateway-listeners
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }

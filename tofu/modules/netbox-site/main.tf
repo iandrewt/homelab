@@ -113,14 +113,14 @@ locals {
     ]
   }
 
-  owned_addresses = [
+  role_addresses = [
     for a in distinct(flatten([for r in data.netbox_ip_addresses.role : [for i in r.ip_addresses : {
       ip_address = i.ip_address, dns_name = i.dns_name, custom_fields = i.custom_fields
       }]])) : {
       address  = split("/", a.ip_address)[0]
       family   = strcontains(a.ip_address, ":") ? "ipv6" : "ipv4"
       dns_name = a.dns_name
+      origins  = [for id in try(jsondecode(a.custom_fields["origins"]), []) : local.asns[id]]
     }
-    if var.origin_asn != null && contains([for id in try(jsondecode(a.custom_fields["origins"]), []) : local.asns[id]], var.origin_asn)
   ]
 }

@@ -49,7 +49,7 @@ tenants: {}
 
 secrets:
   network: [netbox]
-  platform: [cert-manager, proxmox-csi]
+  platform: [cert-manager, external-dns, proxmox-csi]
 
 proxmox_integrations:
   ccm:
