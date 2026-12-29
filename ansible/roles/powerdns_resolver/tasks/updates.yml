@@ -50,7 +50,7 @@
   no_log: true
   when: item.json.key | default('') != powerdns_resolver_update_keys[item.item]
 
-- name: Read what each zone lets write it, and whether it tells the secondaries
+- name: Read what each zone lets write and list it, and whether it tells the secondaries
   ansible.builtin.uri:
     url: "{{ powerdns_resolver_api_url }}/zones/{{ item.0 }}./metadata/{{ item.1.kind }}"
     headers:
@@ -63,9 +63,10 @@
   vars:
     powerdns_resolver_update_metadata:
       - { kind: TSIG-ALLOW-DNSUPDATE, zone: true }
+      - { kind: TSIG-ALLOW-AXFR, zone: true }
       - { kind: NOTIFY-DNSUPDATE }
 
-- name: Let its own key write it, and tell the secondaries as it does
+- name: Let its own key write and list it, and tell the secondaries as it does
   ansible.builtin.uri:
     url: "{{ powerdns_resolver_api_url }}/zones/{{ item.item.0 }}./metadata/{{ item.item.1.kind }}"
     method: PUT
