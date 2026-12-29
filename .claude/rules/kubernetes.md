@@ -111,7 +111,8 @@ config. IPv6 comes first wherever Kubernetes orders families.
 gives the cluster (`kubernetes`) is a dataset of its own with a quota, since the driver's token can delete anything on a
 storage it may use. `mirrored`, the default, keeps a volume until it's deleted by hand; `fast` is one disk, for what can be made
 again. A volume belongs to VM `9000 + number`, which is never made, so rebuilding a node leaves it; `talos-vm` ignores its
-disks for the same reason, so `disk_gb` sizes only a new node. No volume is in a VM's backup or snapshotted: a database backs itself up.
+disks for the same reason, so `disk_gb` sizes only a new node. No volume is in a VM's backup. The node snapshots `mirrored`'s
+hourly, which undoes a bad change to a volume but goes with it when it's deleted: a database backs itself up.
 
 **Pods are addressed like EKS prefix delegation**: Cilium's multi-pool IPAM hands nodes `/28`s
 and `/80`s from shared pools as their pods need them, and BGP advertises the chunks. A pool is a

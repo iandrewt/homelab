@@ -17,8 +17,10 @@ deb13cis_rule_6_3_3: false
 proxmox_node_datasets:
   nvme/au1-k8s-shared:
     quota: 350G
+  # Its snapshots count towards the quota
   tank/au1-k8s-shared:
     quota: 400G
+    snapshots: { hourly: 24, daily: 7 }
   tank/network:
     quota: 200G
   tank/platform:

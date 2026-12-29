@@ -50,3 +50,30 @@
   loop_control:
     label: "{{ item.key }}"
   when: item.key.split('/') | first in proxmox_node_zpools
+
+- name: Install what takes and prunes snapshots
+  ansible.builtin.apt:
+    name: sanoid
+
+- name: Its directory, which the package leaves out
+  ansible.builtin.file:
+    path: /etc/sanoid
+    state: directory
+    mode: "0755"
+
+# Recursive, so every volume in a dataset is from one moment. Its own timer runs it, and not while this is empty
+- name: Snapshots
+  ansible.builtin.copy:
+    dest: /etc/sanoid/sanoid.conf
+    mode: "0644"
+    content: |
+      {% for dataset, d in proxmox_node_datasets.items() if d.snapshots is defined and dataset.split('/') | first in proxmox_node_zpools %}
+      [{{ dataset }}]
+      recursive = zfs
+      autosnap = yes
+      autoprune = yes
+      {% for period in ['frequently', 'hourly', 'daily', 'weekly', 'monthly', 'yearly'] %}
+      {{ period }} = {{ d.snapshots[period] | default(0) }}
+      {% endfor %}
+
+      {% endfor %}
