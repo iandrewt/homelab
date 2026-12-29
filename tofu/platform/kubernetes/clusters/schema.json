@@ -192,6 +192,15 @@
         }
       }
     },
+    "aws_backups": {
+      "description": "Namespaces whose Postgres databases back up to AWS rather than the NAS: their `postgres` service account takes a role of the namespace's own, which platform/aws/kubernetes makes.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+      }
+    },
     "proxmox": {
       "description": "The Proxmox clusters its VMs may be on: a superset, since a provider has to outlive what it made.",
       "type": "array",

@@ -1,0 +1,89 @@
+# The operator and the plugin each hold the other's certificate, so nothing above them is needed
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: self-signed
+  namespace: cloudnative-pg
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: barman-cloud-server
+  namespace: cloudnative-pg
+spec:
+  secretName: barman-cloud-server-tls
+  dnsNames: [barman-cloud]
+  usages: [digital signature, server auth]
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: self-signed
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: barman-cloud-client
+  namespace: cloudnative-pg
+spec:
+  secretName: barman-cloud-client-tls
+  dnsNames: [barman-cloud-client]
+  usages: [digital signature, client auth]
+  privateKey:
+    algorithm: ECDSA
+    size: 384
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: self-signed
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: cloudnative-pg
+spec:
+  selector:
+    issuerRef:
+      group: cert-manager.io
+      kind: Issuer
+      name: self-signed
+    namespace:
+      matchNames: [cloudnative-pg]
+  allowed:
+    dnsNames:
+      required: true
+      values: [barman-cloud, barman-cloud-client]
+    usages: [digital signature, server auth, client auth]
+  constraints:
+    privateKey:
+      algorithm: ECDSA
+      minSize: 384
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: certificate-policy
+  namespace: cloudnative-pg
+rules:
+  - apiGroups: [policy.cert-manager.io]
+    resources: [certificaterequestpolicies]
+    resourceNames: [cloudnative-pg]
+    verbs: [use]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: certificate-policy
+  namespace: cloudnative-pg
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: certificate-policy
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager
+    namespace: cert-manager

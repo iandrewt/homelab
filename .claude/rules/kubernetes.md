@@ -114,6 +114,16 @@ again. A volume belongs to VM `9000 + number`, which is never made, so rebuildin
 disks for the same reason, so `disk_gb` sizes only a new node. No volume is in a VM's backup. The node snapshots `mirrored`'s
 hourly, which undoes a bad change to a volume but goes with it when it's deleted: a database backs itself up.
 
+**A database is its application's own**, a CloudNativePG `Cluster` in its namespace, on the one Postgres `components/postgres`
+names, so an update is a digest there. It's two instances on two nodes, which on one Proxmox host is no second copy.
+
+**Its backups go to the NAS's S3** (`s3.au1.sys.titmuss.zone`) as it writes them, by the Barman Cloud plugin, in a bucket of its
+namespace's own with a key from Parameter Store; the NAS copies them to the other NAS and offsite, once a day each. A database that
+can't lose a day to losing the house backs up to AWS instead: the cluster file's `aws_backups` lists its namespace, `platform/aws/kubernetes`
+makes that a role, and its `postgres` service account, which each `Cluster` there names, takes it with a projected token. Nobody
+else may read those, a plan's role included, and what a database deletes is kept another 30 days. **A restore is a new `Cluster`** with
+a name of its own: one made over another's backups starts, says it's healthy, and archives nothing.
+
 **Pods are addressed like EKS prefix delegation**: Cilium's multi-pool IPAM hands nodes `/28`s
 and `/80`s from shared pools as their pods need them, and BGP advertises the chunks. A pool is a
 NetBox sub-pool of the cluster's block (`pods-default`, `pods-storage`), or a block of its own

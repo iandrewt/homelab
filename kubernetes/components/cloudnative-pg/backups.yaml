@@ -1,0 +1,79 @@
+# Archives each database to S3 as it's written, from a sidecar beside it
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: plugin-barman-cloud
+  namespace: cloudnative-pg
+spec:
+  interval: 1h
+  url: oci://ghcr.io/cloudnative-pg/charts/plugin-barman-cloud
+  ref:
+    tag: 0.9.0
+    digest: sha256:d34ada2eedffaee9153c6ae31e0e5b93fd28765cc8fba7c5fb45d4ed6b60df1a
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: plugin-barman-cloud
+  namespace: cloudnative-pg
+spec:
+  dependsOn:
+    - name: cloudnative-pg
+  interval: 1h
+  releaseName: plugin-barman-cloud
+  chartRef:
+    kind: OCIRepository
+    name: plugin-barman-cloud
+  values:
+    # While the operator can't reach this, no database fails over
+    replicaCount: 2
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: plugin-barman-cloud
+
+    # Ours, since the chart's are RSA
+    certificate:
+      createIssuer: false
+      createClientCertificate: false
+      createServerCertificate: false
+
+    priorityClassName: system-cluster-critical
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+  # The chart can't mount the token by hand
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: plugin-barman-cloud
+              spec:
+                template:
+                  spec:
+                    automountServiceAccountToken: false
+                    volumes:
+                      - name: token
+                        projected:
+                          sources:
+                            - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+                            - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+                            - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+                    containers:
+                      - name: barman-cloud
+                        volumeMounts:
+                          - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }

@@ -42,3 +42,7 @@ spec:
       # Proxmox CCM labels each node with the cell and host its volumes are on
       proxmox-csi:
         dependsOn: [pools, proxmox-ccm, external-secrets]
+      cloudnative-pg:
+        dependsOn: [cilium, cert-manager]
+      postgres:
+        dependsOn: [cloudnative-pg]

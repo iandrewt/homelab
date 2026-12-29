@@ -24,3 +24,5 @@ spec:
       - metrics-server
       - issuers
       - proxmox-csi
+      - cloudnative-pg
+      - postgres
