@@ -385,6 +385,10 @@ service_templates:
     protocol: tcp
     ports:
       - 443
+  S3:
+    protocol: tcp
+    ports:
+      - 443
   SMB:
     protocol: tcp
     ports:

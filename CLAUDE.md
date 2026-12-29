@@ -142,8 +142,8 @@ computes; what a prefix must satisfy is NetBox's own containment. The design is 
   may come from the VIP it will serve, so no host pins any.
 - **A leased address is status `dhcp`**, recorded once leased, never decided ahead; `active` is
   what a host configures itself, `reserved` held and unused. The only static addresses are
-  Proxmox nodes', gateways and routed service addresses; on a VLAN-only network each interface's
-  is its EUI-64.
+  Proxmox nodes', a NAS's management (its UI binds only to those, and otherwise to every network it's on), gateways and
+  routed service addresses; on a VLAN-only network each interface's is its EUI-64.
 
 ## BGP
 
