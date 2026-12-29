@@ -95,6 +95,7 @@ Each file is a contract for one thing, and nothing reaches across:
 | `tofu/platform/proxmox/clusters/<name>.yaml` | a Proxmox cell: nodes, storage, MAC prefix, the API endpoint, what it grants each tenant |
 | `tofu/platform/proxmox/images/<site>.yaml` | the site's pinned image library, on storage every cell there mounts |
 | `tofu/platform/kubernetes/clusters/<name>.yaml` | a Kubernetes cluster: versions, node classes, VMs, the cells it may use, the integrations it asks them for |
+| `tofu/platform/storage/nas/<name>.yaml` | what Platform keeps on a NAS: the S3 bucket and key of each namespace whose databases back up there |
 | `kubernetes/fleet/<name>/` | the ring a cluster runs, and nothing else Flux reads from Git |
 | `tofu/<team>/<kind>/` | a team's workloads, a layer per kind with a workspace per instance |
 

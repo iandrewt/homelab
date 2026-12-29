@@ -3,4 +3,4 @@ title: Platform
 comment: The Platform team.
 kind: infrastructure
 roles:
-  kubernetes: [cluster-keys, secrets-writer-platform]
+  kubernetes: [cluster-keys, secrets-writer-network, secrets-writer-platform]

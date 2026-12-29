@@ -118,7 +118,7 @@ hourly, which undoes a bad change to a volume but goes with it when it's deleted
 names, so an update is a digest there. It's two instances on two nodes, which on one Proxmox host is no second copy.
 
 **Its backups go to the NAS's S3** (`s3.au1.sys.titmuss.zone`) as it writes them, by the Barman Cloud plugin, in a bucket of its
-namespace's own with a key from Parameter Store; the NAS copies them to the other NAS and offsite, once a day each. A database that
+namespace's own with a key from Parameter Store, both of which `platform/storage` makes; the NAS copies them to the other NAS and offsite, once a day each. A database that
 can't lose a day to losing the house backs up to AWS instead: the cluster file's `aws_backups` lists its namespace, `platform/aws/kubernetes`
 makes that a role, and its `postgres` service account, which each `Cluster` there names, takes it with a projected token. Nobody
 else may read those, a plan's role included, and what a database deletes is kept another 30 days. **A restore is a new `Cluster`** with

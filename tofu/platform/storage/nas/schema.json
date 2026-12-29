@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/iandrewt/homelab/tofu/platform/storage/nas/schema.json",
+  "title": "A NAS, and what Platform keeps on it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["endpoint", "s3"],
+  "properties": {
+    "endpoint": { "type": "string", "pattern": "^wss://[^/]+/api/current$" },
+    "s3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset", "databases"],
+      "properties": {
+        "dataset": { "type": "string", "description": "The dataset every bucket's own is made in" },
+        "databases": {
+          "type": "object",
+          "description": "The namespaces whose databases back up here, by cluster",
+          "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

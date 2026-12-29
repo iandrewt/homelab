@@ -18,6 +18,7 @@ fi
 case "$layer" in
   */admin/images | tofu/network/connectors | tofu/network/dns | tofu/security/pki) instances=tofu/platform/proxmox/images ;;
   tofu/platform/kubernetes) instances=tofu/platform/kubernetes/clusters ;;
+  tofu/platform/storage) instances=tofu/platform/storage/nas ;;
   *) instances=tofu/platform/proxmox/clusters ;;
 esac
 for instance in "$instances"/*.yaml; do

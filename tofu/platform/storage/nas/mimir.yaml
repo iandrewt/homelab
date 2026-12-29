@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=schema.json
+endpoint: wss://mimir.alfheim.infra.titmuss.zone/api/current
+
+s3:
+  # In mimir's B2 sync and its replication to saga
+  dataset: tank/s3
+  databases:
+    au1-k8s-shared: [netbox]
