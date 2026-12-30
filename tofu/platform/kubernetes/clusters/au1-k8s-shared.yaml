@@ -21,6 +21,17 @@ classes:
       cores: 4
       memory_mb: 8192
       disk_gb: 32
+  worker:
+    machine_type: worker
+    lifecycle: permanent
+    talos: v1.14.9
+    extensions: [siderolabs/qemu-guest-agent]
+    install_disk: disk.dev_path == "/dev/sda"
+    vnets: [shrdsan]
+    vm:
+      cores: 8
+      memory_mb: 16384
+      disk_gb: 64
   gpu:
     machine_type: worker
     lifecycle: permanent
@@ -42,6 +53,7 @@ nodes:
   au1-k8s-shared-cp-01: { class: controlplane, proxmox: alf-pve-01, host: yggdrasil }
   au1-k8s-shared-cp-02: { class: controlplane, proxmox: alf-pve-01, host: yggdrasil }
   au1-k8s-shared-cp-03: { class: controlplane, proxmox: alf-pve-01, host: yggdrasil }
+  au1-k8s-shared-worker-01: { class: worker, proxmox: alf-pve-01, host: yggdrasil }
   au1-k8s-shared-gpu-01: { class: gpu, proxmox: alf-pve-01, host: yggdrasil }
 
 secrets: [cert-manager, external-dns, proxmox-csi]
