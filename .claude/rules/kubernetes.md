@@ -80,7 +80,8 @@ Platform's by its `homelab.io/team: platform` label, so a new component's needs 
 
 **A component's namespace lets nothing in or out but what its `network-policy.yaml` names**, in Cilium's own policies: the
 API server is an entity, and what's outside the cluster a DNS name, so DNS goes through Cilium's proxy. What an issuer needs
-is beside the issuer. The webhooks admit the API server alone.
+is beside the issuer. The webhooks admit the API server alone. In `kube-system` each policy names its pods (CoreDNS, the
+descheduler, Hubble's relay), since the rest are on the host network, which only the host firewall holds.
 
 **An app is reached through one shared Gateway, by its team's own objects.** `components/gateway` is Platform's, named after
 its pool, `home`, which gives it an address per family: nothing states one, since a Service may take any that's free. Its

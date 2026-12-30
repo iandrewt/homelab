@@ -151,6 +151,12 @@ locals {
         apiVersion    = "v1alpha1"
         kind          = "KubeAPIServerConfig"
         certExtraSANs = [for f in local.family_order : var.api.addresses[f]]
+        extraArgs = {
+          # The cluster's CA, which signs the kubelets' certificates
+          kubelet-certificate-authority = "/system/secrets/kubernetes/kube-apiserver/ca.crt"
+          # Or a pod's token lasts a year, for clients too old to read it again
+          service-account-extend-token-expiration = "false"
+        }
       },
       # Tokens issued before it had an issuer of its own name the API's address
       {
