@@ -90,6 +90,9 @@ spec:
       enabled: true
       # HTTP/2, which gRPC needs
       enableAlpn: true
+      # components/gateway has it, with parameters
+      gatewayClass:
+        create: "false"
 
     hubble:
       relay:
