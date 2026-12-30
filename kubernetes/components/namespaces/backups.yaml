@@ -1,0 +1,129 @@
+# What a namespace's databases back up to: for each place the cluster's file lets them, its key and where it is
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: namespaces-backups
+  namespace: flux-system
+spec:
+  dependsOn:
+    - { apiVersion: fluxcd.controlplane.io/v1, kind: ResourceSet, name: namespaces, namespace: flux-system, ready: true }
+  inputs: ${namespaces}
+  resourcesTemplate: |
+    <<- if inputs.backups >>
+    # Every database runs as this, which alone may take the role in AWS
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: postgres
+      namespace: << inputs.name >>
+    automountServiceAccountToken: false
+    ---
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: backups-reader
+      namespace: << inputs.name >>
+      annotations:
+        eks.amazonaws.com/role-arn: arn:aws:iam::${secrets_account}:role/secrets-reader-${cluster_name}-backups-<< inputs.name >>
+    automountServiceAccountToken: false
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: backups-reader-token
+      namespace: << inputs.name >>
+    rules:
+      - apiGroups: [""]
+        resources: [serviceaccounts/token]
+        resourceNames: [backups-reader]
+        verbs: [create]
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: backups-reader-token
+      namespace: << inputs.name >>
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: backups-reader-token
+    subjects:
+      - kind: ServiceAccount
+        name: external-secrets
+        namespace: external-secrets
+    ---
+    apiVersion: external-secrets.io/v1
+    kind: SecretStore
+    metadata:
+      name: backups
+      namespace: << inputs.name >>
+    spec:
+      provider:
+        aws:
+          service: ParameterStore
+          region: ap-southeast-2
+          auth:
+            jwt:
+              serviceAccountRef:
+                name: backups-reader
+    <<- range $backup := inputs.backups >>
+    ---
+    # In kro's namespace, out of the team's reach
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: postgres.<< inputs.name >>.<< $backup.to >>
+      namespace: kro
+    data:
+      path: << $backup.path >>
+      endpoint: << $backup.endpoint >>
+      addressing: << $backup.addressing >>
+      region: << $backup.region >>
+      role: << $backup.role | quote >>
+    <<- if not $backup.role >>
+    ---
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: backups-<< $backup.to >>
+      namespace: << inputs.name >>
+    spec:
+      refreshInterval: 6h
+      secretStoreRef:
+        kind: SecretStore
+        name: backups
+      target:
+        template:
+          mergePolicy: Merge
+          # Barman takes a CA from a Secret alone
+          data:
+            roots.pem: ${private_ca_bundle}
+      dataFrom:
+        - extract:
+            key: /${cluster_name}/backups/<< inputs.name >>/<< $backup.to >>
+    <<- end >>
+    <<- end >>
+    ---
+    # Its databases, and what else reads or writes its backups, by its label: a dump, or Barman's own tools
+    apiVersion: cilium.io/v2
+    kind: CiliumClusterwideNetworkPolicy
+    metadata:
+      name: namespace-<< inputs.name >>-backups
+    specs:
+      <<- range $selector := list "{ key: cnpg.io/cluster, operator: Exists }" "{ key: homelab.io/backups, operator: Exists }" >>
+      - endpointSelector:
+          matchLabels:
+            io.kubernetes.pod.namespace: << inputs.name >>
+          matchExpressions:
+            - << $selector >>
+        egress:
+          - toFQDNs:
+              <<- range $backup := inputs.backups >>
+              <<- range $host := $backup.hosts >>
+              - matchName: << $host >>
+              <<- end >>
+              <<- end >>
+            toPorts:
+              - ports: [{ port: "443", protocol: TCP }]
+      <<- end >>
+    <<- end >>

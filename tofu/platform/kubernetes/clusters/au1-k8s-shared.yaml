@@ -48,7 +48,7 @@ nodes:
 secrets: [cert-manager, external-dns, proxmox-csi]
 
 namespaces:
-  netbox: { team: network }
+  netbox: { team: network, backups: [mimir] }
 
 proxmox_integrations:
   ccm:

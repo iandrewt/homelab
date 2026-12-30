@@ -2,7 +2,7 @@
 endpoint: wss://mimir.alfheim.infra.titmuss.zone/api/current
 
 s3:
+  endpoint: https://s3.au1.sys.titmuss.zone
+  region: au1
   # In mimir's B2 sync and its replication to saga
   dataset: tank/s3
-  databases:
-    au1-k8s-shared: [netbox]

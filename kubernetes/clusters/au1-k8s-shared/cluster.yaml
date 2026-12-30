@@ -28,5 +28,6 @@ spec:
       - external-dns
       - proxmox-csi
       - cloudnative-pg
+      - kro
       - postgres
       - namespaces

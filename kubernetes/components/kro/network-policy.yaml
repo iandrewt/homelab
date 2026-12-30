@@ -1,0 +1,14 @@
+# Nothing in, and nothing out but the API server
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default
+  namespace: kro
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports: [{ port: "6443", protocol: TCP }]

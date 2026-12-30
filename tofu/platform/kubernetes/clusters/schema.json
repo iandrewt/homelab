@@ -206,7 +206,7 @@
             "exclusiveMinimum": 0
           },
           "memory": {
-            "description": "The most its pods may use in all: 4Gi if it doesn't say.",
+            "description": "The most its pods may use in all: 8Gi if it doesn't say.",
             "type": "string",
             "pattern": "^[1-9][0-9]*[MG]i$"
           },
@@ -266,6 +266,15 @@
                 "home",
                 "internet"
               ]
+            }
+          },
+          "backups": {
+            "description": "Where its databases may back up to: a NAS in tofu/platform/storage/nas, or `aws` for what can't lose a day to losing the house.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
             }
           }
         }

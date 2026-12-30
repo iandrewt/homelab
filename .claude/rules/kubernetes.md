@@ -142,15 +142,25 @@ again. A volume belongs to VM `9000 + number`, which is never made, so rebuildin
 disks for the same reason, so `disk_gb` sizes only a new node. No volume is in a VM's backup. The node snapshots `mirrored`'s
 hourly, which undoes a bad change to a volume but goes with it when it's deleted: a database backs itself up.
 
-**A database is its application's own**, a CloudNativePG `Cluster` in its namespace, on the one Postgres `components/postgres`
-names, so an update is a digest there. It's two instances on two nodes, which on one Proxmox host is no second copy.
+**A database is a `Postgres`** ([docs/databases.md](../../docs/databases.md)), a kind of ours in `components/postgres/kind.yaml`, which
+kro turns into a CloudNativePG `Cluster`, its `ObjectStore`, its nightly backup and the policy its instances reach each other by. A
+team decides its version, size and backups, and can't make a `Cluster` itself. The image is a digest in `images.yaml`, so an
+update there reaches every database, a replica first. Two instances on one Proxmox host is no second copy.
 
-**Its backups go to the NAS's S3** (`s3.au1.sys.titmuss.zone`) as it writes them, by the Barman Cloud plugin, in a bucket of its
-namespace's own with a key from Parameter Store, both of which `platform/storage` makes; the NAS copies them to the other NAS and offsite, once a day each. A database that
-can't lose a day to losing the house backs up to AWS instead: the cluster file's `aws_backups` lists its namespace, `platform/aws/kubernetes`
-makes that a role, and its `postgres` service account, which each `Cluster` there names, takes it with a projected token. Nobody
-else may read those, a plan's role included, and what a database deletes is kept another 30 days. **A restore is a new `Cluster`** with
-a name of its own: one made over another's backups starts, says it's healthy, and archives nothing.
+**kro holds only what each kind's own `ClusterRole` gives it**, by the label `rbac.kro.run/aggregate-to-controller`, and what its chart does:
+every ConfigMap and CRD, no Secret, no pod. It checks each expression's
+type, so both sides of a `?:` match, or are `dyn()`; `omit()` leaves a field out. After a change to a kind's schema its objects
+say they aren't ready for a minute, and what they made is left alone, as it is if the kind itself is deleted.
+
+**Backups are a service Platform runs.** A namespace's `backups` in the cluster's file says where its databases may back up to, and
+`namespaces/backups.yaml` makes what that needs, holding the place itself in a ConfigMap in `kro`, out of the team's reach. A NAS gives the namespace
+a bucket, whose key `platform/storage` writes to `/<cluster>/backups/<namespace>/<nas>`, and that namespace's `backups-reader` alone reads.
+`aws` gives it a role instead, taken by its `postgres` service account, which every database runs as. Nobody else may read
+those, a plan's role included, and what a database deletes is kept another 30 days. **Each database archives under a name of its own
+for good**, its `status.server`: one made over another's backups starts, says it's healthy, and archives nothing.
+
+**The label `cnpg.io/cluster` is CloudNativePG's alone to give**, which admission holds, since the network lets what has it reach
+the API server and the backups, and the database's `Service` sends it connections.
 
 **Pods are addressed like EKS prefix delegation**: Cilium's multi-pool IPAM hands nodes `/28`s
 and `/80`s from shared pools as their pods need them, and BGP advertises the chunks. A pool is a

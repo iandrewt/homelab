@@ -58,12 +58,6 @@ terraform {
 locals {
   team = "platform"
   nas  = yamldecode(file("${path.module}/nas/${terraform.workspace}.yaml"))
-
-  # By cluster, its namespaces
-  namespaces = {
-    for cluster in keys(local.nas.s3.databases) :
-    cluster => yamldecode(file("${path.module}/../kubernetes/clusters/${cluster}.yaml")).namespaces
-  }
 }
 
 module "tenancy" {
@@ -87,13 +81,10 @@ provider "truenas" {
   api_key  = ephemeral.onepassword_item.truenas.credential
 }
 
-# A key is vended to the team whose database it's for, by the role that writes only that team's
 provider "aws" {
-  alias    = "writer"
-  for_each = toset(flatten([for namespaces in values(local.namespaces) : [for n in values(namespaces) : n.team]]))
-
+  alias   = "writer"
   region  = "ap-southeast-2"
-  profile = "homelab-kubernetes-secrets-writer-${each.key}"
+  profile = "homelab-kubernetes-secrets-writer-platform"
 
   default_tags {
     tags = { managed-by = "opentofu", layer = "platform/storage" }

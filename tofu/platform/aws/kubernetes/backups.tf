@@ -4,11 +4,11 @@
 locals {
   databases = merge([
     for cluster, c in local.clusters : {
-      for namespace in try(c.aws_backups, []) : "${cluster}-${namespace}" => {
+      for namespace, n in try(c.namespaces, {}) : "${cluster}-${namespace}" => {
         issuer    = "${module.issuers.kubernetes}/${cluster}"
         namespace = namespace
         path      = "${cluster}/${namespace}"
-      }
+      } if contains(try(n.backups, []), "aws")
     }
   ]...)
 

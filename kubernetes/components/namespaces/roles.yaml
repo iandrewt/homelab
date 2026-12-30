@@ -39,6 +39,12 @@ rules:
   - apiGroups: [external-secrets.io]
     resources: [externalsecrets]
     verbs: *change
+  - apiGroups: [homelab.io]
+    resources: [postgres]
+    verbs: *change
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [backups]
+    verbs: *change
   - apiGroups: [helm.toolkit.fluxcd.io]
     resources: [helmreleases]
     verbs: *change
@@ -59,4 +65,13 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [gateway.networking.k8s.io]
     resources: [grpcroutes, httproutes, listenersets, tlsroutes]
+    verbs: [get, list, watch]
+  - apiGroups: [homelab.io]
+    resources: [postgres]
+    verbs: [get, list, watch]
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [backups, clusters, scheduledbackups]
+    verbs: [get, list, watch]
+  - apiGroups: [barmancloud.cnpg.io]
+    resources: [objectstores]
     verbs: [get, list, watch]

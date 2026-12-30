@@ -1,0 +1,154 @@
+# A team's database: what it says is here, and everything else about one is ours
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: postgres
+  annotations:
+    # Its expressions look like Flux's variables
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  schema:
+    group: homelab.io
+    apiVersion: v1alpha1
+    kind: Postgres
+    plural: postgres
+    spec:
+      version: integer | required=true minimum=18 maximum=18 description="Postgres' major version"
+      storage: string | required=true description="The size of each instance's disk, which can grow and never shrink"
+      memory: string | default="512Mi" description="What each instance may use"
+      instances: integer | default=2 minimum=1 maximum=3 description="One takes writes and the rest are copies, ready to take over"
+      backup:
+        to: string | required=true description="One of the namespace's `backups` in the cluster's file"
+        keep: string | default="30d" pattern="^[1-9][0-9]*[dwm]$" description="How far back it can be restored to"
+      restore:
+        from: string | default="" description="The `status.server` of the database to start from. It's read once, as this one is made"
+        at: string | default="" description="The moment to go back to, such as 2026-12-30 06:00:00+00. The latest there is, if it doesn't say"
+    status:
+      host: ${cluster.status.writeService}
+      server: ${cluster.spec.plugins[0].parameters.serverName}
+      phase: ${cluster.status.phase}
+      # Ready whether or not its backups work. A restore needs both of these
+      backedUp: ${["ContinuousArchiving", "LastBackupSucceeded"].all(t, cluster.status.conditions.exists(c, c.type == t && c.status == "True"))}
+    additionalPrinterColumns:
+      - { name: Version, type: integer, jsonPath: .spec.version }
+      - { name: Ready, type: string, jsonPath: '.status.conditions[?(@.type=="Ready")].status' }
+      - { name: Backed Up, type: boolean, jsonPath: .status.backedUp }
+      - { name: Phase, type: string, jsonPath: .status.phase }
+      - { name: Host, type: string, jsonPath: .status.host }
+      - { name: Server, type: string, jsonPath: .status.server }
+      - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+  resources:
+    # Platform's, so what a database backs up to isn't its team's to change
+    - id: destination
+      externalRef:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          namespace: kro
+          name: ${"postgres." + schema.metadata.namespace + "." + schema.spec.backup.to}
+
+    - id: store
+      template:
+        apiVersion: barmancloud.cnpg.io/v1
+        kind: ObjectStore
+        metadata:
+          name: ${schema.metadata.name}
+        spec:
+          retentionPolicy: ${schema.spec.backup.keep}
+          configuration:
+            destinationPath: ${destination.data.path}
+            endpointURL: ${destination.data.endpoint}
+            endpointCA: '${destination.data.role != "" ? omit() : {"name": "backups-" + schema.spec.backup.to, "key": "roots.pem"}}'
+            s3AddressingStyle: ${destination.data.addressing}
+            s3Credentials:
+              inheritFromIAMRole: ${destination.data.role != ""}
+              accessKeyId: '${destination.data.role != "" ? omit() : {"name": "backups-" + schema.spec.backup.to, "key": "access-key-id"}}'
+              secretAccessKey: '${destination.data.role != "" ? omit() : {"name": "backups-" + schema.spec.backup.to, "key": "secret-access-key"}}'
+            wal: { compression: zstd }
+            data: { compression: zstd }
+          instanceSidecarConfiguration:
+            resources:
+              requests: { cpu: 10m, memory: 128Mi }
+              limits: { memory: 512Mi }
+            env:
+              - { name: AWS_REGION, value: "${destination.data.region}" }
+              - { name: AWS_DEFAULT_REGION, value: "${destination.data.region}" }
+              - { name: AWS_ROLE_ARN, value: "${destination.data.role}" }
+              - { name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /projected/aws/token }
+
+    - id: network
+      template:
+        apiVersion: cilium.io/v2
+        kind: CiliumNetworkPolicy
+        metadata:
+          name: ${"postgres-" + schema.metadata.name}
+        spec:
+          endpointSelector:
+            matchLabels:
+              cnpg.io/cluster: ${schema.metadata.name}
+          ingress:
+            - fromEndpoints:
+                - matchLabels:
+                    cnpg.io/cluster: ${schema.metadata.name}
+              toPorts:
+                - ports: [{ port: "5432", protocol: TCP }, { port: "8000", protocol: TCP }]
+          egress:
+            - toEndpoints:
+                - matchLabels:
+                    cnpg.io/cluster: ${schema.metadata.name}
+              toPorts:
+                - ports: [{ port: "5432", protocol: TCP }, { port: "8000", protocol: TCP }]
+
+    - id: cluster
+      readyWhen:
+        - ${cluster.status.conditions.exists(c, c.type == "Ready" && c.status == "True")}
+      template:
+        apiVersion: postgresql.cnpg.io/v1
+        kind: Cluster
+        metadata:
+          name: ${schema.metadata.name}
+        spec:
+          instances: ${schema.spec.instances}
+          imageCatalogRef:
+            apiGroup: postgresql.cnpg.io
+            kind: ClusterImageCatalog
+            name: postgres
+            major: ${schema.spec.version}
+          postgresql:
+            parameters:
+              ssl_groups: X25519MLKEM768
+            synchronous: '${schema.spec.instances == 1 ? omit() : {"method": "any", "number": 1, "dataDurability": "preferred"}}'
+          storage:
+            size: ${schema.spec.storage}
+          resources:
+            requests: { cpu: 50m, memory: "${schema.spec.memory}" }
+            limits: { memory: "${schema.spec.memory}" }
+          serviceAccountName: postgres
+          projectedVolumeTemplate:
+            sources:
+              - serviceAccountToken: { path: aws/token, audience: sts.amazonaws.com, expirationSeconds: 3600 }
+          plugins:
+            - name: barman-cloud.cloudnative-pg.io
+              isWALArchiver: true
+              parameters:
+                barmanObjectName: ${store.metadata.name}
+                # Its own for good: a database made over another's backups says it's healthy, and archives nothing
+                serverName: ${schema.metadata.name + "-" + schema.metadata.uid.substring(0, 8)}
+          bootstrap: '${schema.spec.restore.from == "" ? omit() : {"recovery": schema.spec.restore.at == "" ? dyn({"source": "before"}) : dyn({"source": "before", "recoveryTarget": {"targetTime": schema.spec.restore.at}})}}'
+          externalClusters: '${schema.spec.restore.from == "" ? omit() : [{"name": "before", "plugin": {"name": "barman-cloud.cloudnative-pg.io", "parameters": {"barmanObjectName": store.metadata.name, "serverName": schema.spec.restore.from}}}]}'
+
+    - id: nightly
+      template:
+        apiVersion: postgresql.cnpg.io/v1
+        kind: ScheduledBackup
+        metadata:
+          name: ${schema.metadata.name}
+        spec:
+          # Seconds first, in UTC
+          schedule: "0 0 16 * * *"
+          immediate: true
+          backupOwnerReference: self
+          cluster: { name: "${cluster.metadata.name}" }
+          method: plugin
+          pluginConfiguration:
+            name: barman-cloud.cloudnative-pg.io

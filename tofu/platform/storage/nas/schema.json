@@ -10,14 +10,11 @@
     "s3": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["dataset", "databases"],
+      "required": ["endpoint", "region", "dataset"],
       "properties": {
-        "dataset": { "type": "string", "description": "The dataset every bucket's own is made in" },
-        "databases": {
-          "type": "object",
-          "description": "The namespaces whose databases back up here, by cluster",
-          "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "type": "string" } }
-        }
+        "endpoint": { "type": "string", "description": "Where it answers, by its certificate's name", "pattern": "^https://[^/]+$" },
+        "region": { "type": "string" },
+        "dataset": { "type": "string", "description": "The dataset every bucket's own is made in" }
       }
     }
   }

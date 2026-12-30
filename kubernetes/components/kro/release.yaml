@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kro
+  labels:
+    homelab.io/team: platform
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kro
+  namespace: kro
+spec:
+  interval: 1h
+  url: oci://registry.k8s.io/kro/charts/kro
+  ref:
+    tag: 0.10.0
+    digest: sha256:56561368ed4c574520e8bd6a677a2e6c66333fb90e759ff4f2f068341fe9956c
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kro
+  namespace: kro
+spec:
+  interval: 1h
+  releaseName: kro
+  chartRef:
+    kind: OCIRepository
+    name: kro
+  values:
+    # Only what each kind's own ClusterRole gives it: the default is every right there is
+    rbac:
+      mode: aggregation
+    config:
+      logEncoder: json
+      featureGates:
+        # An optional field is left out, where the API would refuse it empty
+        CELOmitFunction: true
+    deployment:
+      priorityClassName: system-cluster-critical
+      # It writes in any namespace, so it runs where no tenant's pods do
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
+      resources:
+        requests: { cpu: 10m, memory: 128Mi }
+        limits: { cpu: null }
+      extraVolumes:
+        - name: token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3607 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+              - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+      extraVolumeMounts:
+        - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+  # The chart can't turn off the token every pod is given
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

@@ -1,5 +1,6 @@
 # Each cluster's secrets, in Parameter Store at `/<cluster>/<team>/<name>`: a team's reader is its namespaces' alone, by
-# their own tokens, and its writer is for its own layers
+# their own tokens, and its writer is for its own layers. The keys to a namespace's backups are at
+# `/<cluster>/backups/<namespace>/<nas>`, Platform's to write and that namespace's to read
 
 locals {
   clusters_dir = "${path.module}/../../kubernetes/clusters"
@@ -13,17 +14,27 @@ locals {
     )
   }
 
-  readers = merge([
-    for cluster, c in local.clusters : {
-      for team, namespaces in local.reads[cluster] : "${cluster}-${team}" => {
-        issuer     = "${module.issuers.kubernetes}/${cluster}"
-        namespaces = namespaces
-        path       = "${cluster}/${team}"
-        team       = team
-      } if length(namespaces) > 0
-    }
-  ]...)
-  writers = { for r in values(local.readers) : r.team => r.path... }
+  readers = merge(flatten([
+    for cluster, c in local.clusters : [
+      {
+        for team, namespaces in local.reads[cluster] : "${cluster}-${team}" => {
+          issuer   = "${module.issuers.kubernetes}/${cluster}"
+          accounts = [for n in namespaces : "${n}:secrets-reader"]
+          path     = "${cluster}/${team}"
+          writer   = team
+        } if length(namespaces) > 0
+      },
+      {
+        for name, n in try(c.namespaces, {}) : "${cluster}-backups-${name}" => {
+          issuer   = "${module.issuers.kubernetes}/${cluster}"
+          accounts = ["${name}:backups-reader"]
+          path     = "${cluster}/backups/${name}"
+          writer   = "platform"
+        } if length(setsubtract(try(n.backups, []), ["aws"])) > 0
+      },
+    ]
+  ])...)
+  writers = { for r in values(local.readers) : r.writer => r.path... }
 
   parameters = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter"
 }
@@ -60,7 +71,7 @@ resource "aws_iam_role" "secrets_reader" {
       Condition = {
         StringEquals = {
           "${each.value.issuer}:aud" = "sts.amazonaws.com"
-          "${each.value.issuer}:sub" = [for n in each.value.namespaces : "system:serviceaccount:${n}:secrets-reader"]
+          "${each.value.issuer}:sub" = [for a in each.value.accounts : "system:serviceaccount:${a}"]
         }
       }
     }]

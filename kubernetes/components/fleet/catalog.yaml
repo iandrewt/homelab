@@ -50,7 +50,9 @@ spec:
         dependsOn: [pools, proxmox-ccm, external-secrets]
       cloudnative-pg:
         dependsOn: [cilium, cert-manager]
+      kro:
+        dependsOn: [cilium]
       postgres:
-        dependsOn: [cloudnative-pg]
+        dependsOn: [cloudnative-pg, kro]
       namespaces:
-        dependsOn: [admission, cilium, external-secrets]
+        dependsOn: [admission, cilium, external-secrets, kro]

@@ -1,0 +1,59 @@
+# The network lets a database's pods reach the API server and its backups, and its Service sends them the app's connections,
+# all by this label, so it's CloudNativePG's alone to give
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: database-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: given
+      expression: >-
+        "cnpg.io/cluster" in object.metadata.?labels.orValue({}) &&
+          (oldObject == null || oldObject.metadata.?labels["cnpg.io/cluster"].orValue("") != object.metadata.labels["cnpg.io/cluster"])
+  validations:
+    # Its Jobs' pods are made by Kubernetes, and those Jobs by it alone, below
+    - expression: >-
+        request.userInfo.username in ["system:serviceaccount:cloudnative-pg:cloudnative-pg", "system:serviceaccount:kube-system:job-controller"]
+      message: "The label cnpg.io/cluster is for databases: CloudNativePG gives it to the pods it makes."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: database-pods
+spec:
+  policyName: database-pods
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: database-jobs
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [jobs]
+  matchConditions:
+    - name: given
+      expression: '"cnpg.io/cluster" in object.spec.template.metadata.?labels.orValue({}) && oldObject == null'
+  validations:
+    - expression: request.userInfo.username == "system:serviceaccount:cloudnative-pg:cloudnative-pg"
+      message: "The label cnpg.io/cluster is for databases: CloudNativePG gives it to the pods it makes."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: database-jobs
+spec:
+  policyName: database-jobs
+  validationActions: [Deny]

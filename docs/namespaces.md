@@ -20,7 +20,7 @@ namespaces:
   minecraft:
     team: household-it
     cpu: 4
-    memory: 8Gi
+    memory: 16Gi
     storage: 50Gi
     egress:
       sessionserver.mojang.com: [443]
@@ -32,8 +32,9 @@ namespaces:
 | --- | --- | --- |
 | `team` | whose it is, from [`teams/`](../tofu/identity/tenancy/teams) | |
 | `cpu` | cores its pods may request, in all | 2 |
-| `memory` | what its pods may use, in all | 4Gi |
+| `memory` | what its pods may use, in all | 8Gi |
 | `storage` | what its volumes may hold, in all | 20Gi |
+| `backups` | where its [databases](databases.md) may back up to: a NAS, or `aws` | nowhere |
 | `egress` | names it may reach outside the cluster, and the TCP ports there | none |
 | `ingress` | ports it takes from outside the cluster on an address of its own | none |
 
