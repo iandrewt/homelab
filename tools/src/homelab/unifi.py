@@ -488,13 +488,11 @@ def ca(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
 
 
 def services(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
-    """What each cluster's Gateway for the homes serves."""
-    addresses = sorted({a for host in site["services"].values() if (s := host.get("HTTPS")) and s["sources"]
-                        and not s["sources"]["internet"] for a in s["addresses"]})
-    if not addresses:
-        raise UnifiError(f"no HTTPS Service at {site['slug']} is for the homes alone")
+    """The home services segment, where each cluster's Gateway takes its address."""
+    segment = site["segments"]["home-services"]
     return [policy(c, "Allow Home Services", "ALLOW", side(c, z),
-                   side(c, "Workloads", addresses=addresses, port=ports(443)), scope("TCP")) for z in HOME]
+                   side(c, "Workloads", addresses=segment["ipv4"] + segment["ipv6"], port=ports(443)), scope("TCP"))
+            for z in HOME]
 
 
 def connector(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:

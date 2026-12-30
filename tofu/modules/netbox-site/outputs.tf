@@ -45,15 +45,12 @@ output "assigned" {
   value = {
     for role, prefixes in local.role_prefixes : role => {
       for family in keys(local.families) : family => [
-        for a in local.role_addresses : { address = a.address, family = a.family, dns_name = a.dns_name }
-        if var.origin_asn != null && a.family == family && anytrue([
-          for p in prefixes : cidrcontains(p.prefix, a.address) && contains(concat(a.origins, [p.origin]), var.origin_asn)
-          if p.family == family
-        ])
+        for a in local.owned_addresses : a
+        if a.family == family && anytrue([for p in prefixes : cidrcontains(p.prefix, a.address) if p.family == family])
       ]
     }
   }
-  description = "Per role slug and family: the addresses inside them `origin_asn` originates, each itself or with its prefix, and each `dns_name`."
+  description = "Per role slug and family: the addresses inside them `origin_asn` is among the origins of, with each `dns_name`."
 }
 
 output "trusted" {
