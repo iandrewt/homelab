@@ -88,6 +88,8 @@ spec:
     # Talos applies its CRDs before Cilium: the operator only looks for them when it starts
     gatewayAPI:
       enabled: true
+      # HTTP/2, which gRPC needs
+      enableAlpn: true
 
     hubble:
       relay:

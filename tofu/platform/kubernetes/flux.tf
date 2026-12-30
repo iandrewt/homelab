@@ -114,7 +114,6 @@ module "fleet" {
     apps_zone              = local.apps_zone
     dns_primary            = local.cluster.dns_primary
     dns_update_key_version = tostring(local.dns_update_key_version)
-    gateway_addresses      = jsonencode([for a in local.gateway : { type = "IPAddress", value = a }])
     short_names            = jsonencode(local.short_names)
     teams                  = jsonencode([for team in keys(module.tenancy.teams) : { team = team }])
     proxmox_ccm_hash       = local.proxmox_ccm_hash
