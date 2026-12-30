@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "What the clusters run. Dependabot has the rest, and pins.yml the images",
+  "extends": [":disableDependencyDashboard"],
+  "enabledManagers": ["flux", "custom.regex"],
+  "commitMessagePrefix": "chore(kubernetes):",
+  "prHourlyLimit": 0,
+  "rebaseWhen": "conflicted",
+  "vulnerabilityAlerts": { "enabled": false },
+  "flux": {
+    "managerFilePatterns": ["/^kubernetes/.+\\.yaml$/"]
+  },
+  "customManagers": [
+    {
+      "description": "Flux itself, which the flux manager doesn't read from a FluxInstance",
+      "customType": "regex",
+      "managerFilePatterns": ["/^kubernetes/clusters/[^/]+/flux-instance\\.yaml$/"],
+      "matchStrings": ["distribution:\\s+version: \"(?<currentValue>[\\d.]+)\""],
+      "depNameTemplate": "fluxcd/flux2",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^kubernetes/components/postgres/images\\.yaml$/", "/^\\.github/renovate\\.image$/"],
+      "matchStrings": ["(?<depName>ghcr\\.io/[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "A major version of Postgres is an upgrade of every database, planned by hand",
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Its own image, released several times a day",
+      "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
+      "commitMessagePrefix": "chore(ci):",
+      "schedule": ["* * 1-7 * *"]
+    }
+  ]
+}

@@ -134,6 +134,10 @@ version or `revision` runs it again, on what the ring holds by then. Its Job is 
 on, and helm-controller, with `--override-manager=helm`, takes over what Helm owned. **A lab for one starts with plain Helm**,
 or it never sees this.
 
+**Renovate proposes every version under `kubernetes/`**, weekly (`renovate.yml`, `.github/renovate.json`): charts, Flux and
+Postgres' image, but never Postgres' next major version. An image a release's values name in place of its chart's is
+proposed too, so take it out once the chart has caught up.
+
 **Machine secrets and configs are never in state or on Proxmox storage.** The secrets are
 generated ephemerally, written once to 1Password (`_wo`) and read back ephemerally; a node boots
 the metal Secure Boot ISO into maintenance mode, with no cidata, and gets its config over the

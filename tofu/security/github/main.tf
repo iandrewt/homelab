@@ -143,8 +143,8 @@ resource "github_actions_repository_permissions" "this" {
   sha_pinning_required = true
 }
 
-# One switch lets GITHUB_TOKEN create and approve pull requests: pins.yml opens its own,
-# and no ruleset needs an approval, so approving gates nothing
+# One switch lets GITHUB_TOKEN create and approve pull requests: pins.yml and renovate.yml
+# open their own, and no ruleset needs an approval, so approving gates nothing
 resource "github_workflow_repository_permissions" "this" {
   repository                       = local.repository
   default_workflow_permissions     = "read"
