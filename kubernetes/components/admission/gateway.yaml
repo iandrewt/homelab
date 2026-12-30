@@ -43,10 +43,6 @@ metadata:
 spec:
   policyName: gateway-names
   validationActions: [Deny]
-  matchResources:
-    namespaceSelector:
-      matchExpressions:
-        - { key: homelab.io/team, operator: NotIn, values: [platform] }
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
@@ -61,8 +57,8 @@ spec:
         operations: [CREATE, UPDATE]
         resources: [gateways, listenersets]
   validations:
-    - expression: object.kind != "Gateway"
-      message: Platform runs the Gateway. Add listeners to it with a ListenerSet.
+    - expression: object.kind != "Gateway" || object.metadata.namespace == "gateway"
+      message: Gateways are Platform's, in the gateway namespace. Add listeners to one with a ListenerSet.
     # A listener with no name to tell it by takes its port from every other team
     - expression: >-
         object.kind != "ListenerSet" ||
@@ -76,7 +72,3 @@ metadata:
 spec:
   policyName: gateway-listeners
   validationActions: [Deny]
-  matchResources:
-    namespaceSelector:
-      matchExpressions:
-        - { key: homelab.io/team, operator: NotIn, values: [platform] }
