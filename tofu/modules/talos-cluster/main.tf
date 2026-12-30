@@ -255,6 +255,26 @@ locals {
           encryption = { provider = "luks2", keys = [merge({ slot = 0 }, key)] }
         }
       ],
+      # Or the API's answer to a worker goes straight to it, and the router, seeing half the flow, drops it
+      [
+        for doc in concat(
+          [{
+            apiVersion = "v1alpha1"
+            kind       = "LinkConfig"
+            name       = n.link
+            routes     = [for f in local.family_order : { gateway = var.network.node[f].gateway, table = "200" }]
+          }],
+          [
+            for i, f in local.family_order : {
+              apiVersion = "v1alpha1"
+              kind       = "RoutingRuleConfig"
+              name       = tostring(200 + i) # its priority: after Cilium's, which end with the local table at 100
+              src        = "${var.api.addresses[f]}/${f == "ipv6" ? 128 : 32}"
+              table      = "200"
+            }
+          ],
+        ) : doc if var.classes[n.class].machine_type == "controlplane"
+      ],
       # Nothing answers DHCP or RA on a VLAN-only network
       [
         for s in n.static : {

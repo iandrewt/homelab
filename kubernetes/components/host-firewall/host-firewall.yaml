@@ -30,6 +30,11 @@ spec:
         - cidrGroupRef: dhcp-servers
       toPorts:
         - ports: [{ port: "68", protocol: UDP }]
+    # The router's word that a worker could reach the API directly, which the kernel ignores
+    - fromCIDRSet:
+        - cidrGroupRef: dhcp-servers
+      icmps:
+        - fields: [{ family: IPv4, type: Redirect }]
     - fromCIDRSet:
         - cidrGroupRef: api-sources
       toPorts:

@@ -176,8 +176,8 @@ purpose**. A **speaker group** shares an ASN: a DNS fleet, a Kubernetes cluster,
   nothing says `route-map NOTHING`. GTSM is off: Talos can't set a TTL of 255.
 - **A speaker replies from its routed addresses through the router**: a source rule sends them
   to a table holding only the default via the VLAN's gateways (`frr_bgp_reply_table`), or a
-  same-VLAN client's answer goes on-link and the router's firewall drops half the flow.
-  Kubernetes needs no such rule.
+  same-VLAN client's answer goes on-link and the router's firewall drops half the flow. A control
+  plane has the same rule for the API's address, whose clients are the cluster's workers.
 - A speaker's **service address** is from its own block, on `lo`; an anycast address is what
   clients are configured with. The resolvers' anycast address is on `anycast0`, held down
   (`activation-mode: manual`) and raised by `anycast-check` only while what it fronts runs
