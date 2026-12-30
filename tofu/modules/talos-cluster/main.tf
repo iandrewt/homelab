@@ -25,6 +25,7 @@ data "helm_template" "talos_ccm" {
       enabled = true
       k8s     = { serviceHost = "localhost", servicePort = 7445 }
     }
+    securityContext = { readOnlyRootFilesystem = true }
   })]
 }
 

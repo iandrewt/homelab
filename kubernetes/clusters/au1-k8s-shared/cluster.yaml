@@ -17,6 +17,7 @@ spec:
       - host-firewall
       - oidc-rbac
       - admission
+      - system-namespaces
       - intel-gpu
       - descheduler
       - external-secrets

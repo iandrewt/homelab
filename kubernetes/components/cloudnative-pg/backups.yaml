@@ -51,6 +51,7 @@ spec:
       - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
     resources:
       requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 256Mi }
   # The chart can't mount the token by hand
   postRenderers:
     - kustomize:

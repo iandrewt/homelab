@@ -20,6 +20,9 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
+  # Lets Flux take over what the bootstrap's Helm owns
+  driftDetection:
+    mode: enabled
   releaseName: proxmox-cloud-controller-manager
   targetNamespace: kube-system
   storageNamespace: kube-system
@@ -35,6 +38,9 @@ spec:
     enabledControllers:
       - cloud-node
       - cloud-node-lifecycle
+
+    securityContext:
+      readOnlyRootFilesystem: true
 
     # On the host network, so a node is initialized as it joins, before there is a CNI
     useDaemonSet: true

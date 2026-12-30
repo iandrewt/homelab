@@ -27,6 +27,9 @@ spec:
         dependsOn: [cilium]
       oidc-rbac: {}
       admission: {}
+      # Cilium's chart makes one of them
+      system-namespaces:
+        dependsOn: [cilium]
       intel-gpu:
         dependsOn: [cilium]
       descheduler:

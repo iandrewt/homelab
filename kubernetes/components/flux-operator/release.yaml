@@ -20,6 +20,9 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
+  # Lets Flux take over what the bootstrap's Helm owns
+  driftDetection:
+    mode: enabled
   releaseName: flux-operator
   chartRef:
     kind: OCIRepository

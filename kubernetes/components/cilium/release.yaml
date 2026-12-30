@@ -20,6 +20,9 @@ metadata:
   namespace: kube-system
 spec:
   interval: 1h
+  # Lets Flux take over what the bootstrap's Helm owns
+  driftDetection:
+    mode: enabled
   releaseName: cilium
   chartRef:
     kind: OCIRepository
@@ -36,6 +39,13 @@ spec:
       requests: { cpu: 100m, memory: 1Gi }
     operator:
       rollOutPods: true
+      securityContext:
+        readOnlyRootFilesystem: true
+      # Its debugging agent writes here, or it won't start
+      extraVolumes:
+        - { name: gops, emptyDir: { medium: Memory, sizeLimit: 1Mi } }
+      extraVolumeMounts:
+        - { name: gops, mountPath: /home/gops }
       resources:
         requests: { cpu: 10m, memory: 128Mi }
     envoy:
@@ -120,3 +130,14 @@ spec:
       autoMount:
         enabled: false
       hostRoot: /sys/fs/cgroup
+  # The chart gives certgen no setting for it
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: CronJob
+              name: hubble-generate-certs
+            patch: |
+              - op: add
+                path: /spec/jobTemplate/spec/template/spec/containers/0/securityContext/readOnlyRootFilesystem
+                value: true

@@ -56,3 +56,12 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --feature-gates=CancelHealthCheckOnNewRevision=true
+      # The bootstrap's charts were applied by Helm itself, under its own name. This takes over what
+      # it owns, in a release with drift detection, or what a later version drops would stay.
+      - target:
+          kind: Deployment
+          name: helm-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --override-manager=helm

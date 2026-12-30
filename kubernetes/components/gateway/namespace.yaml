@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway
+  labels:
+    homelab.io/team: platform
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: gateway
+automountServiceAccountToken: false
+---
+# Cilium's proxy is on the nodes, so there's an address here and nothing that runs
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: default
+  namespace: gateway
+spec:
+  hard:
+    pods: "0"
+    services.loadbalancers: "1"
+    persistentvolumeclaims: "0"

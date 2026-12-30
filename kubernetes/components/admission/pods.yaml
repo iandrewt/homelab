@@ -64,3 +64,35 @@ spec:
       matchExpressions:
         # Talos's own pods and the CNI's automount theirs, and refusing those would take the cluster down
         - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-operator-bootstrap] }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: read-only-root
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  validations:
+    - expression: >-
+        (object.spec.containers + object.spec.?initContainers.orValue([])).all(c,
+          c.?securityContext.?readOnlyRootFilesystem.orValue(false)) ||
+        object.metadata.?annotations[?"homelab.io/writable-root"].orValue("") != ""
+      message: Set readOnlyRootFilesystem on every container, with an emptyDir where one writes. If a program can't run that way, say why in the pod's homelab.io/writable-root annotation.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: read-only-root
+spec:
+  policyName: read-only-root
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        # Cilium's agent writes its own, and upstream supports no other way
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-operator-bootstrap] }

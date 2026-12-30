@@ -54,6 +54,16 @@ Each pod meets Kubernetes' [restricted](https://kubernetes.io/docs/concepts/secu
 standard. A container that doesn't say gets 10m of CPU, 64Mi of memory and a limit of 512Mi. None is given a token for the
 Kubernetes API: one that needs it mounts it from a projected volume.
 
+**Each container's root is read-only**: set `readOnlyRootFilesystem: true`, and mount an `emptyDir` where the program writes,
+often `/tmp`. If it can't run that way, say why in the pod's `homelab.io/writable-root` annotation, and it may write.
+
+Give each container probes, since nothing makes you:
+
+- **Readiness** says it can take traffic. Without one, a rollout moves on to the next pod before the last has started.
+- **Liveness** says it needs a restart. It should ask only about the program itself: one that asks the database too
+  restarts every pod when the database is down.
+- **Startup** holds the other two off, for a program that takes a while to start.
+
 ## Let traffic through
 
 Nothing gets in or out but DNS until something says so.

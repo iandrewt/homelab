@@ -61,10 +61,19 @@ follows a change within two minutes, but most programs read it only at start, so
 **Platform's services run on the control planes, and nothing of a tenant's does.** A component that isn't a DaemonSet
 tolerates the control plane's taint, and one whose token could take over the cluster selects those nodes. It asks for the
 memory it uses, has `system-cluster-critical` priority, and runs two of a webhook, with a disruption budget, and one of a
-controller. Its service account token is a projected volume, never automounted, so a sidecar doesn't get it.
+controller. Its service account token is a projected volume, never automounted, so a sidecar doesn't get it. Its root is
+read-only, with an `emptyDir` where it writes. It has whatever probes its chart offers, and none that asks after something
+outside the pod, which would restart it for another's fault.
 
-**`components/admission` refuses what breaks that**, by namespace. No pod may have a token automounted, but in `kube-system`
-and the bootstrap's; and outside Platform's, none may tolerate the control planes' taint or name its node. A namespace is
+**Every namespace has a Pod Security level, a `default` account with no token, and a quota.** A component's are its
+`namespace.yaml`, and each of its containers has a memory limit, which the quota needs. The quota has room for a rollout to
+run every pod twice, and in a DaemonSet's namespace for more nodes than there are, or a new node goes without. The
+namespaces Kubernetes, Cilium and Flux make are `components/system-namespaces`', where nothing may run in `default`.
+`kube-system` alone has no quota, since it could keep the CNI off a node.
+
+**`components/admission` refuses what breaks that**, by namespace. No pod may have a token automounted or a writable root,
+but in `kube-system` and the bootstrap's; a pod that can't do without the second says why in its `homelab.io/writable-root`
+annotation. Outside Platform's, none may tolerate the control planes' taint or name its node. A namespace is
 Platform's by its `homelab.io/team: platform` label, so a new component's needs it. `kubectl debug node` makes its pod in
 `kube-system` (`-n`), since `default` is held to both.
 
@@ -118,7 +127,10 @@ workflow's keyless signature. Promoting is tagging a release canary has run. **T
 installs exactly what the ring runs**: `homelab fleet files` resolves the ring to its artifact
 and reads files at its commit with `git show`, never the working tree. It runs once: a later
 release is Flux's to roll out, and changes nothing in tofu but `flux-runtime-info`. A new module
-version or `revision` runs it again, on what the ring holds by then.
+version or `revision` runs it again, on what the ring holds by then. Its Job is Helm itself, which owns what it applies as
+`helm`, and a field with two owners outlives its removal from a chart. So a bootstrapped chart's release has drift detection
+on, and helm-controller, with `--override-manager=helm`, takes over what Helm owned. **A lab for one starts with plain Helm**,
+or it never sees this.
 
 **Machine secrets and configs are never in state or on Proxmox storage.** The secrets are
 generated ephemerally, written once to 1Password (`_wo`) and read back ephemerally; a node boots
