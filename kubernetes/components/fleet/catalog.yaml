@@ -52,3 +52,5 @@ spec:
         dependsOn: [cilium, cert-manager]
       postgres:
         dependsOn: [cloudnative-pg]
+      namespaces:
+        dependsOn: [admission, cilium, external-secrets]

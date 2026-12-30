@@ -98,6 +98,7 @@ Each file is a contract for one thing, and nothing reaches across:
 | `tofu/platform/kubernetes/clusters/<name>.yaml` | a Kubernetes cluster: versions, node classes, VMs, the cells it may use, the integrations it asks them for |
 | `tofu/platform/storage/nas/<name>.yaml` | what Platform keeps on a NAS: the S3 bucket and key of each namespace whose databases back up there |
 | `kubernetes/fleet/<name>/` | the ring a cluster runs, and nothing else Flux reads from Git |
+| `kubernetes/teams/<team>/<namespace>/` | what a team runs in its namespace, which Flux deploys with that namespace's rights alone |
 | `tofu/<team>/<kind>/` | a team's workloads, a layer per kind with a workspace per instance |
 
 The API `endpoint` is in the cluster file, not NetBox: it's a name, which a re-IP doesn't change.

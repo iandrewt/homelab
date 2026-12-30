@@ -1,0 +1,62 @@
+# What a team may change in its namespace. Not a store, a Kustomization or an Endpoints: each would act for it as something
+# with more rights than it has
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: namespace-operator
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, persistentvolumeclaims, pods, secrets, serviceaccounts, services]
+    verbs: &change [get, list, watch, create, update, patch, delete, deletecollection]
+  - apiGroups: [apps]
+    resources: [daemonsets, deployments, statefulsets]
+    verbs: *change
+  - apiGroups: [batch]
+    resources: [cronjobs, jobs]
+    verbs: *change
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: *change
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: *change
+  # No more than it holds itself, which Kubernetes sees to
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings, roles]
+    verbs: *change
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: *change
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies]
+    verbs: *change
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [grpcroutes, httproutes, listenersets, tlsroutes]
+    verbs: *change
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: *change
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: *change
+  - apiGroups: [helm.toolkit.fluxcd.io]
+    resources: [helmreleases]
+    verbs: *change
+  - apiGroups: [source.toolkit.fluxcd.io]
+    resources: [helmrepositories, ocirepositories]
+    verbs: *change
+---
+# What `view` lacks of what a team uses
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: namespace-view
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: [cilium.io]
+    resources: [ciliumnetworkpolicies]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [grpcroutes, httproutes, listenersets, tlsroutes]
+    verbs: [get, list, watch]

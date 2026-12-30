@@ -5,14 +5,22 @@ locals {
   clusters_dir = "${path.module}/../../kubernetes/clusters"
   clusters     = { for f in fileset(local.clusters_dir, "*.yaml") : trimsuffix(f, ".yaml") => yamldecode(file("${local.clusters_dir}/${f}")) }
 
+  # By cluster and team, the namespaces that read its secrets
+  reads = {
+    for cluster, c in local.clusters : cluster => merge(
+      { platform = try(c.secrets, []) },
+      { for team, namespaces in { for name, n in try(c.namespaces, {}) : n.team => name... } : team => namespaces },
+    )
+  }
+
   readers = merge([
     for cluster, c in local.clusters : {
-      for team, namespaces in try(c.secrets, {}) : "${cluster}-${team}" => {
+      for team, namespaces in local.reads[cluster] : "${cluster}-${team}" => {
         issuer     = "${module.issuers.kubernetes}/${cluster}"
         namespaces = namespaces
         path       = "${cluster}/${team}"
         team       = team
-      }
+      } if length(namespaces) > 0
     }
   ]...)
   writers = { for r in values(local.readers) : r.team => r.path... }

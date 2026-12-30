@@ -1,0 +1,42 @@
+# What passes the cluster's edge, as the cluster's file allows each
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: namespaces-edge
+  namespace: flux-system
+spec:
+  inputs: ${namespaces}
+  resourcesTemplate: |
+    <<- if or inputs.egress inputs.ingress >>
+    apiVersion: cilium.io/v2
+    kind: CiliumClusterwideNetworkPolicy
+    metadata:
+      name: namespace-<< inputs.name >>
+    spec:
+      endpointSelector:
+        matchLabels:
+          io.kubernetes.pod.namespace: << inputs.name >>
+      <<- with inputs.ingress >>
+      ingress:
+        <<- range $ingress := . >>
+        - fromEntities: [world]
+          toPorts:
+            - ports:
+                <<- range $port := $ingress.ports >>
+                - { port: "<< $port.port >>", protocol: << $port.protocol >> }
+                <<- end >>
+        <<- end >>
+      <<- end >>
+      <<- with inputs.egress >>
+      egress:
+        <<- range $egress := . >>
+        - toFQDNs:
+            - << if hasPrefix "*" $egress.host >>matchPattern<< else >>matchName<< end >>: << $egress.host | quote >>
+          toPorts:
+            - ports:
+                <<- range $port := $egress.ports >>
+                - { port: "<< $port >>", protocol: TCP }
+                <<- end >>
+        <<- end >>
+      <<- end >>
+    <<- end >>

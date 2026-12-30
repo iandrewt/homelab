@@ -162,14 +162,6 @@
         }
       }
     },
-    "tenants": {
-      "description": "Teams, from tofu/identity/tenancy/teams, who may sign in. What each may do is RBAC in the cluster's directory.",
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false
-      }
-    },
     "acme_directory": {
       "description": "Our CA's ACME directory, which cert-manager asks for names in the cluster's own zone.",
       "type": "string",
@@ -180,25 +172,103 @@
       "type": "string"
     },
     "secrets": {
-      "description": "Teams whose secrets it reads from Parameter Store, at `/<cluster>/<team>/`, each with the namespaces that may: their `secrets-reader` service account takes the team's reader role. platform/aws/kubernetes makes the roles.",
-      "type": "object",
-      "additionalProperties": {
-        "type": "array",
-        "minItems": 1,
-        "uniqueItems": true,
-        "items": {
-          "type": "string",
-          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
-        }
-      }
-    },
-    "aws_backups": {
-      "description": "Namespaces whose Postgres databases back up to AWS rather than the NAS: their `postgres` service account takes a role of the namespace's own, which platform/aws/kubernetes makes.",
+      "description": "The components' namespaces that read Platform's secrets from Parameter Store, at `/<cluster>/platform/`: the `secrets-reader` service account in each takes the reader role platform/aws/kubernetes makes.",
       "type": "array",
       "uniqueItems": true,
       "items": {
         "type": "string",
         "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+      }
+    },
+    "namespaces": {
+      "description": "The teams' namespaces, docs/namespaces.md. One taken out is left in the cluster, to be deleted by hand.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team"
+        ],
+        "properties": {
+          "team": {
+            "description": "The team it belongs to, from tofu/identity/tenancy/teams. Platform's are components of the fleet.",
+            "type": "string",
+            "not": {
+              "const": "platform"
+            }
+          },
+          "cpu": {
+            "description": "The most its pods may request in all, in cores: 2 if it doesn't say.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "memory": {
+            "description": "The most its pods may use in all: 4Gi if it doesn't say.",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*[MG]i$"
+          },
+          "storage": {
+            "description": "The most its volumes may hold in all: 20Gi if it doesn't say.",
+            "type": "string",
+            "pattern": "^[1-9][0-9]*[MG]i$"
+          },
+          "egress": {
+            "description": "What it may reach outside the cluster: a name, or a pattern such as `*.example.com`, and the TCP ports there.",
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]+$"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              }
+            }
+          },
+          "ingress": {
+            "description": "What may be reached from outside the cluster on an address of its own, for what isn't HTTPS: the ports its pods listen on, by the exposure of the load balancer pool. HTTPS goes through the shared Gateway, and needs nothing here.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "port"
+                ],
+                "properties": {
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "protocol": {
+                    "enum": [
+                      "TCP",
+                      "UDP"
+                    ],
+                    "description": "TCP if it doesn't say."
+                  }
+                }
+              }
+            },
+            "propertyNames": {
+              "enum": [
+                "site",
+                "home",
+                "internet"
+              ]
+            }
+          }
+        }
       }
     },
     "proxmox": {

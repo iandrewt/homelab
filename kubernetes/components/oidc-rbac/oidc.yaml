@@ -1,8 +1,9 @@
-# Entra groups arrive as oidc:<name>
+# Entra groups arrive as oidc:<name>. These read everything but Secrets, and Platform's operators, while elevated, administer:
+# a team's own rights are in its namespaces
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: oidc-administrators
+  name: oidc-operators
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -10,17 +11,55 @@ roleRef:
 subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
-    name: oidc:administrators
+    name: oidc:platform-operators
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: oidc-security
+  name: oidc-viewers
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: view
 subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: oidc:administrators
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: oidc:platform
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: oidc:security
+---
+# `view` is for namespaces, and has nothing of the cluster's own
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-view
+rules:
+  - apiGroups: [""]
+    resources: [nodes, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [admissionregistration.k8s.io, apiextensions.k8s.io, cilium.io, rbac.authorization.k8s.io, scheduling.k8s.io, storage.k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: oidc-cluster-viewers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-view
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: oidc:administrators
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: oidc:platform
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
     name: oidc:security

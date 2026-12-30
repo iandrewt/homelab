@@ -58,6 +58,7 @@ locals {
   oidc_grants = merge(
     { Administrators = "administrators", Security = "security" },
     { for team, t in module.tenancy.teams : t.title => team },
+    { for team, name in module.tenancy.operators.kubernetes : name => "${team}-operators" },
   )
 }
 

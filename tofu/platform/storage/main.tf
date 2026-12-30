@@ -6,7 +6,7 @@ locals {
       for namespace in namespaces : "${cluster}-${namespace}" => {
         cluster   = cluster
         namespace = namespace
-        team      = one([for team, reads in local.secrets[cluster] : team if contains(reads, namespace)])
+        team      = local.namespaces[cluster][namespace].team
       }
     }
   ]...)

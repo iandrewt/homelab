@@ -258,6 +258,8 @@ fetched last their hour: revoke the role's sessions too.
 In Proxmox a team holds `Runbook` on its pool (power and snapshots, no console), its Proxmox operators
 what its tofu identity has, Platform's the cell, and `Administrators` only read; Proxmox reads groups
 at sign-in alone and renews its ticket, so an elevation there lasts until the next sign-in.
+In a Kubernetes cluster a team reads its namespaces and its Kubernetes operators change them, Platform's the cluster; the rights are the cluster's own RBAC,
+and a token names its groups until it runs out, about an hour after the sign-in.
 
 The three states apply in order, by blast radius: `directory`, `aws`, `apps`, each reading the
 others by name. **Nothing unattended applies them** (assignments need

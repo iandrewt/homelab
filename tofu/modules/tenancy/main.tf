@@ -6,14 +6,20 @@ locals {
   accounts     = [for f in fileset(local.accounts_dir, "*.yaml") : yamldecode(file("${local.accounts_dir}/${f}"))]
   cells_dir    = "${path.module}/../../platform/proxmox/clusters"
   cells        = [for f in fileset(local.cells_dir, "*.yaml") : yamldecode(file("${local.cells_dir}/${f}"))]
+  clusters_dir = "${path.module}/../../platform/kubernetes/clusters"
+  clusters     = [for f in fileset(local.clusters_dir, "*.yaml") : yamldecode(file("${local.clusters_dir}/${f}"))]
 
   # A team elevates only where it has something to elevate to: Operator in an account of its own in the
-  # team tier or the lab, and a cell it's a tenant of, or owns
+  # team tier or the lab, a cell it's a tenant of, or owns, and a cluster it has a namespace in, or runs
   elevates = {
     aws     = toset([for a in local.accounts : a.owner if a.tier == "team" || a.organizational_unit == "Sandbox"])
     proxmox = toset(concat(flatten([for c in local.cells : keys(c.tenants)]), length(local.cells) > 0 ? ["platform"] : []))
+    kubernetes = toset(concat(
+      flatten([for c in local.clusters : [for n in values(try(c.namespaces, {})) : n.team]]),
+      length(local.clusters) > 0 ? ["platform"] : [],
+    ))
   }
-  platforms = { aws = "AWS", proxmox = "Proxmox" }
+  platforms = { aws = "AWS", kubernetes = "Kubernetes", proxmox = "Proxmox" }
   operators = {
     for platform, teams in local.elevates : platform => {
       for team in teams : team => "${local.teams[team].title} ${local.platforms[platform]} Operators"

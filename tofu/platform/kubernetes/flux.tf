@@ -123,6 +123,7 @@ module "fleet" {
     private_ca_bundle      = jsonencode(local.roots)
     private_ca_hash        = sha256(local.roots)
     private_ca_roots       = base64encode(local.roots)
+    namespaces             = jsonencode(local.namespaces)
   })
 
   depends_on = [module.talos, kubernetes_secret_v1.proxmox_ccm, aws_ssm_parameter.proxmox_csi]

@@ -1,0 +1,147 @@
+# What keeps a team to its own namespace: it says what its pods may reach inside the cluster, and the cluster's file what
+# passes the edge
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: cilium-network-policies
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [cilium.io]
+        apiVersions: [v2]
+        operations: [CREATE, UPDATE]
+        resources: [ciliumnetworkpolicies]
+  variables:
+    - name: specs
+      expression: "(has(object.spec) ? [object.spec] : []) + object.?specs.orValue([])"
+  validations:
+    # A rule that names nobody is a rule for everybody
+    - expression: >-
+        variables.specs.all(s,
+          s.?egress.orValue([]).all(r, size(r.?toEndpoints.orValue([])) > 0) &&
+          s.?ingress.orValue([]).all(r,
+            size(r.?fromEndpoints.orValue([])) > 0 ||
+            (size(r.?fromEntities.orValue([])) > 0 && r.fromEntities.all(e, e == "ingress"))))
+      message: >-
+        Every rule must name pods, with toEndpoints or fromEndpoints, or take in the Gateway, with fromEntities: [ingress].
+        What passes the cluster's edge is the namespace's `egress` and `ingress` in the cluster's file.
+    # Cilium keeps a selector to the cluster's pods unless it names the cluster itself, or a label only it can give, such as
+    # reserved:world
+    - expression: >-
+        variables.specs.all(s,
+          (s.?egress.orValue([]).map(r, r.?toEndpoints.orValue([])) +
+           s.?ingress.orValue([]).map(r, r.?fromEndpoints.orValue([]))).all(es, es.all(e,
+            (e.?matchLabels.orValue({}).map(k, k) + e.?matchExpressions.orValue([]).map(x, x.key)).all(k,
+              !k.contains("reserved") && !k.contains("io.cilium.k8s.policy.cluster") &&
+              (!k.contains(":") || k.startsWith("k8s:") || k.startsWith("any:"))))))
+      message: Choose pods by their own labels and their namespace's, not by Cilium's.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: cilium-network-policies
+spec:
+  policyName: cilium-network-policies
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-system, flux-operator-bootstrap] }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: network-policies
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [networkpolicies]
+  validations:
+    - expression: >-
+        object.spec.?egress.orValue([]).all(r, size(r.?to.orValue([])) > 0 && r.to.all(p, !has(p.ipBlock))) &&
+        object.spec.?ingress.orValue([]).all(r, size(r.?from.orValue([])) > 0 && r.from.all(p, !has(p.ipBlock)))
+      message: >-
+        Every rule must name pods or namespaces. What passes the cluster's edge is the namespace's `egress` and `ingress`
+        in the cluster's file.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: network-policies
+spec:
+  policyName: network-policies
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-system, flux-operator-bootstrap] }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: services
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [services]
+  validations:
+    - expression: object.spec.?type.orValue("ClusterIP") != "NodePort" && size(object.spec.?externalIPs.orValue([])) == 0
+      message: A Service is reached from outside the cluster through the Gateway or a LoadBalancer, not a NodePort or externalIPs.
+    - expression: >-
+        object.spec.?type.orValue("ClusterIP") != "LoadBalancer" ||
+          ("exposure.homelab.io/" + object.metadata.?labels["homelab.io/exposure"].orValue("")) in namespaceObject.metadata.?labels.orValue({})
+      message: A LoadBalancer's homelab.io/exposure label must be one that the namespace's `ingress` in the cluster's file allows.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: services
+spec:
+  policyName: services
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-system, flux-operator-bootstrap] }
+---
+# Flux applies as itself, a cluster admin, unless it's told whom to be
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: flux-accounts
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmreleases, kustomizations]
+  validations:
+    - expression: object.spec.?serviceAccountName.orValue("") == "flux" && !has(object.spec.kubeConfig)
+      message: "Flux applies to a team's namespace as that namespace's own account: set serviceAccountName to flux, and no kubeConfig."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: flux-accounts
+spec:
+  policyName: flux-accounts
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - { key: homelab.io/team, operator: NotIn, values: [platform] }
+        - { key: kubernetes.io/metadata.name, operator: NotIn, values: [kube-system, flux-system, flux-operator-bootstrap] }

@@ -30,16 +30,28 @@ public keys from the API and publishes them (`issuer.tf`, as `cluster-keys` in t
 takes them away. Network serves them (`network/aws/oidc`). Which accounts trust a cluster is each account's, in its
 catalogue file.
 
-**A cluster's secrets are in Parameter Store**, in the `Kubernetes` account at `/<cluster>/<team>/<name>`. Its file's
-`secrets` says which namespaces read each team's, by a service account named `secrets-reader` there, and
+**A team's namespace is a line in the cluster's file** (`namespaces`, [docs/namespaces.md](../../docs/namespaces.md)), and the `namespaces`
+component makes it, `homelab.io/team` label, quota, rights and all: nothing else makes one with a team's label. **What a team can't undo is
+cluster-wide**: the policy that lets nothing in or out, and what the file lets past the edge. `components/admission` refuses a team's own policy unless
+every rule names pods, by labels that aren't Cilium's: `reserved:` ones, and the cluster's, select the internet too. The component's inputs may hold no
+null, which crashes flux-operator.
+
+**Flux is a cluster admin, so in a team's namespace admission holds it to the namespace's account, `flux`.** Its own lockdown
+(`multitenant`) would need an admin's account beside every one of Platform's releases. It deploys `kubernetes/teams/<team>/<namespace>/` with the
+`namespace-operator` role, which the team's `<Team> Kubernetes Operators` have too, for as long as PIM gives it them. That role takes nothing that acts
+with more rights than its holder: no `Kustomization`, `SecretStore` or `EndpointSlice`. A new kind that teams use is added there and to `namespace-view`.
+Everyone else only reads, never Secrets, but Platform's operators, who administer.
+
+**A cluster's secrets are in Parameter Store**, in the `Kubernetes` account at `/<cluster>/<team>/<name>`: a team's are read by its
+namespaces, and Platform's by those the cluster file's `secrets` lists, each by a service account named `secrets-reader` there.
 `platform/aws/kubernetes` makes a reader role per cluster and team and a `secrets-writer-<team>` for the team's own layers.
 Each is a `SecureString` under `alias/cluster-secrets`, which `TofuPlan` can't decrypt, so a layer CI plans can write one only
 with `-refresh=false`. That's a secret's only home, unless something outside the cluster still reads it from 1Password: the item is then the
-original, and the layer copies it. List only a namespace the team holds: whoever can make that account in it reads them all.
+original, and the layer copies it. Whoever can run a pod in one of a team's namespaces reads all the team's.
 
 **External Secrets reads them, and holds no right of its own to**: it can't mint a token for any service account until a
-`Role` in the namespace names `secrets-reader`. So a team's namespace takes that account, annotated with its reader role,
-the `Role`, and a `SecretStore`, as `components/issuers` has them. The cluster-wide kinds are off. Platform's
+`Role` in the namespace names `secrets-reader`. A team's namespace is made with that account, the `Role` and a `SecretStore` named `team`; a
+component has its own, as `components/issuers` does. The cluster-wide kinds are off. Platform's
 secrets for a cluster are written by the cluster's own layer (`secrets.tf`).
 
 **The private CA's roots are one `ClusterTrustBundle`, `private-ca`**, which any pod mounts from a projected volume, so no namespace

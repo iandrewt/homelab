@@ -45,11 +45,10 @@ nodes:
   au1-k8s-shared-cp-03: { class: controlplane, proxmox: alf-pve-01, host: yggdrasil }
   au1-k8s-shared-gpu-01: { class: gpu, proxmox: alf-pve-01, host: yggdrasil }
 
-tenants: {}
+secrets: [cert-manager, external-dns, proxmox-csi]
 
-secrets:
-  network: [netbox]
-  platform: [cert-manager, external-dns, proxmox-csi]
+namespaces:
+  netbox: { team: network }
 
 proxmox_integrations:
   ccm:

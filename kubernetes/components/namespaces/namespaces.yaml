@@ -1,0 +1,120 @@
+# Each team's namespace, from the cluster's file
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: namespaces
+  namespace: flux-system
+spec:
+  inputs: ${namespaces}
+  # Taken out of the cluster's file, one is left as it is, to be deleted by hand
+  commonMetadata:
+    annotations:
+      fluxcd.controlplane.io/prune: disabled
+  resourcesTemplate: |
+    apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: << inputs.name >>
+      labels:
+        homelab.io/team: << inputs.team >>
+        pod-security.kubernetes.io/enforce: restricted
+        <<- range $ingress := inputs.ingress >>
+        exposure.homelab.io/<< $ingress.exposure >>: allowed
+        <<- end >>
+    ---
+    # Kubernetes makes it, to be automounted
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: default
+      namespace: << inputs.name >>
+    automountServiceAccountToken: false
+    ---
+    apiVersion: v1
+    kind: ResourceQuota
+    metadata:
+      name: default
+      namespace: << inputs.name >>
+    spec:
+      hard:
+        requests.cpu: << inputs.cpu | quote >>
+        limits.memory: << inputs.memory >>
+        requests.storage: << inputs.storage >>
+        # An address each
+        services.loadbalancers: << len inputs.ingress | quote >>
+    ---
+    # The quota refuses a container that states neither
+    apiVersion: v1
+    kind: LimitRange
+    metadata:
+      name: default
+      namespace: << inputs.name >>
+    spec:
+      limits:
+        - type: Container
+          defaultRequest: { cpu: 10m, memory: 64Mi }
+          default: { memory: 512Mi }
+    ---
+    # Its team's manifests, applied with no more than the team's own rights
+    apiVersion: v1
+    kind: ServiceAccount
+    metadata:
+      name: flux
+      namespace: << inputs.name >>
+    automountServiceAccountToken: false
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: operators
+      namespace: << inputs.name >>
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: namespace-operator
+    subjects:
+      - kind: ServiceAccount
+        name: flux
+        namespace: << inputs.name >>
+      - apiGroup: rbac.authorization.k8s.io
+        kind: Group
+        name: oidc:<< inputs.team >>-operators
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: viewers
+      namespace: << inputs.name >>
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: view
+    subjects:
+      - kind: ServiceAccount
+        name: flux
+        namespace: << inputs.name >>
+      - apiGroup: rbac.authorization.k8s.io
+        kind: Group
+        name: oidc:<< inputs.team >>
+      - apiGroup: rbac.authorization.k8s.io
+        kind: Group
+        name: oidc:<< inputs.team >>-operators
+    ---
+    apiVersion: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    metadata:
+      name: << inputs.name >>
+      namespace: << inputs.name >>
+    spec:
+      serviceAccountName: flux
+      targetNamespace: << inputs.name >>
+      interval: 1h
+      retryInterval: 1m
+      timeout: 10m
+      path: ./teams/<< inputs.team >>/<< inputs.name >>
+      prune: true
+      wait: true
+      sourceRef:
+        kind: OCIRepository
+        name: fleet
+        namespace: flux-system

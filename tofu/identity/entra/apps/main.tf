@@ -22,7 +22,7 @@ locals {
       for name, cluster in local.kubernetes_clusters : "Kubernetes ${name}" => {
         logo          = "${path.module}/logos/kubernetes.png"
         redirect_uris = ["http://localhost:8000"]
-        groups        = concat(["Administrators", "Security"], [for t in keys(try(cluster.tenants, {})) : module.tenancy.teams[t].title])
+        groups        = concat(["Administrators", "Security"], [for t in toset(concat(["platform"], values(try(cluster.namespaces, {}))[*].team)) : module.tenancy.teams[t].title])
       }
     },
   )

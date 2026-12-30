@@ -97,6 +97,12 @@ jobs:
           export teams='[{"team":"a"}]' short_names='{"b.example":"a"}' apps_zone=apps.example
           flux envsubst --strict < components/issuers/teams.yaml > "$RUNNER_TEMP/teams.yaml"
           flux-operator build resourceset -f "$RUNNER_TEMP/teams.yaml" > /dev/null
+          export cluster_name=a secrets_account=1
+          export namespaces='[{"name":"a","team":"a","cpu":"2","memory":"4Gi","storage":"20Gi","egress":[],"ingress":[]},{"name":"b","team":"a","cpu":"2","memory":"4Gi","storage":"20Gi","egress":[{"host":"b.example","ports":[443]},{"host":"*.b.example","ports":[443]}],"ingress":[{"exposure":"internet","ports":[{"port":25565,"protocol":"TCP"}]}]}]'
+          for set in components/namespaces/{namespaces,edge,secrets}.yaml; do
+            flux envsubst --strict < "$set" > "$RUNNER_TEMP/namespaces.yaml"
+            flux-operator build resourceset -f "$RUNNER_TEMP/namespaces.yaml" > /dev/null
+          done
 
   # tofu.yml's policy, against its own cases: a rule that matched nothing would pass every plan
   policy:
