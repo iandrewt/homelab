@@ -47,6 +47,8 @@ CONNECTOR_TAG = "connector"
 OFFLINE = ("Default", "Network", "Out of Band", "Facilities")
 # Whoever may resolve a name may check a certificate for it: the zones the recursor serves
 RESOLVING = ("People", "Devices", "Infrastructure", "Appliances", "Provisioning", "Workloads", "Lab", "Dmz", "Vpn")
+# The zones a home service's audience names, here: another home's arrive from Vpn, and have no policy yet
+HOME = ("People", "Devices", "Infrastructure", "Workloads")
 
 
 class UnifiError(Exception):
@@ -78,7 +80,7 @@ def register(subparsers) -> None:
 
     apply = actions.add_parser("apply", help="one step of the runbook's policies")
     apply.add_argument("site")
-    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca", "connector"])
+    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca", "connector", "services"])
     apply.add_argument("zone", nargs="?", help="gateway's: the zone whose way to the gateway it is")
     apply.add_argument("--apply", action="store_true", help="make the changes, rather than print them")
     apply.set_defaults(run=_apply)
@@ -184,7 +186,7 @@ def _apply(args) -> int:
         c = Console(key, consoles[args.site])
         site = model["sites"][args.site]
         steps = {"egress": egress, "ipv6": ipv6, "home": home, "gateway": gateway, "vpn": vpn, "ca": ca,
-                 "connector": connector}
+                 "connector": connector, "services": services}
         wanted = steps[args.step](c, site, model["sites"], args.zone)
         c.ensure(wanted, apply=args.apply)
     return _run(run)
@@ -483,6 +485,16 @@ def ca(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
         policy(c, "Allow ACME Challenge", "ALLOW", side(c, "Workloads", networks=["Security"]),
                side(c, "Infrastructure", networks=["Infrastructure"], port=ports(80)), scope("TCP")),
     ]
+
+
+def services(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
+    """What each cluster's Gateway for the homes serves."""
+    addresses = sorted({a for host in site["services"].values() if (s := host.get("HTTPS")) and s["sources"]
+                        and not s["sources"]["internet"] for a in s["addresses"]})
+    if not addresses:
+        raise UnifiError(f"no HTTPS Service at {site['slug']} is for the homes alone")
+    return [policy(c, "Allow Home Services", "ALLOW", side(c, z),
+                   side(c, "Workloads", addresses=addresses, port=ports(443)), scope("TCP")) for z in HOME]
 
 
 def connector(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
