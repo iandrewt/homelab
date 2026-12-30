@@ -25,9 +25,9 @@ spec:
       expression: >-
         ["." + object.metadata.namespace + ".${apps_zone}"] +
           (variables.team == "" ? [] : ["." + variables.team + ".int.titmuss.zone"])
+    # In brackets, or what's filled in would be a map to YAML too
     - name: shortNames
-      expression: >-
-        ${short_names}
+      expression: (${short_names})
   validations:
     - expression: >-
         size(variables.names) > 0 && variables.names.all(n,
