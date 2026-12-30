@@ -120,7 +120,8 @@ computes; what a prefix must satisfy is NetBox's own containment. The design is 
   another view is somebody else's copy.
 - **octoDNS writes the records** (`homelab dns`) from the internal view to the one primary,
   deletes included, through an SSH tunnel to its API, which is on loopback, held to the host key NetBox
-  pins; every other server replicates. Ansible only creates zones, with NetBox's SOA
+  pins; every other server replicates, by transfers and notifications signed with a key they all hold,
+  never trusted by address. Ansible only creates zones, with NetBox's SOA
   (octoDNS would use PowerDNS's default), so a new zone needs the resolvers play before its first
   sync. A zone tagged `rfc2136` is its owner's - a cluster's `apps.<name>.k8s.<region>.sys`, a
   team's `<team>.int`, a site's `clients.<site>.home`, a NAS's `_acme-challenge` - and `homelab dns`

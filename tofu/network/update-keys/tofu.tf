@@ -56,7 +56,7 @@ module "tenancy" {
 provider "onepassword" {}
 
 data "onepassword_vault" "team" {
-  for_each = toset(values(local.zones))
+  for_each = toset(concat(["network"], values(local.zones)))
 
   name = module.tenancy.teams[each.key].title
 }

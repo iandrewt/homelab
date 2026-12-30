@@ -52,10 +52,10 @@
              'dnsupdate': true, 'dnsupdate-require-tsig': true,
              'allow-dnsupdate-from': '0.0.0.0/0,::/0',
              'also-notify': powerdns_resolver_peer_notify_addresses | join(','),
-             'allow-axfr-ips': powerdns_resolver_peer_addresses | join(',')}
+             'allow-axfr-ips': ''}
             if powerdns_resolver_role == 'primary' else
             {'secondary': true, 'webserver': false, 'api': false,
-             'allow-notify-from': powerdns_resolver_primary_addresses | join(',')}
+             'allow-unsigned-notify': false}
           )
         | combine({'log-dns-queries': true, 'loglevel': 5} if powerdns_resolver_query_logging | bool else {})
       }}

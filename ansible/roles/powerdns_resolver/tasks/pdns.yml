@@ -39,8 +39,8 @@
   ansible.builtin.import_tasks: provision.yml
   when: powerdns_resolver_role == 'primary'
 
-- name: Let each zone's owner write it
-  ansible.builtin.import_tasks: updates.yml
+- name: Install the keys that transfer and write its zones
+  ansible.builtin.import_tasks: keys.yml
   when: powerdns_resolver_role == 'primary'
 
 # create-secondary-zone only runs while a zone doesn't exist, so a primary that moves never
@@ -63,6 +63,39 @@
 - name: Point each secondary zone at the primary's current addresses
   ansible.builtin.command:
     argv: "{{ ['pdnsutil', 'change-secondary-zone-primary', item.name] + powerdns_resolver_primary_targets }}"
+  loop: "{{ powerdns_resolver_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  become: true
+  become_user: pdns
+  # pdnsutil can't say whether this changed anything
+  changed_when: false
+  when: powerdns_resolver_role == 'secondary'
+
+- name: Read the keys it holds
+  ansible.builtin.command: pdnsutil list-tsig-keys
+  become: true
+  become_user: pdns
+  register: powerdns_resolver_secondary_keys
+  changed_when: false
+  check_mode: false
+  no_log: true
+  when: powerdns_resolver_role == 'secondary'
+
+- name: Install the key it transfers with, if it lacks it or it was rolled
+  ansible.builtin.command:
+    argv: [pdnsutil, import-tsig-key, "{{ powerdns_resolver_transfer_name }}", hmac-sha512, "{{ powerdns_resolver_transfer_key }}"]
+  become: true
+  become_user: pdns
+  changed_when: true
+  no_log: true
+  when:
+    - powerdns_resolver_role == 'secondary'
+    - powerdns_resolver_transfer_key not in powerdns_resolver_secondary_keys.stdout.split()
+
+- name: Transfer each secondary zone with it
+  ansible.builtin.command:
+    argv: [pdnsutil, set-meta, "{{ item.name }}", AXFR-MASTER-TSIG, "{{ powerdns_resolver_transfer_name }}"]
   loop: "{{ powerdns_resolver_zones }}"
   loop_control:
     label: "{{ item.name }}"

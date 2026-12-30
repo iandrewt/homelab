@@ -19,9 +19,9 @@ powerdns_resolver_query_logging: false
 powerdns_resolver_primary_host: ~
 powerdns_resolver_primary_api_key: ~
 
-# The other servers: the primary notifies them and lets them transfer; recursors forward to them
+# The other servers: the primary notifies them; recursors forward to them
 powerdns_resolver_peer_addresses: []
-# The primary's: a secondary transfers from them and takes notifies from nothing else
+# The primary's: a secondary transfers from them
 powerdns_resolver_primary_addresses: []
 
 powerdns_resolver_service_v4: ~
@@ -46,6 +46,9 @@ powerdns_resolver_zones: []
 
 # {zone: base64}: the HMAC-SHA256 key, named after its zone, that may write it over RFC 2136
 powerdns_resolver_update_keys: {}
+
+# The HMAC-SHA512 key, base64, every server holds: transfers and the primary's notifications are signed with it
+powerdns_resolver_transfer_key: ~
 
 # Where dnsdist answers the anycast health check, on loopback, and the signed internal zone it asks
 powerdns_resolver_health_port: 5300

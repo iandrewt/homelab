@@ -1,2 +1,7 @@
 ---
 powerdns_resolver_api_url: "http://[::1]:8081/api/v1/servers/localhost"
+
+powerdns_resolver_transfer_name: transfer
+powerdns_resolver_keys: >-
+  {{ powerdns_resolver_update_keys | dict2items | map('combine', {'algorithm': 'hmac-sha256'})
+     + [{'key': powerdns_resolver_transfer_name, 'value': powerdns_resolver_transfer_key, 'algorithm': 'hmac-sha512'}] }}

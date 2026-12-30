@@ -18,3 +18,19 @@ resource "onepassword_item" "key" {
   password_wo         = ephemeral.random_bytes.key[each.key].base64
   password_wo_version = 1
 }
+
+ephemeral "random_bytes" "transfer" {
+  length = 64
+}
+
+# Every resolver holds it: the primary signs its notifications with it, and the others their transfers
+resource "onepassword_item" "transfer" {
+  vault    = data.onepassword_vault.team["network"].uuid
+  title    = "DNS Transfer Key - resolvers"
+  category = "password"
+  tags     = ["homelab/managed-by-tofu"]
+
+  username            = "transfer"
+  password_wo         = ephemeral.random_bytes.transfer.base64
+  password_wo_version = 1
+}

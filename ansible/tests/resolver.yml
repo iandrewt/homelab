@@ -12,6 +12,28 @@
     zone: resolver.test
     owned: _acme-challenge.nas.resolver.test
     owner_key: dGhlIGtleSBvZiB0aGUgdGVzdCdzIG93bmVkIHpvbmU=
+    transfer_key: dGhlIGtleSBldmVyeSBzZXJ2ZXIgb2YgdGhlIHRlc3QgaG9sZHM=
+    peer: 127.0.0.2
+    # Listens as the peer while a command runs, and says whether what it hears about the zone is signed with that key
+    overheard: |
+      import socket, subprocess, sys
+      wire = lambda name: b"".join(bytes([len(label)]) + label.encode() for label in name.split(".")) + bytes(1)
+      at = socket.socket(type=socket.SOCK_DGRAM if sys.argv[1] == "udp" else socket.SOCK_STREAM)
+      at.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+      at.bind(("{{ peer }}", 53))
+      at.settimeout(20)
+      if sys.argv[1] == "tcp":
+          at.listen()
+      subprocess.run(sys.argv[2:], check=True, stdout=subprocess.DEVNULL)
+      said = b""
+      while wire("{{ owned }}") not in said:
+          if sys.argv[1] == "udp":
+              said = at.recv(4096)
+          else:
+              asker = at.accept()[0]
+              asker.settimeout(5)
+              said = asker.recv(4096)
+      print("signed" if wire("transfer") in said else "unsigned")
     service: [192.0.2.53, "2001:db8::53"]
     anycast: [192.0.2.1, "2001:db8::1"]
     tunnel: "{{ ['ssh', '-i', ansible_ssh_private_key_file, '-p', ansible_port | string] + ansible_ssh_common_args.split() }}"
@@ -40,8 +62,9 @@
     powerdns_resolver_api_key: test
     powerdns_resolver_primary_host: build
     powerdns_resolver_primary_api_key: test
-    # A secondary's primary is nowhere: it makes its zones, and serves nothing
-    powerdns_resolver_primary_addresses: "{{ service if powerdns_resolver_role == 'primary' else ['192.0.2.99'] }}"
+    powerdns_resolver_peer_addresses: "{{ [peer] if powerdns_resolver_role == 'primary' else [] }}"
+    # A secondary's primary serves nothing: it makes its zones, and has nothing to answer with
+    powerdns_resolver_primary_addresses: "{{ service if powerdns_resolver_role == 'primary' else [peer] }}"
     powerdns_resolver_zones:
       - name: "{{ zone }}"
         nameservers: ["ns1.{{ zone }}"]
@@ -55,6 +78,7 @@
         dnssec_keys: []
     powerdns_resolver_health_internal: "{{ zone }}"
     powerdns_resolver_update_keys: "{{ {owned: owner_key} }}"
+    powerdns_resolver_transfer_key: "{{ transfer_key }}"
     beacon: "{{ ansible_ssh_private_key_file | dirname }}/beacon.pem"
     powerdns_resolver_beacon: "{{ lookup('file', beacon) }}"
   pre_tasks:
@@ -182,6 +206,7 @@
             - { zone: "{{ owned }}", key: "", says: unsigned }
             - { zone: "{{ zone }}", key: "key hmac-sha256:{{ owned }} {{ owner_key }}", says: trespass }
             - { zone: "{{ zone }}", key: "", says: nobody }
+            - { zone: "{{ owned }}", key: "key hmac-sha512:transfer {{ transfer_key }}", says: transfer }
 
         - name: What it wrote is what's served
           ansible.builtin.command: dig @{{ service[0] }} {{ owned }} TXT +short
@@ -189,15 +214,34 @@
           changed_when: false
           failed_when: proof.stdout != '"proof"'
 
-        - name: The same key lists the zone, and no other
+        - name: The same key lists the zone, and no other, the transfer key lists each, and nothing unsigned does
           ansible.builtin.command:
-            argv: [dig, "@{{ service[0] }}", "{{ item }}", AXFR, -y, "hmac-sha256:{{ owned }}:{{ owner_key }}"]
+            argv: "{{ ['dig', '@' ~ service[0], item.zone, 'AXFR'] + (['-y', item.key] if item.key else []) }}"
           register: listed
           changed_when: false
-          failed_when: ('SOA' in listed.stdout) != (item == owned)
-          loop: ["{{ owned }}", "{{ zone }}"]
+          failed_when: ('SOA' in listed.stdout) != item.lists
+          loop:
+            - { zone: "{{ owned }}", key: "hmac-sha256:{{ owned }}:{{ owner_key }}", lists: true }
+            - { zone: "{{ zone }}", key: "hmac-sha256:{{ owned }}:{{ owner_key }}", lists: false }
+            - { zone: "{{ owned }}", key: "hmac-sha512:transfer:{{ transfer_key }}", lists: true }
+            - { zone: "{{ zone }}", key: "hmac-sha512:transfer:{{ transfer_key }}", lists: true }
+            - { zone: "{{ zone }}", key: "", lists: false }
 
-    - name: As a secondary with no primary, it holds its zone and withdraws the anycast addresses
+        - name: A change to the zone is notified to its peer, signed with the key the peer holds
+          ansible.builtin.command:
+            argv: [python3, -c, "{{ overheard }}", udp, nsupdate]
+            stdin: |
+              server {{ service[0] }}
+              zone {{ owned }}
+              key hmac-sha256:{{ owned }} {{ owner_key }}
+              update delete notify.{{ owned }} TXT
+              update add notify.{{ owned }} 60 TXT {{ now().timestamp() }}
+              send
+          register: notification
+          changed_when: false
+          failed_when: notification.stdout != 'signed'
+
+    - name: As a secondary whose primary never answers, it holds its zone and withdraws the anycast addresses
       when: powerdns_resolver_role == 'secondary'
       block:
         # LMDB lists a zone only once it holds an SOA, which a secondary without a primary never does
@@ -206,6 +250,19 @@
           become: true
           become_user: pdns
           changed_when: false
+
+        - name: It asks its primary for the zone, signed with the key the primary holds
+          ansible.builtin.command:
+            argv: [python3, -c, "{{ overheard }}", tcp, pdns_control, retrieve, "{{ owned }}"]
+          register: transfer
+          changed_when: false
+          failed_when: transfer.stdout_lines | last != 'signed'
+
+        - name: It takes no unsigned notification
+          ansible.builtin.command: dig @{{ service[0] }} {{ zone }} SOA +opcode=notify +norecurse
+          register: unsigned
+          changed_when: false
+          failed_when: "'status: REFUSED' not in unsigned.stdout"
 
         - name: Its health check fails
           ansible.builtin.command: "{{ health }}"
