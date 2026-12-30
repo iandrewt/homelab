@@ -10,7 +10,7 @@ metadata:
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
-  name: internal
+  name: home
   namespace: gateway
 spec:
   gatewayClassName: cilium

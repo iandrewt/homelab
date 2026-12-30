@@ -46,7 +46,7 @@ locals {
 
   # Named beside the API, in the pool its Service takes an address from
   gateway = [
-    for f in local.family_order : one([for a in module.netbox.assigned["lb-home"][f] : a if startswith(a.dns_name, "gateway.")]).address
+    for f in local.family_order : one([for a in module.netbox.assigned["lb-home"][f] : a if startswith(a.dns_name, "home.gateway.")]).address
   ]
 }
 
