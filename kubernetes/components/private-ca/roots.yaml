@@ -1,8 +1,7 @@
 # The private CA's roots, every one in pki/, for what talks to something the CA vouches for
-apiVersion: v1
-kind: ConfigMap
+apiVersion: certificates.k8s.io/v1
+kind: ClusterTrustBundle
 metadata:
   name: private-ca
-  namespace: kube-system
-binaryData:
-  roots.pem: ${private_ca_roots}
+spec:
+  trustBundle: ${private_ca_bundle}

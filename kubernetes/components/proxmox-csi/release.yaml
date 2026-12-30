@@ -64,9 +64,11 @@ spec:
       - { key: node-role.kubernetes.io/control-plane, effect: NoSchedule }
 
     controller:
-      # The pool Proxmox's API admits
       podAnnotations:
+        # The pool Proxmox's API admits
         ipam.cilium.io/ip-pool: storage
+        # It reads the roots only at start
+        checksum/private-ca: sha256-${private_ca_hash}
       plugin:
         resources: &resources
           requests: { cpu: 10m, memory: 32Mi }
@@ -93,8 +95,9 @@ spec:
 
     extraVolumes:
       - name: private-ca
-        configMap:
-          name: private-ca
+        projected:
+          sources:
+            - clusterTrustBundle: { name: private-ca, path: roots.pem }
     extraVolumeMounts:
       - { name: private-ca, mountPath: /etc/private-ca, readOnly: true }
   # The chart can't mount the token by hand

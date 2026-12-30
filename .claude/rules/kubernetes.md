@@ -42,6 +42,10 @@ original, and the layer copies it. List only a namespace the team holds: whoever
 the `Role`, and a `SecretStore`, as `components/issuers` has them. The cluster-wide kinds are off. Platform's
 secrets for a cluster are written by the cluster's own layer (`secrets.tf`).
 
+**The private CA's roots are one `ClusterTrustBundle`, `private-ca`**, which any pod mounts from a projected volume, so no namespace
+holds a copy but where an API takes only its own: an issuer's `caBundle`, and the `Secret` Barman reads. A mounted bundle
+follows a change within two minutes, but most programs read it only at start, so Platform's carry its hash as an annotation.
+
 **Platform's services run on the control planes, and nothing of a tenant's does.** A component that isn't a DaemonSet
 tolerates the control plane's taint, and one whose token could take over the cluster selects those nodes. It asks for the
 memory it uses, has `system-cluster-critical` priority, and runs two of a webhook, with a disruption budget, and one of a

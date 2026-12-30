@@ -28,9 +28,10 @@ spec:
     name: proxmox-cloud-controller-manager
   values:
     existingConfigSecret: proxmox-ccm-config
-    # It reads the Secret only at start
+    # It reads both only at start
     podAnnotations:
       checksum/proxmox-ccm-config: sha256-${proxmox_ccm_hash}
+      checksum/private-ca: sha256-${private_ca_hash}
     enabledControllers:
       - cloud-node
       - cloud-node-lifecycle
@@ -50,8 +51,9 @@ spec:
         value: /etc/private-ca
     extraVolumes:
       - name: private-ca
-        configMap:
-          name: private-ca
+        projected:
+          sources:
+            - clusterTrustBundle: { name: private-ca, path: roots.pem }
     extraVolumeMounts:
       - name: private-ca
         mountPath: /etc/private-ca

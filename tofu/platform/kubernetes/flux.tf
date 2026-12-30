@@ -120,6 +120,8 @@ module "fleet" {
     proxmox_csi_version    = tostring(local.proxmox_csi_version)
     proxmox_hosts          = jsonencode([for cell in local.proxmox : { matchName = split(":", split("/", cell.endpoint)[2])[0] }])
     secrets_account        = data.aws_caller_identity.kubernetes.account_id
+    private_ca_bundle      = jsonencode(local.roots)
+    private_ca_hash        = sha256(local.roots)
     private_ca_roots       = base64encode(local.roots)
   })
 
