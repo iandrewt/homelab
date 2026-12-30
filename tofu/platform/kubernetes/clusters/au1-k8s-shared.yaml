@@ -7,8 +7,6 @@ talos_contract: v1.14
 kubernetes_version: 1.37.4
 gateway_api: v1.6.3
 
-vnets: [shrdsan]
-
 acme_directory: https://server.ca.au1.sys.titmuss.zone/acme/acme/directory
 dns_primary: ratatoskr.titmuss.zone
 
@@ -31,6 +29,7 @@ classes:
     install_disk: disk.dev_path == "/dev/sda"
     labels:
       node.homelab.io/gpu: arc
+    vnets: [shrdsan]
     vm:
       cores: 4
       memory_mb: 12288

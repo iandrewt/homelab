@@ -1,7 +1,7 @@
 locals {
   # In this order: Proxmox puts netN in PCI slot 18+N, which udev names ens<18+N>
-  vm_vnets = concat([local.node_vlan.vnet], try(local.cluster.vnets, []))
-  vm_links = { for i, vnet in local.vm_vnets : vnet => "ens${18 + i}" }
+  vm_vnets = { for class, c in local.cluster.classes : class => concat([local.node_vlan.vnet], try(c.vnets, [])) }
+  vm_links = { for class, vnets in local.vm_vnets : class => { for i, vnet in vnets : vnet => "ens${18 + i}" } }
 
   disk_storage = {
     for cell, c in local.proxmox : cell =>
@@ -36,7 +36,7 @@ module "vm" {
   disk_datastore_id = local.disk_storage[each.value.proxmox]
   disk_size_gb      = local.cluster.classes[each.value.class].vm.disk_gb
 
-  vnets       = local.vm_vnets
+  vnets       = local.vm_vnets[each.value.class]
   pci_mapping = try(local.cluster.classes[each.value.class].vm.pci_mapping, null)
 }
 
@@ -80,7 +80,7 @@ locals {
 
   # EUI-64, from the MAC Proxmox or NetBox records rather than what the agent reports
   macs = merge(
-    { for name, _ in local.cluster.nodes : name => { for i, vnet in local.vm_vnets : vnet => module.vm[name].macs[i] } },
+    { for name, n in local.cluster.nodes : name => { for i, vnet in local.vm_vnets[n.class] : vnet => module.vm[name].macs[i] } },
     { for name, m in local.metal : name => { for vnet, i in m.interfaces : vnet => lower(i.mac_address) if i != null } },
   )
 
@@ -103,8 +103,8 @@ locals {
         class        = n.class
         address      = local.eui64[name][local.node_vlan.vnet]
         install_disk = local.cluster.classes[n.class].install_disk
-        link         = local.vm_links[local.node_vlan.vnet]
-        static       = { for vnet in try(local.cluster.vnets, []) : vnet => { link = local.vm_links[vnet], address = local.eui64[name][vnet] } }
+        link         = local.vm_links[n.class][local.node_vlan.vnet]
+        static       = { for vnet in try(local.cluster.classes[n.class].vnets, []) : vnet => { link = local.vm_links[n.class][vnet], address = local.eui64[name][vnet] } }
       }
     },
     {
@@ -113,7 +113,7 @@ locals {
         address      = local.eui64[name][local.node_vlan.vnet]
         install_disk = local.cluster.classes[m.class].install_disk
         link         = m.interfaces[local.node_vlan.vnet].name
-        static       = { for vnet in try(local.cluster.vnets, []) : vnet => { link = m.interfaces[vnet].name, address = local.eui64[name][vnet] } }
+        static       = { for vnet in try(local.cluster.classes[m.class].vnets, []) : vnet => { link = m.interfaces[vnet].name, address = local.eui64[name][vnet] } }
       }
     },
   )

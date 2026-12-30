@@ -32,8 +32,8 @@ locals {
   vlan_by_vnet = { for name, v in module.netbox.vlans : v.vnet => v if v.vnet != "" }
 
   subnets = {
-    for vnet, v in merge({ (local.node_vlan.vnet) = local.node_vlan }, { for vnet in try(local.cluster.vnets, []) : vnet => local.vlan_by_vnet[vnet] }) :
-    vnet => { for s in v.subnets : (strcontains(s.cidr, ":") ? "ipv6" : "ipv4") => s }
+    for vnet in toset(flatten(values(local.vm_vnets))) :
+    vnet => { for s in local.vlan_by_vnet[vnet].subnets : (strcontains(s.cidr, ":") ? "ipv6" : "ipv4") => s }
   }
 
   owned = {

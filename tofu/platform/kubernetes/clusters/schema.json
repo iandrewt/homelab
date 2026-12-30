@@ -48,14 +48,6 @@
       "type": "string",
       "pattern": "^v\\d+\\.\\d+\\.\\d+$"
     },
-    "vnets": {
-      "description": "NICs after the node network, in order, by `vnet`.",
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "type": "string"
-      }
-    },
     "classes": {
       "type": "object",
       "minProperties": 1,
@@ -101,6 +93,14 @@
           "labels": {
             "type": "object",
             "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "vnets": {
+            "description": "NICs after the node network, in order, by `vnet`. Best left out of a control plane's class: Talos health-checks the API at every address one has, and the host firewall refuses all but the node network's.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
               "type": "string"
             }
           },
