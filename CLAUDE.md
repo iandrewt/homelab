@@ -177,7 +177,9 @@ purpose**. A **speaker group** shares an ASN: a DNS fleet, a Kubernetes cluster,
 - **A speaker replies from its routed addresses through the router**: a source rule sends them
   to a table holding only the default via the VLAN's gateways (`frr_bgp_reply_table`), or a
   same-VLAN client's answer goes on-link and the router's firewall drops half the flow. A control
-  plane has the same rule for the API's address, whose clients are the cluster's workers.
+  plane has the same rule for the API's address, whose clients are the cluster's workers. The router
+  holds such a reply to its zone rules even within a VLAN, so each needs a policy that allows its return:
+  `homelab unifi apply <site> clusters` writes the API's.
 - A speaker's **service address** is from its own block, on `lo`; an anycast address is what
   clients are configured with. The resolvers' anycast address is on `anycast0`, held down
   (`activation-mode: manual`) and raised by `anycast-check` only while what it fronts runs

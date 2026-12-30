@@ -80,7 +80,7 @@ def register(subparsers) -> None:
 
     apply = actions.add_parser("apply", help="one step of the runbook's policies")
     apply.add_argument("site")
-    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca", "connector", "services"])
+    apply.add_argument("step", choices=["egress", "ipv6", "home", "gateway", "vpn", "ca", "connector", "services", "clusters"])
     apply.add_argument("zone", nargs="?", help="gateway's: the zone whose way to the gateway it is")
     apply.add_argument("--apply", action="store_true", help="make the changes, rather than print them")
     apply.set_defaults(run=_apply)
@@ -186,7 +186,7 @@ def _apply(args) -> int:
         c = Console(key, consoles[args.site])
         site = model["sites"][args.site]
         steps = {"egress": egress, "ipv6": ipv6, "home": home, "gateway": gateway, "vpn": vpn, "ca": ca,
-                 "connector": connector, "services": services}
+                 "connector": connector, "services": services, "clusters": clusters}
         wanted = steps[args.step](c, site, model["sites"], args.zone)
         c.ensure(wanted, apply=args.apply)
     return _run(run)
@@ -493,6 +493,15 @@ def services(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
     return [policy(c, "Allow Home Services", "ALLOW", side(c, z),
                    side(c, "Workloads", addresses=segment["ipv4"] + segment["ipv6"], port=ports(443)), scope("TCP"))
             for z in HOME]
+
+
+def clusters(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
+    """Each cluster's nodes to its own API's address, which the control planes answer through the gateway: it's
+    outside their network, so the gateway takes the reply for one between networks."""
+    return [policy(c, f"Allow {vlan['cluster']} API", "ALLOW", side(c, "Workloads", networks=[name]),
+                   side(c, "Workloads", addresses=api["addresses"], port=ports(*api["ports"])), scope("TCP"))
+            for name, vlan in site["vlans"].items() if name in c.networks
+            if (api := site["services"].get(f"{vlan['cluster']} API", {}).get("Kubernetes API"))]
 
 
 def connector(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
