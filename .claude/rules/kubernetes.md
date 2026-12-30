@@ -57,16 +57,16 @@ API server is an entity, and what's outside the cluster a DNS name, so DNS goes 
 is beside the issuer. The webhooks admit the API server alone.
 
 **An app is reached through one shared Gateway, by its team's own objects.** `components/gateway` is Platform's, named after
-its pool, `home`, which gives it an address per family: nothing states one, since a Service may take any that's free.
-Nothing is on port 80, where a redirect would come after a client had sent its token. It doesn't keep apps apart by name,
-since Cilium routes by the Host header whatever name TLS was for: each app signs people in itself. A team adds a
-`ListenerSet`, a route and a `Certificate` in its namespace. A namespace may use names ending in
-`.<namespace>.apps.<name>.k8s.<region>.sys`, its team's, `.<team>.int`, and the short names NetBox gives its team
-(`<name>.int`), which the layer passes on (`names.tf`): `components/admission` holds listeners and routes to that, and a
-`CertificateRequestPolicy` for each team holds certificates to it. external-dns writes the first kind, from routes'
-hostnames alone, and is the only writer of addresses in that zone. A team's name is two CNAMEs the team writes: the name to
-the app's, and its `_acme-challenge` to the app's `_acme-challenge`, so the cluster never holds a team's key. An app's
-network policy admits the Gateway as `fromEntities: [ingress]`.
+its pool, `home`, which gives it an address per family: nothing states one, since a Service may take any that's free. Its
+class is a component before it (`gateway-class`), or Cilium could make its Service by the defaults. Nothing is on port 80,
+where a redirect would come after a client had sent its token. It doesn't keep apps apart by name, since Cilium routes by
+the Host header whatever name TLS was for: each app signs people in itself. A team adds a `ListenerSet`, a route and a
+`Certificate` in its namespace. A namespace may use names ending in `.<namespace>.apps.<name>.k8s.<region>.sys`, its team's,
+`.<team>.int`, and the short names NetBox gives its team (`<name>.int`), which the layer passes on (`names.tf`):
+`components/admission` holds listeners and routes to that, and a `CertificateRequestPolicy` for each team holds certificates
+to it. external-dns writes the first kind, from routes' hostnames alone, and is the only writer of addresses in that zone. A
+team's name is two CNAMEs the team writes: the name to the app's, and its `_acme-challenge` to the app's `_acme-challenge`,
+so the cluster never holds a team's key. An app's network policy admits the Gateway as `fromEntities: [ingress]`.
 
 **The bootstrap is defined by rule, so a rebuild works at full capability.** It carries exactly
 what Flux can't order with `dependsOn`:

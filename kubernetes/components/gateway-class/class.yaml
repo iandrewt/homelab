@@ -1,0 +1,24 @@
+# In place of the chart's class, which puts IPv4 first, and opens a port on every node that nothing needs.
+# Before any Gateway: Cilium makes one's Service by its defaults if it hasn't seen this yet, then can't change it.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumGatewayClassConfig
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  service:
+    ipFamilyPolicy: RequireDualStack
+    ipFamilies: [IPv6, IPv4]
+    allocateLoadBalancerNodePorts: false
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: cilium
+spec:
+  controllerName: io.cilium/gateway-controller
+  parametersRef:
+    group: cilium.io
+    kind: CiliumGatewayClassConfig
+    name: cilium
+    namespace: kube-system

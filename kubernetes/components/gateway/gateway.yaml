@@ -6,30 +6,6 @@ metadata:
     homelab.io/team: platform
     pod-security.kubernetes.io/enforce: restricted
 ---
-# In place of the chart's class, which puts IPv4 first, and opens a port on every node that nothing needs
-apiVersion: cilium.io/v2alpha1
-kind: CiliumGatewayClassConfig
-metadata:
-  name: cilium
-  namespace: gateway
-spec:
-  service:
-    ipFamilyPolicy: RequireDualStack
-    ipFamilies: [IPv6, IPv4]
-    allocateLoadBalancerNodePorts: false
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: GatewayClass
-metadata:
-  name: cilium
-spec:
-  controllerName: io.cilium/gateway-controller
-  parametersRef:
-    group: cilium.io
-    kind: CiliumGatewayClassConfig
-    name: cilium
-    namespace: gateway
----
 # The one address every app is reached at. A team adds its names with a ListenerSet of its own.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway

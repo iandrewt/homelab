@@ -45,6 +45,8 @@ spec:
       blocks:
         - cidr: << inputs.ipv6 | quote >>
         - cidr: << inputs.ipv4 | quote >>
+      # An IPv6 prefix's first address is its routers' (RFC 4291)
+      allowFirstLastIPs: "No"
       serviceSelector:
         matchLabels:
           homelab.io/exposure: << inputs.exposure >>

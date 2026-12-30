@@ -22,6 +22,7 @@ spec:
       - external-secrets
       - cert-manager
       - metrics-server
+      - gateway-class
       - gateway
       - issuers
       - external-dns
