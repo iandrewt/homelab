@@ -1,0 +1,14 @@
+# Nothing in or out but the API server, which each finds by address, so neither needs DNS
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: default
+  namespace: intel-gpu
+spec:
+  endpointSelector: {}
+  ingress:
+    - {}
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports: [{ port: "6443", protocol: TCP }]

@@ -61,7 +61,8 @@ follows a change within two minutes, but most programs read it only at start, so
 **Platform's services run on the control planes, and nothing of a tenant's does.** A component that isn't a DaemonSet
 tolerates the control plane's taint, and one whose token could take over the cluster selects those nodes. It asks for the
 memory it uses, has `system-cluster-critical` priority, and runs two of a webhook, with a disruption budget, and one of a
-controller. Its service account token is a projected volume, never automounted, so a sidecar doesn't get it. Its root is
+controller. Its service account token is a projected volume, never automounted, so a sidecar doesn't get it, and asked for
+for 3600 seconds: Kubernetes makes the usual 3607 last a year. Its root is
 read-only, with an `emptyDir` where it writes. It has whatever probes its chart offers, and none that asks after something
 outside the pod, which would restart it for another's fault.
 
