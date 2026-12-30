@@ -23,6 +23,11 @@ spec:
         kind: HelmRepository
         name: metrics-server
   values:
+    # Newer than the chart's, for its security fixes
+    image:
+      repository: registry.k8s.io/metrics-server/metrics-server
+      tag: v0.9.2
+
     # Every kubelet's certificate is the cluster CA's, once Talos's cloud controller approves it
     args:
       - --kubelet-certificate-authority=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
