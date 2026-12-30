@@ -1,10 +1,8 @@
 data "kubernetes_config_map_v1" "ca" {
   metadata {
-    name      = "kube-root-ca.crt"
+    name      = module.talos.ready ? "kube-root-ca.crt" : null
     namespace = "kube-system"
   }
-
-  depends_on = [module.talos]
 }
 
 output "kubeconfig" {

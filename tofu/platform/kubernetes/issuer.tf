@@ -21,9 +21,7 @@ provider "restful" {
 }
 
 data "restful_resource" "jwks" {
-  id = "/openid/v1/jwks"
-
-  depends_on = [module.talos]
+  id = module.talos.ready ? "/openid/v1/jwks" : null
 }
 
 # platform/aws/kubernetes's role

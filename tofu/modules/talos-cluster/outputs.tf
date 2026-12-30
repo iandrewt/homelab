@@ -5,8 +5,10 @@ output "kubernetes" {
 }
 
 output "ready" {
-  description = "Known once Talos is healthy across the control planes."
-  value       = talos_cluster.this.id
+  description = "Unknown until the cluster first answers, and true from then on. A read that hangs on this waits for a new cluster, but not for a change to one, as `depends_on` would."
+  value       = talos_cluster.this.id != ""
+
+  depends_on = [data.http.ready]
 }
 
 output "workload" {
