@@ -27,6 +27,6 @@ def test_a_namespace_is_held_to_a_standard(namespace):
     default = [a for a in in_namespace("ServiceAccount", name) if a["metadata"]["name"] == "default"]
     assert [a["automountServiceAccountToken"] for a in default] == [False]
 
-    # Talos's and Flux's: components/system-namespaces says why
-    if name not in ("kube-system", "flux-system"):
+    # components/system-namespaces says why
+    if name != "kube-system":
         assert in_namespace("ResourceQuota", name)

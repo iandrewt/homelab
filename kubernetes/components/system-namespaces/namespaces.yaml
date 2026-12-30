@@ -126,16 +126,7 @@ metadata:
     kustomize.toolkit.fluxcd.io/prune: disabled
 automountServiceAccountToken: false
 ---
-# Flux gives it a quota
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: flux-system
-  labels:
-    pod-security.kubernetes.io/enforce: restricted
-  annotations:
-    kustomize.toolkit.fluxcd.io/prune: disabled
----
+# Flux gives this one a quota, and its FluxInstance the level
 apiVersion: v1
 kind: ServiceAccount
 metadata:

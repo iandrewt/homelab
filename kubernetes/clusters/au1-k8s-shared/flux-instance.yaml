@@ -24,6 +24,13 @@ spec:
   # A fix is deployed at once, not after the broken version's health checks time out
   kustomize:
     patches:
+      # Its operator lets no other object change this namespace, so components/system-namespaces can't
+      - target:
+          kind: Namespace
+        patch: |
+          - op: add
+            path: /metadata/labels/pod-security.kubernetes.io~1enforce
+            value: restricted
       # Cluster admins, so they run where no tenant's pods do
       - target:
           kind: Deployment

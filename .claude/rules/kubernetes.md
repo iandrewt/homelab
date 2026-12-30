@@ -69,7 +69,7 @@ outside the pod, which would restart it for another's fault.
 **Every namespace has a Pod Security level, a `default` account with no token, and a quota.** A component's are its
 `namespace.yaml`, and each of its containers has a memory limit, which the quota needs. The quota has room for a rollout to
 run every pod twice, and in a DaemonSet's namespace for more nodes than there are, or a new node goes without. The
-namespaces Kubernetes, Cilium and Flux make are `components/system-namespaces`', where nothing may run in `default`.
+namespaces Kubernetes, Cilium and Flux make are `components/system-namespaces`', where nothing may run in `default`; the level of Flux's own is its `FluxInstance`'s.
 `kube-system` alone has no quota, since it could keep the CNI off a node.
 
 **`components/admission` refuses what breaks that**, by namespace. No pod may have a token automounted or a writable root,
