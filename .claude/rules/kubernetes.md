@@ -57,8 +57,9 @@ API server is an entity, and what's outside the cluster a DNS name, so DNS goes 
 is beside the issuer. The webhooks admit the API server alone.
 
 **An app is reached through one shared Gateway, by its team's own objects.** `components/gateway` is Platform's: one address
-per family from the `home` pool, named `gateway.<name>.k8s.<region>.sys` in NetBox, whose own port 80 only redirects. A team
-adds a `ListenerSet`, a route and a `Certificate` in its namespace. A namespace may use names ending in
+per family from the `home` pool, named `gateway.<name>.k8s.<region>.sys` in NetBox, with nothing on port 80, where a
+redirect would come after a client had sent its token. A team adds a `ListenerSet`, a route and a `Certificate` in its
+namespace. A namespace may use names ending in
 `.<namespace>.apps.<name>.k8s.<region>.sys`, its team's, `.<team>.int`, and the short names NetBox gives its team
 (`<name>.int`), which the layer passes on (`names.tf`): `components/admission` holds listeners and routes to that, and a
 `CertificateRequestPolicy` for each team holds certificates to it. external-dns writes the first kind, from routes' hostnames
