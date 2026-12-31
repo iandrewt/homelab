@@ -59,7 +59,12 @@ nodes:
 secrets: [cert-manager, external-dns, proxmox-csi]
 
 namespaces:
-  netbox: { team: network, backups: [mimir] }
+  netbox:
+    team: network
+    backups: [mimir]
+    # Signing in with Entra
+    egress:
+      login.microsoftonline.com: [443]
 
 proxmox_integrations:
   ccm:

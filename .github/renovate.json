@@ -22,12 +22,17 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^kubernetes/components/postgres/images\\.yaml$/", "/^\\.github/renovate\\.image$/"],
-      "matchStrings": ["(?<depName>ghcr\\.io/[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "managerFilePatterns": ["/^kubernetes/components/postgres/images\\.yaml$/", "/^kubernetes/teams/.+\\.yaml$/", "/^\\.github/renovate\\.image$/"],
+      "matchStrings": ["(?<depName>(?:docker|ghcr)\\.io/[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
       "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
+    {
+      "description": "NetBox's version, then which build of ours",
+      "matchPackageNames": ["ghcr.io/iandrewt/homelab-netbox"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
+    },
     {
       "description": "A major version of Postgres is an upgrade of every database, planned by hand",
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],

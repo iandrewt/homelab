@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secrets.yaml
+  - database.yaml
+  - valkey.yaml
+  - release.yaml
+  - gateway.yaml
+  - network.yaml
+  - backup.yaml
+configMapGenerator:
+  - name: backup
+    files: [backup.py]

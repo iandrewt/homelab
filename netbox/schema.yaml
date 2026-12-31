@@ -459,7 +459,9 @@ peer_groups:
 # which; its token, made by hand and kept in 1Password, can do only what its groups can
 groups:
   readers:
-    description: Every consumer that reads NetBox
+    description: Every consumer that reads NetBox, and every team
+  network:
+    description: The Network team, which edits NetBox
   schema:
     description: Keeps NetBox's schema
 users:
@@ -504,6 +506,23 @@ permissions:
       - view
     groups:
       - readers
+      - network
+  Change everything:
+    description: Every public type but who may do what
+    object_types:
+      - '*'
+    except:
+      - users.user
+      - users.group
+      - users.objectpermission
+      - users.token
+      - users.userconfig
+    actions:
+      - add
+      - change
+      - delete
+    groups:
+      - network
   Change the schema:
     description: The types netbox/schema.yaml states
     object_types:

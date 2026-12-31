@@ -1,0 +1,62 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: netbox
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: netbox }
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports: [{ port: "8080" }]
+  egress:
+    - toEndpoints:
+        - matchLabels: { cnpg.io/cluster: main }
+      toPorts:
+        - ports: [{ port: "5432" }]
+    - toEndpoints:
+        - matchLabels: { app: queue }
+        - matchLabels: { app: cache }
+      toPorts:
+        - ports: [{ port: "6379" }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: backup
+spec:
+  endpointSelector:
+    matchLabels: { app: backup }
+  egress:
+    - toEndpoints:
+        - matchLabels: { cnpg.io/cluster: main }
+      toPorts:
+        - ports: [{ port: "5432" }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: database
+spec:
+  endpointSelector:
+    matchLabels: { cnpg.io/cluster: main }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { app.kubernetes.io/name: netbox }
+        - matchLabels: { app: backup }
+      toPorts:
+        - ports: [{ port: "5432" }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: valkey
+spec:
+  endpointSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [queue, cache] }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { app.kubernetes.io/name: netbox }
+      toPorts:
+        - ports: [{ port: "6379" }]

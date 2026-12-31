@@ -25,6 +25,14 @@ locals {
         groups        = concat(["Administrators", "Security"], [for t in toset(concat(["platform"], values(try(cluster.namespaces, {}))[*].team)) : module.tenancy.teams[t].title])
       }
     },
+    {
+      # Every team reads it, and Network edits it: tofu/network/netbox says who's which
+      NetBox = {
+        logo          = "${path.module}/logos/netbox.png"
+        redirect_uris = ["https://netbox.go.titmuss.zone/oauth/complete/entra/"]
+        groups        = values(module.tenancy.teams)[*].title
+      }
+    },
   )
 }
 

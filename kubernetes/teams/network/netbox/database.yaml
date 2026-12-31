@@ -1,0 +1,9 @@
+apiVersion: homelab.io/v1alpha1
+kind: Postgres
+metadata:
+  name: main
+spec:
+  version: 18
+  storage: 4Gi
+  backup:
+    to: mimir

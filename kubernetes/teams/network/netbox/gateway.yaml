@@ -1,0 +1,65 @@
+# People and machines use the short name. The other two lead to it: one is what the short name's records point
+# at, in the team's zone, and the other what external-dns gives an address
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: netbox
+spec:
+  secretName: netbox-tls
+  privateKey: { algorithm: ECDSA, size: 384, rotationPolicy: Always }
+  dnsNames:
+    - netbox.go.titmuss.zone
+    - netbox.network.int.titmuss.zone
+    - netbox.netbox.apps.shared.k8s.au1.sys.titmuss.zone
+  usages: [digital signature, server auth]
+  issuerRef: { kind: ClusterIssuer, name: internal }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: netbox
+spec:
+  parentRef: { name: home, namespace: gateway }
+  listeners:
+    - name: short
+      hostname: netbox.go.titmuss.zone
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs: [{ name: netbox-tls }]
+    - name: team
+      hostname: netbox.network.int.titmuss.zone
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs: [{ name: netbox-tls }]
+    - name: cluster
+      hostname: netbox.netbox.apps.shared.k8s.au1.sys.titmuss.zone
+      port: 443
+      protocol: HTTPS
+      tls:
+        certificateRefs: [{ name: netbox-tls }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: netbox
+spec:
+  parentRefs: [{ kind: ListenerSet, name: netbox }]
+  hostnames: [netbox.go.titmuss.zone]
+  rules:
+    - backendRefs: [{ name: netbox, port: 80 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: netbox-other-names
+spec:
+  parentRefs: [{ kind: ListenerSet, name: netbox }]
+  hostnames:
+    - netbox.network.int.titmuss.zone
+    - netbox.netbox.apps.shared.k8s.au1.sys.titmuss.zone
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect: { hostname: netbox.go.titmuss.zone, statusCode: 301 }

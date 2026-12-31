@@ -1,0 +1,138 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: netbox
+spec:
+  interval: 1h
+  url: oci://ghcr.io/netbox-community/netbox-chart/netbox
+  ref:
+    tag: 8.5.0
+    digest: sha256:30c591015ea8e9ce960974b20a4f8942f184d3566275a347e41317be18cacfbe
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: netbox
+spec:
+  interval: 1h
+  serviceAccountName: flux
+  releaseName: netbox
+  timeout: 15m
+  chartRef:
+    kind: OCIRepository
+    name: netbox
+  driftDetection:
+    mode: enabled
+  values:
+    image:
+      repository: iandrewt/homelab-netbox
+      tag: 4.7.8-2@sha256:40c57ef6043854e1de6901e4d6a8224e41f17a3f4e3c3f7d55f3604f91cc4968
+    allowedHosts: [netbox.go.titmuss.zone]
+    loginRequired: true
+    plugins: [netbox_bgp, netbox_dns, netbox_dhcp]
+    pluginsConfig:
+      netbox_dns:
+        tolerate_characters_in_zone_labels: _
+        tolerate_leading_underscore_types: [CNAME, DNAME, NS, SRV, SVCB, TLSA, TXT]
+
+    # With Entra, by netbox/image/homelab_entra.py. The app and its groups are tofu/network/netbox's to say
+    remoteAuth:
+      enabled: true
+      backends: [homelab_entra.EntraAuth]
+    extraConfig:
+      - values:
+          SOCIAL_AUTH_BACKEND_ATTRS:
+            entra: [Microsoft Entra ID, microsoft]
+          SOCIAL_AUTH_PIPELINE:
+            - social_core.pipeline.social_auth.social_details
+            - social_core.pipeline.social_auth.social_uid
+            - social_core.pipeline.social_auth.auth_allowed
+            - social_core.pipeline.social_auth.social_user
+            - social_core.pipeline.user.get_username
+            - social_core.pipeline.user.create_user
+            - social_core.pipeline.social_auth.associate_user
+            - homelab_entra.groups
+            - social_core.pipeline.social_auth.load_extra_data
+            - social_core.pipeline.user.user_details
+      - secret:
+          secretName: netbox-sign-in
+
+    existingSecret: netbox
+    superuser:
+      existingSecret: netbox-superuser
+
+    postgresql:
+      enabled: false
+    externalDatabase:
+      host: main-rw
+      database: app
+      username: app
+      existingSecretName: main-app
+      existingSecretKey: password
+      options:
+        sslmode: verify-full
+        sslrootcert: /run/database/ca.crt
+    valkey:
+      enabled: false
+    tasksDatabase:
+      host: queue
+      username: netbox
+      existingSecretName: valkey-queue
+      existingSecretKey: password
+    cachingDatabase:
+      host: cache
+      username: netbox
+      existingSecretName: valkey-cache
+      existingSecretKey: password
+
+    # Its volume is on one node at a time
+    updateStrategy:
+      type: Recreate
+    persistence:
+      storageClass: mirrored
+      size: 1Gi
+    granian:
+      workers: 2
+    resources:
+      requests: { cpu: 100m, memory: 768Mi }
+      limits: { memory: 1536Mi }
+
+    extraVolumes:
+      - name: database-ca
+        secret:
+          secretName: main-ca
+          items: [{ key: ca.crt, path: ca.crt }]
+    extraVolumeMounts:
+      - { name: database-ca, mountPath: /run/database, readOnly: true }
+
+    rbac:
+      create: false
+    worker:
+      automountServiceAccountToken: false
+      # Its wait asks the Kubernetes API, and it starts again until the database is ready in any case
+      waitForBackend:
+        enabled: false
+      # Beside the volume it shares
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: netbox
+                  app.kubernetes.io/component: netbox
+      updateStrategy:
+        type: Recreate
+      extraVolumes:
+        - name: database-ca
+          secret:
+            secretName: main-ca
+            items: [{ key: ca.crt, path: ca.crt }]
+      extraVolumeMounts:
+        - { name: database-ca, mountPath: /run/database, readOnly: true }
+      resources:
+        requests: { cpu: 50m, memory: 256Mi }
+        limits: { memory: 1Gi }

@@ -47,8 +47,8 @@ which one changed what, and its token can do only what its groups can:
 | `tofu-security` | `readers` | read-only | `NetBox API Token - Tofu`, in Security |
 | `schema` | `readers`, `schema` | write | `NetBox API Token - Schema`, in Network |
 
-`readers` may view every type but users, groups, permissions and tokens; `schema` may change
-only the types `netbox/schema.yaml` states. The users, groups and permissions are in the schema
+`readers` may view every type but users, groups, permissions and tokens, and `network`
+may change the same; `schema` may change only the types `netbox/schema.yaml` states. The users, groups and permissions are in the schema
 too, but `homelab netbox apply` leaves them alone unless asked (below), since whoever can grant a
 permission can grant themselves any.
 
@@ -58,9 +58,30 @@ unless the table says write. Each 1Password item is an API Credential: the token
 the inventory also needs `NETBOX_API` in the environment, since `nb_inventory` doesn't template
 its endpoint.
 
-People sign in as themselves, not as these. Keep the superuser you made NetBox with for the
-two things that need it - `apply --identity`, and a restore - and give yourself an ordinary
-account for the rest.
+People sign in as themselves, not as these: with Entra, below, or an ordinary account of their own. Keep
+the superuser for the two things that need it, `apply --identity` and a restore.
+
+## On the cluster
+
+Ours runs on `au1-k8s-shared`, as the Network team's, at `https://netbox.go.titmuss.zone`:
+
+| | |
+| --- | --- |
+| [`netbox/image/`](../netbox/image) | NetBox, its plugins and its sign-in with Entra. GitHub builds it as `ghcr.io/iandrewt/homelab-netbox` |
+| [`kubernetes/teams/network/netbox/`](../kubernetes/teams/network/netbox) | what runs: NetBox and its worker, a database, two Valkeys, and a nightly backup |
+| [`tofu/network/netbox/`](../tofu/network/netbox) | its secrets, who signs in, and its names in the team's zone |
+| [`tofu/identity/entra/apps/`](../tofu/identity/entra/apps) | its app in Entra |
+
+**A person's Entra groups are their groups here**, set again each time they sign in: Network's people are in `network`,
+which changes everything but users, groups, permissions and tokens, and every other team's in `readers`. Only
+`NetBox Login - admin`, in Network, changes those four.
+
+**What it needs in its own data**: `netbox` and `_acme-challenge.netbox`, two CNAMEs in the zone `go.titmuss.zone`, each to
+the same name in `network.int.titmuss.zone`.
+
+**Nothing that runs may need it.** It's on what it describes, so a rebuild starts from its backup, on a laptop: each
+night's is `dump/<date>/` in the bucket `au1-k8s-shared-netbox`, a plain SQL dump and the uploaded files, which any
+NetBox of the same version can be restored from.
 
 ## The schema
 

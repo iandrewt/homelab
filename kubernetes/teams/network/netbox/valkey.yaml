@@ -1,0 +1,110 @@
+# Whoever writes to the queue runs code in the worker, so only NetBox may reach it, and signs in to it
+apiVersion: v1
+kind: Service
+metadata:
+  name: queue
+spec:
+  clusterIP: None
+  selector: { app: queue }
+  ports: [{ name: valkey, port: 6379 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: queue
+spec:
+  serviceName: queue
+  selector:
+    matchLabels: { app: queue }
+  template:
+    metadata:
+      labels: { app: queue }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:9.1-alpine@sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc
+          args: [--appendonly, "yes", --maxmemory-policy, noeviction, --protected-mode, "no", --aclfile, /run/valkey/users.acl]
+          ports: [{ name: valkey, containerPort: 6379 }]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            exec: { command: [valkey-cli, -e, ping] }
+          livenessProbe:
+            exec: { command: [valkey-cli, -e, ping] }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: users, mountPath: /run/valkey, readOnly: true }
+      volumes:
+        - name: users
+          secret: { secretName: valkey-queue, defaultMode: 0440 }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: mirrored
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+spec:
+  selector: { app: cache }
+  ports: [{ name: valkey, port: 6379 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cache
+spec:
+  selector:
+    matchLabels: { app: cache }
+  template:
+    metadata:
+      labels: { app: cache }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:9.1-alpine@sha256:c2047d12bffb8c00e1aafbb2b64322250bc3ca09a3da7e0cb740d678969e94bc
+          args: [--save, "", --maxmemory, 192mb, --maxmemory-policy, allkeys-lru, --protected-mode, "no", --aclfile, /run/valkey/users.acl]
+          ports: [{ name: valkey, containerPort: 6379 }]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            exec: { command: [valkey-cli, -e, ping] }
+          livenessProbe:
+            exec: { command: [valkey-cli, -e, ping] }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: users, mountPath: /run/valkey, readOnly: true }
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: users
+          secret: { secretName: valkey-cache, defaultMode: 0440 }

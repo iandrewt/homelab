@@ -1,0 +1,106 @@
+# What a NetBox anywhere can be restored from, a laptop's too: Postgres's own backups need this cluster's operator
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  # An hour before mimir's own go offsite
+  schedule: "0 19 * * *"
+  timeZone: Australia/Sydney
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: backup
+            homelab.io/backups: "true"
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          # Beside the volume it shares
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: netbox
+                      app.kubernetes.io/component: netbox
+          initContainers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:18.7-202612280809-minimal-trixie@sha256:f438b123b736732a3632dd6475336f28f5ba6f0ae947f0a857d554b03d4d980d
+              command: [bash, -euo, pipefail, -c]
+              args:
+                - |
+                  pg_dump --no-owner --no-privileges | gzip > /dump/netbox.sql.gz
+                  tar -C /media -czf /dump/media.tar.gz .
+              env:
+                - { name: PGHOST, value: main-rw }
+                - { name: PGSSLMODE, value: verify-full }
+                - { name: PGSSLROOTCERT, value: /run/database/ca.crt }
+                - { name: PGDATABASE, value: app }
+                - { name: PGUSER, value: app }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: main-app, key: password } }
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - { name: dump, mountPath: /dump }
+                - { name: media, mountPath: /media, readOnly: true }
+                - { name: database-ca, mountPath: /run/database, readOnly: true }
+          containers:
+            - name: keep
+              image: ghcr.io/iandrewt/homelab-netbox:4.7.8-2@sha256:40c57ef6043854e1de6901e4d6a8224e41f17a3f4e3c3f7d55f3604f91cc4968
+              command: [/opt/netbox/venv/bin/python, -I, /run/backup/backup.py]
+              env:
+                - { name: S3_ENDPOINT, value: https://s3.au1.sys.titmuss.zone }
+                - { name: S3_BUCKET, value: au1-k8s-shared-netbox }
+                - { name: AWS_DEFAULT_REGION, value: au1 }
+                - { name: AWS_CA_BUNDLE, value: /run/backups/roots.pem }
+                - { name: KEEP_DAYS, value: "30" }
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: backups-mimir, key: access-key-id } }
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: backups-mimir, key: secret-access-key } }
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 10m, memory: 128Mi }
+                limits: { memory: 512Mi }
+              volumeMounts:
+                - { name: dump, mountPath: /dump, readOnly: true }
+                - { name: backup, mountPath: /run/backup, readOnly: true }
+                - { name: backups-ca, mountPath: /run/backups, readOnly: true }
+          volumes:
+            - name: dump
+              emptyDir: {}
+            - name: media
+              persistentVolumeClaim: { claimName: netbox-media, readOnly: true }
+            - name: database-ca
+              secret:
+                secretName: main-ca
+                items: [{ key: ca.crt, path: ca.crt }]
+            - name: backup
+              configMap: { name: backup }
+            - name: backups-ca
+              secret:
+                secretName: backups-mimir
+                items: [{ key: roots.pem, path: roots.pem }]
