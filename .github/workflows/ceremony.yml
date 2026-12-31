@@ -29,4 +29,5 @@ jobs:
         with:
           persist-credentials: false
       - run: pki/live.sh "$RUNNER_TEMP/live" | tee checksum
+        shell: bash
       - run: sed 's/^/    /' checksum >> "$GITHUB_STEP_SUMMARY"

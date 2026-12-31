@@ -176,6 +176,7 @@ jobs:
       - run: pki/lint.sh "$RUNNER_TEMP"/pki/*
       # What each file should be at the ceremony, to read on something other than the laptop that copied them
       - working-directory: pki
+        shell: bash
         run: ./ceremony.sh check | tee "$RUNNER_TEMP/checksums"
       - run: sed 's/^/    /' "$RUNNER_TEMP/checksums" >> "$GITHUB_STEP_SUMMARY"
 
