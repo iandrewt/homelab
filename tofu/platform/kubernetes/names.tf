@@ -1,11 +1,11 @@
-# A service's short name, `<name>.int`: Network's record for it is a CNAME to the same name in its team's
+# A service's short name, `<name>.go`: Network's record for it is a CNAME to the same name in its team's
 # zone, and which team's says whose it is
 data "restful_resource" "short_names" {
   provider = restful.netbox
 
   id = "/api/plugins/netbox-dns/records/"
   query = {
-    zone   = ["int.titmuss.zone"]
+    zone   = ["go.titmuss.zone"]
     type   = ["CNAME"]
     status = ["active"]
     fields = ["name,value"]
@@ -24,7 +24,7 @@ data "restful_resource" "short_names" {
           for team in keys(module.tenancy.teams) : r.value == "${r.name}.${team}.int.titmuss.zone."
         ])
       ])
-      error_message = "A name in int.titmuss.zone has to be a CNAME to the same name in a team's zone, <name>.<team>.int.titmuss.zone."
+      error_message = "A name in go.titmuss.zone has to be a CNAME to the same name in a team's zone, <name>.<team>.int.titmuss.zone."
     }
   }
 }
@@ -33,7 +33,7 @@ locals {
   # By name, the team whose it is
   short_names = {
     for r in data.restful_resource.short_names.output.results :
-    "${r.name}.int.titmuss.zone" => split(".", trimprefix(r.value, "${r.name}."))[0]
+    "${r.name}.go.titmuss.zone" => split(".", trimprefix(r.value, "${r.name}."))[0]
     if !startswith(r.name, "_")
   }
 }

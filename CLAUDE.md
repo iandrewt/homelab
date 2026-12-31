@@ -76,7 +76,7 @@ where NetBox has nothing, and points at a built-in object rather than a choice:
 | zones and records | `netbox_dns`, which writes A/AAAA/PTR from each IP's `dns_name` |
 | a device's name | a pet from a theme (RFC 1178: mimir, yggdrasil); gear `<site code>-<role>-<nn>` (`alf-gw-01`), the code in the Site's `facility`; the plant as TIA-606 labels it - a panel by its letter (`alf-pp-a`), a jack by the panel port it lands on (`alf-A23`), power by its circuit (`alf-N3-01`) |
 | a name | by what answers for it: what the cloud runs at a site `<host>.<site>.infra.titmuss.zone`; an address that exists for a service `<resource>.<service>.<region>.sys.titmuss.zone`, a CNAME where it's a machine's interface; the home's devices `<device>.<site>.home`; a team's `<team>.int`, by its own key; a client `clients.<site>.home`, never trusted and never a target |
-| a service's short name, and whose it is | `<name>.int`: a CNAME in `int` to the same name in the team's zone (`grafana.int` → `grafana.<team>.int`), and another for its `_acme-challenge`. Network grants it once; the team's own records say where it leads |
+| a service's short name, and whose it is | `<name>.go`: a CNAME in `go` to the same name in the team's zone (`grafana.go` → `grafana.<team>.int`), and another for its `_acme-challenge`. Network grants it once; the team's own records say where it leads |
 | a zone whose owner writes its records | `netbox_dns` zone, tag `rfc2136`, its tenant the owning team: octoDNS leaves it alone |
 | whether a zone is signed | `netbox_dns` DNSSEC policy on the zone |
 
@@ -136,7 +136,7 @@ computes; what a prefix must satisfy is NetBox's own containment. The design is 
   rolled by hand; `homelab dns keys backup` copies them to `Break-glass`, and a rebuilt primary
   imports them (`homelab dns keys restore`), so every DS holds. Every resolver trusts the DS the control node reads from the primary each run,
   and gives an unsigned internal zone a negative anchor. For a client validating itself, `infra`,
-  `sys`, `home` and `int` are secure delegations from Cloudflare's `titmuss.zone` to
+  `sys`, `home`, `int` and `go` are secure delegations from Cloudflare's `titmuss.zone` to
   `hugin.titmuss.zone` and `ratatoskr.titmuss.zone`, and each delegates its children the same
   way, so a new site, region or team never touches Cloudflare.
 - **The default is DHCP**: DHCPv4 and SLAAC, resolvers and search list from the lease, so an
