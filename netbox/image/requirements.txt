@@ -1,0 +1,16 @@
+dnspython==2.9.2 \
+    --hash=sha256:8d4d39a513e649d634004ce4d39ade2352efcea472a0247535a5c2d18a9d7ba9 \
+    --hash=sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8
+    # via netbox-plugin-dns
+netbox-bgp==0.20.2 \
+    --hash=sha256:645aebf29c91b0d63eeafe7c5e72475b9f1cf9dbfebdd9fe48d68e34a71f9271 \
+    --hash=sha256:c7f0e6b7c6c265e00c232458726abc861914dfd7fd464a930e473f97b88e2abc
+    # via -r netbox/image/requirements.in
+netbox-plugin-dhcp==0.2.0 \
+    --hash=sha256:6fa2221357bafe3884fcb38fe8934104232bb17632789707683c561f27217794 \
+    --hash=sha256:d0de89361c022c271694319762226ffb276657675997d6536cf75c139d07e596
+    # via -r netbox/image/requirements.in
+netbox-plugin-dns==1.7.4 \
+    --hash=sha256:2b0356aa672cd072c4823191842669d497ac24d6d30d1ff35e6eda499b95bf48 \
+    --hash=sha256:6068a51369869c43207a9f3b71913e40d8e32002e99014251f21f052e6dd9102
+    # via -r netbox/image/requirements.in

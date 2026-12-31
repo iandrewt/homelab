@@ -1,0 +1,65 @@
+name: Build NetBox
+
+# NetBox with its plugins, which kubernetes/teams/network/netbox runs by digest: Renovate proposes each new one
+on:
+  push:
+    branches: [main]
+    paths: ["netbox/image/**", ".github/workflows/netbox.yml"]
+  pull_request:
+    paths: ["netbox/image/**", ".github/workflows/netbox.yml"]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/homelab-netbox
+
+jobs:
+  build:
+    name: Build NetBox Image
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t netbox netbox/image
+      - name: Load the plugins
+        run: |
+          docker run --rm --entrypoint /opt/netbox/venv/bin/python netbox \
+            -c 'from importlib.util import find_spec; assert all(map(find_spec, ("netbox_bgp", "netbox_dns", "netbox_dhcp")))'
+
+  publish:
+    name: Publish NetBox Image
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # NetBox's own version, then which build of it this is
+      - name: Build and push the image
+        id: push
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^FROM [^:]+:v([0-9.]+)-.*/\1/p' netbox/image/Dockerfile)
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE:$version-$GITHUB_RUN_NUMBER" netbox/image
+          docker push "$IMAGE:$version-$GITHUB_RUN_NUMBER"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$version-$GITHUB_RUN_NUMBER")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
