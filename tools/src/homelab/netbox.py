@@ -8,6 +8,7 @@ names, which are the same in every copy of the data.
 from __future__ import annotations
 
 import os
+import ssl
 from dataclasses import dataclass, field
 
 import pynetbox
@@ -54,7 +55,10 @@ def connection(item: str | None = None) -> tuple[str, str]:
 
 def api(item: str | None = None) -> pynetbox.api:
     url, token = connection(item)
-    return pynetbox.api(url, token=token)
+    nb = pynetbox.api(url, token=token)
+    # The system's store has the private CA's roots, and requests brings its own
+    nb.http_session.verify = ssl.get_default_verify_paths().cafile or True
+    return nb
 
 
 def fetch(item: str | None = None) -> Snapshot:
