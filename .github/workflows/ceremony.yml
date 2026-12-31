@@ -1,0 +1,32 @@
+name: Build Ceremony System
+
+# What the CA's roots sign on, built here too: its checksum is what the stick is held to before it's booted
+on:
+  pull_request:
+    paths:
+      - pki/live/**
+      - pki/live.sh
+      - pki/ceremony.sh
+      - pki/openssl.cnf
+      - images/Containerfile
+      - .github/workflows/ceremony.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ceremony-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and Checksum
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: pki/live.sh "$RUNNER_TEMP/live" | tee checksum
+      - run: sed 's/^/    /' checksum >> "$GITHUB_STEP_SUMMARY"

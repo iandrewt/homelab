@@ -72,22 +72,18 @@ for root in a b; do
     done
 done
 
-# A root's own names, below an intermediate that states none
-export ROOT=a
-key soft P-384
-openssl req -x509 -new -key soft.key -config openssl.cnf -extensions root -subj "/CN=soft root" -days 30 -out soft.crt
-key any P-384
-openssl req -new -key any.key -subj "/CN=any" -out any.csr
-printf '%s\n' "basicConstraints = critical, CA:true" "keyUsage = critical, keyCertSign" \
-    "subjectKeyIdentifier = hash" "authorityKeyIdentifier = keyid" >any.ext
-openssl x509 -req -in any.csr -CA soft.crt -CAkey soft.key -days 30 -extfile any.ext -out any.crt 2>/dev/null
-leaf ours any.crt any.key DNS:www.titmuss.house serverAuth
-leaf private any.crt any.key IP:10.0.0.1 serverAuth
-leaf theirs any.crt any.key DNS:www.example.com serverAuth
-leaf public any.crt any.key IP:192.0.2.1 serverAuth
-leaf public6 any.crt any.key IP:2001:db8::1 serverAuth
-for name in ours private; do expect "a root alone, $name" accepted "$(verdict "$name" soft.crt any.crt)"; done
-for name in theirs public public6; do expect "a root alone, $name" refused "$(verdict "$name" soft.crt any.crt)"; done
+# The root made again: what it signed is good under either, and its record of what it revoked is kept
+cp root-a.crt before.crt
+ceremony "y\n$pin" a root
+expect "a root made again is another certificate" different "$(cmp -s before.crt root-a.crt && echo same || echo different)"
+for root in before root-a; do
+    expect "$root, host" accepted "$(verdict host "$root.crt" server-au1-01.root-a.crt)"
+    expect "$root, other-domain" refused "$(verdict other-domain "$root.crt" server-au1-01.root-a.crt)"
+done
+cp root-b.crt b.crt && cp before.crt root-b.crt
+printf 'y\n%b' "$pin" | SOFTHSM2_CONF="$work/token-b.conf" setsid --wait ./ceremony.sh b root >log 2>&1 && again=made || again=refused
+expect "another key's, by the wrong token" refused "$again"
+mv b.crt root-b.crt
 
 revoked() { openssl verify -crl_check -CAfile "root-$1.crt" -CRLfile "root-$1.crl" "server-au1-01.root-$1.crt" 2>&1 || true; }
 expect "before it's revoked" 0 "$(revoked a | grep -c 'certificate revoked')"
@@ -95,6 +91,8 @@ ceremony "y\n$pin" a revoke server-au1-01.root-a.crt
 ceremony "$pin" a crl
 expect "revoked at root a" 1 "$(revoked a | grep -c 'certificate revoked')"
 expect "not at root b" "server-au1-01.root-b.crt: OK" "$(revoked b)"
+ceremony "y\n$pin" a root
+expect "still revoked, once root a is made again" 1 "$(revoked a | grep -c 'certificate revoked')"
 
 [ ! -d /out ] || cp root-?.crt root-?.crl server-au1-01.root-?.crt /out
 exit "$failed"

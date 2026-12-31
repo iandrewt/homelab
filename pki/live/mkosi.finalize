@@ -1,0 +1,4 @@
+#!/bin/sh
+# mkosi makes these for the kernel, but after it has set every file's time
+umask 077
+mkdir -p "$BUILDROOT/efi/EFI/BOOT"

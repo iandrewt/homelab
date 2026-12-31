@@ -21,22 +21,12 @@ activate = 1
 distinguished_name = name
 [name]
 
-# A root's names can never change, so it permits what an intermediate may ever need: our domains, private addresses
+# It limits no names, since it could never change them: each intermediate's own do, and any ceremony can
 [root]
 basicConstraints = critical, CA:true
 keyUsage = critical, keyCertSign, cRLSign
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid:always
-nameConstraints = critical, @root_names
-
-[root_names]
-permitted;DNS.0 = titmuss.zone
-permitted;DNS.1 = titmuss.house
-permitted;DNS.2 = titmuss.au
-permitted;IP.0 = 10.0.0.0/255.0.0.0
-permitted;IP.1 = 172.16.0.0/255.240.0.0
-permitted;IP.2 = 192.168.0.0/255.255.0.0
-permitted;IP.3 = fc00:0:0:0:0:0:0:0/fe00:0:0:0:0:0:0:0
 
 [server]
 basicConstraints = critical, CA:true, pathlen:0
@@ -54,11 +44,9 @@ permitted;DNS.0 = infra.titmuss.zone
 permitted;DNS.1 = sys.titmuss.zone
 permitted;DNS.2 = home.titmuss.zone
 permitted;DNS.3 = int.titmuss.zone
+permitted;DNS.4 = go.titmuss.zone
 permitted;URI.0 = none.invalid
 permitted;email.0 = none.invalid
-# Apple's verifier keeps any domain of the root's that an intermediate permits nothing under
-excluded;DNS.0 = titmuss.house
-excluded;DNS.1 = titmuss.au
 excluded;IP.0 = 0.0.0.0/0.0.0.0
 excluded;IP.1 = 0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0
 
