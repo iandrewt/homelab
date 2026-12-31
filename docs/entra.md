@@ -19,6 +19,7 @@ are. Change one here in the same change as in the admin center.
 | Model | AAGUID |
 | --- | --- |
 | YubiKey 5 Series with NFC, firmware 5.2 and 5.4 | `2fc0579f-8113-47ea-b116-bb5a8db9202a` |
+| YubiKey 5 Series with NFC, firmware 5.8, consumer profile | `f4ce5fc0-57d3-46f5-a736-efb7d5bc63b5` |
 | YubiKey 5 Series, firmware 5.2 and 5.4 | `ee882879-721c-4913-9775-3dfcce97072a` |
 | Microsoft Authenticator, iOS | `90a3ccdf-635c-4729-a248-9b709135078f` |
 | Microsoft Authenticator, Android | `de1e552d-db1d-4423-a619-566b625cdc84` |

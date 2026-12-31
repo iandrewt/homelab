@@ -227,7 +227,7 @@ tofu -chdir=tofu/network/connectors plan
 The provider checks Proxmox's certificate by your own trust store, so that needs the private CA's roots. On Arch:
 
 ```
-sudo trust anchor --store pki/root-a.crt
+sudo trust anchor --store pki/root-a.crt pki/root-b.crt
 ```
 
 The `root` layer is the exception: it authenticates as `root@pam` with the install
