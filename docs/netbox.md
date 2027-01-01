@@ -207,6 +207,7 @@ its NetBox name is where it is, which the repo never needs.
   Ansible host's own firewall admits exactly these, so each port it serves needs one: SSH, and
   on a resolver DNS on its authoritative addresses as well as the recursor's.
 - A tunnel connector, a VM with the role `tunnel-connector`, serves SSH alone: it dials out to Cloudflare. Its
+  SSH's audience has `connector` beside `breakglass`, as a resolver's and a certificate authority's do. Its
   VLAN carries the trust tag `connector`, which is how a rule admits whoever arrives through the tunnel.
 - On a certificate authority, a VM with the role `certificate-authority`: `ACME`, and `PKI`, which serves
   the roots' certificates and CRLs to whoever checks one. It carries the trust tag `acme-ca`, the audience of

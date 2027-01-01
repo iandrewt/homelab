@@ -40,9 +40,14 @@
   tags: [connectors]
   hosts: tunnel_connector
   become: true
+  # Nothing may ask a host before its connection is made anew
+  gather_facts: false
   # The other carries the tunnel while one restarts
   serial: 1
   max_fail_percentage: 0
+  pre_tasks:
+    - name: Drop a connection the last one's restart may have cut
+      ansible.builtin.meta: reset_connection
   roles:
     - cloudflared
   post_tasks:

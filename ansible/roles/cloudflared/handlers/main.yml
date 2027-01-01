@@ -1,5 +1,17 @@
 ---
-- name: Restart cloudflared
-  ansible.builtin.systemd_service:
-    name: cloudflared
-    state: restarted
+# Ansible may have come in through the connector it restarts, which drains for up to 30s, then cuts what's left. So it
+# leaves before the restart, and comes back through the tunnel's other connector
+- name: Restart it in a moment
+  listen: Restart cloudflared
+  ansible.builtin.command: systemd-run --collect --on-active=5 systemctl restart cloudflared
+  changed_when: true
+
+- name: Leave before it does
+  listen: Restart cloudflared
+  ansible.builtin.meta: reset_connection
+
+- name: Come back once it takes no one new
+  listen: Restart cloudflared
+  ansible.builtin.wait_for_connection:
+    delay: 10
+    timeout: 120

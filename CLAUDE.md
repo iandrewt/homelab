@@ -234,6 +234,8 @@ Everything else private is blocked.
   over the SD-WAN, by IPv4 alone.
 - `homelab unifi apply <site> connector` lets the connectors through the firewall, network by network: exact names and
   ports are Cloudflare's.
+- **The VMs are looked after through themselves**, so one at a time: their play leaves the one it restarts and comes back
+  through the other, and a plan that would replace both takes a `-target`, then the play, before the next.
 - The organisation, its sign-in through Entra and the dashboard's SSO, which rests on it, are still set by hand.
 
 ## Kubernetes

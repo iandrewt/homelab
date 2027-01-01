@@ -524,4 +524,6 @@ def connector(c: Console, site: dict, sites: dict, zone=None) -> list[dict]:
                side(c, "Workloads", addresses=apis, port=ports(*KUBERNETES_PORTS)), scope("TCP"), log=True),
         policy(c, "Allow Connector DNS SSH", "ALLOW", src,
                side(c, "Workloads", networks=["DNS"], port=ports(22)), scope("TCP"), log=True),
+        policy(c, "Allow Connector CA SSH", "ALLOW", src,
+               side(c, "Workloads", networks=["Security"], port=ports(22)), scope("TCP"), log=True),
     ]
