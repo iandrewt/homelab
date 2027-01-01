@@ -70,8 +70,9 @@ provider "grafana" {
 }
 
 provider "grafana" {
-  url  = data.grafana_cloud_stack.this.url
-  auth = grafana_cloud_stack_service_account_token.tofu.key
+  url      = data.grafana_cloud_stack.this.url
+  auth     = grafana_cloud_stack_service_account_token.tofu.key
+  stack_id = data.grafana_cloud_stack.this.id
 }
 
 provider "grafana" {
