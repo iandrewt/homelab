@@ -167,7 +167,9 @@ def _config(model: dict, api: Api) -> dict:
     config = yaml.safe_load(Repo.discover().octodns_config.read_text())
     api_key = f"env/{api.site.upper()}_POWERDNS_API_KEY"
     config["providers"][api.site] = {"class": POWERDNS, "host": LOOPBACK, "port": api.port, "scheme": "http",
-                                     "api_key": api_key, "enable_dynamic": False}
+                                     "api_key": api_key, "enable_dynamic": False,
+                                     # Or the secondaries wait for the primary's own next round
+                                     "notify": True}
     config["providers"]["delegations"] = {
         "class": DELEGATIONS, "url": api.base, "api_key": api_key,
         # A zone's DS follows NetBox's policy, so it's withdrawn before the zone is unsigned
