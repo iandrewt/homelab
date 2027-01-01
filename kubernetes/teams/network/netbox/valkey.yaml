@@ -5,7 +5,7 @@ metadata:
   name: queue
 spec:
   clusterIP: None
-  selector: { app: queue }
+  selector: { app.kubernetes.io/name: valkey, app.kubernetes.io/instance: netbox-queue }
   ports: [{ name: valkey, port: 6379 }]
 ---
 apiVersion: apps/v1
@@ -15,10 +15,14 @@ metadata:
 spec:
   serviceName: queue
   selector:
-    matchLabels: { app: queue }
+    matchLabels: { app.kubernetes.io/name: valkey, app.kubernetes.io/instance: netbox-queue }
   template:
     metadata:
-      labels: { app: queue }
+      labels:
+        app.kubernetes.io/name: valkey
+        app.kubernetes.io/instance: netbox-queue
+        app.kubernetes.io/component: queue
+        app.kubernetes.io/part-of: netbox
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -63,7 +67,7 @@ kind: Service
 metadata:
   name: cache
 spec:
-  selector: { app: cache }
+  selector: { app.kubernetes.io/name: valkey, app.kubernetes.io/instance: netbox-cache }
   ports: [{ name: valkey, port: 6379 }]
 ---
 apiVersion: apps/v1
@@ -72,10 +76,14 @@ metadata:
   name: cache
 spec:
   selector:
-    matchLabels: { app: cache }
+    matchLabels: { app.kubernetes.io/name: valkey, app.kubernetes.io/instance: netbox-cache }
   template:
     metadata:
-      labels: { app: cache }
+      labels:
+        app.kubernetes.io/name: valkey
+        app.kubernetes.io/instance: netbox-cache
+        app.kubernetes.io/component: cache
+        app.kubernetes.io/part-of: netbox
     spec:
       automountServiceAccountToken: false
       securityContext:

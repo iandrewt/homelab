@@ -67,7 +67,7 @@ spec:
     matchLabels: { cnpg.io/cluster: main }
   ingress:
     - fromEndpoints:
-        - matchLabels: { app: netbox }
+        - matchLabels: { app.kubernetes.io/name: netbox }
       toPorts:
         - ports: [{ port: "5432" }]
 ```

@@ -64,6 +64,20 @@ Give each container probes, since nothing makes you:
   restarts every pod when the database is down.
 - **Startup** holds the other two off, for a program that takes a while to start.
 
+## Label it
+
+Give every pod Kubernetes' own labels. Your policies choose pods by them, and logs and metrics will be sorted by them:
+
+| `app.kubernetes.io/…` | | NetBox's queue |
+| --- | --- | --- |
+| `name` | the software | `valkey` |
+| `instance` | this one of it, in a name that makes sense on its own | `netbox-queue` |
+| `component` | its part in the application | `queue` |
+| `part-of` | the application, on every pod of it | `netbox` |
+
+A chart sets most of them. Leave out `version`, since the image says it and a label can be wrong, and the team, since that's on
+your namespace.
+
 ## Let traffic through
 
 Nothing gets in or out but DNS until something says so.
@@ -78,14 +92,14 @@ metadata:
   name: app
 spec:
   endpointSelector:
-    matchLabels: { app: app }
+    matchLabels: { app.kubernetes.io/name: app }
   ingress:
     - fromEntities: [ingress]
       toPorts:
         - ports: [{ port: "8080" }]
   egress:
     - toEndpoints:
-        - matchLabels: { app: database }
+        - matchLabels: { cnpg.io/cluster: main }
       toPorts:
         - ports: [{ port: "5432" }]
 ```

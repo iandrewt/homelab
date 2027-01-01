@@ -31,8 +31,10 @@ spec:
       repository: iandrewt/homelab-netbox
       tag: 4.7.8-2@sha256:40c57ef6043854e1de6901e4d6a8224e41f17a3f4e3c3f7d55f3604f91cc4968
     allowedHosts: [netbox.go.titmuss.zone]
-    # To sign people in with Entra, which the worker has no part in
-    podLabels: { homelab.io/egress: "true" }
+    podLabels:
+      app.kubernetes.io/part-of: netbox
+      # To sign people in with Entra, which the worker has no part in
+      homelab.io/egress: "true"
     loginRequired: true
     plugins: [netbox_bgp, netbox_dns, netbox_dhcp]
     pluginsConfig:
@@ -113,6 +115,7 @@ spec:
     rbac:
       create: false
     worker:
+      podLabels: { app.kubernetes.io/part-of: netbox }
       automountServiceAccountToken: false
       # Its wait asks the Kubernetes API, and it starts again until the database is ready in any case
       waitForBackend:

@@ -15,8 +15,7 @@ spec:
       toPorts:
         - ports: [{ port: "5432" }]
     - toEndpoints:
-        - matchLabels: { app: queue }
-        - matchLabels: { app: cache }
+        - matchLabels: { app.kubernetes.io/name: valkey }
       toPorts:
         - ports: [{ port: "6379" }]
 ---
@@ -26,7 +25,7 @@ metadata:
   name: backup
 spec:
   endpointSelector:
-    matchLabels: { app: backup }
+    matchLabels: { app.kubernetes.io/name: netbox-backup }
   egress:
     - toEndpoints:
         - matchLabels: { cnpg.io/cluster: main }
@@ -43,7 +42,7 @@ spec:
   ingress:
     - fromEndpoints:
         - matchLabels: { app.kubernetes.io/name: netbox }
-        - matchLabels: { app: backup }
+        - matchLabels: { app.kubernetes.io/name: netbox-backup }
       toPorts:
         - ports: [{ port: "5432" }]
 ---
@@ -53,8 +52,7 @@ metadata:
   name: valkey
 spec:
   endpointSelector:
-    matchExpressions:
-      - { key: app, operator: In, values: [queue, cache] }
+    matchLabels: { app.kubernetes.io/name: valkey }
   ingress:
     - fromEndpoints:
         - matchLabels: { app.kubernetes.io/name: netbox }

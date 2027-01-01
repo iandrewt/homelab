@@ -108,6 +108,10 @@ spec:
         metadata:
           name: ${schema.metadata.name}
         spec:
+          # Telemetry would call every team's database by its instance label, `main`
+          inheritedMetadata:
+            annotations:
+              resource.opentelemetry.io/service.name: ${schema.metadata.namespace + "-postgres-" + schema.metadata.name}
           instances: ${schema.spec.instances}
           imageCatalogRef:
             apiGroup: postgresql.cnpg.io
