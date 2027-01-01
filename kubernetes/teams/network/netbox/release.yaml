@@ -48,6 +48,8 @@ spec:
       backends: [homelab_entra.EntraAuth]
     extraConfig:
       - values:
+          # Its news, plugin catalogue and census are all it would use the internet for
+          ISOLATED_DEPLOYMENT: true
           SOCIAL_AUTH_BACKEND_ATTRS:
             entra: [Microsoft Entra ID, microsoft]
           SOCIAL_AUTH_PIPELINE:
