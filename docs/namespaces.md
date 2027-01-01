@@ -35,7 +35,8 @@ namespaces:
 | `memory` | what its pods may use, in all | 8Gi |
 | `storage` | what its volumes may hold, in all | 20Gi |
 | `backups` | where its [databases](databases.md) may back up to: a NAS, or `aws` | nowhere |
-| `egress` | names its labelled pods may reach outside the cluster, and the TCP ports there | none |
+| `gateway` | whether it has a Gateway of its own, for apps people reach over WARP | no |
+| `egress` | names its labelled pods may reach outside the cluster, and the ports there | none |
 | `ingress` | ports it takes from outside the cluster on an address of its own | none |
 
 Platform then applies `platform/aws/kubernetes` and `platform/kubernetes`. A team with its first namespace needs its
@@ -107,9 +108,13 @@ spec:
 **What passes the cluster's edge is in the cluster's file**, for Platform to agree to. A policy of yours that names an
 address, a DNS name or `world` is refused.
 
-- **Out**: `egress`, by name, or a pattern such as `*.example.com`. Only your pods labelled `homelab.io/egress: "true"` may
+- **Out**: `egress`, by name, or a pattern such as `*.example.com`. Give a range only for a program that keeps the addresses it
+  looked up, since a name's others are forgotten within a minute. Only your pods labelled `homelab.io/egress: "true"` may
   use it, so label those that need it: a database seldom does.
-- **In, for HTTPS**: the shared Gateway, which needs nothing in the file. Add a `ListenerSet`, a route and a `Certificate`.
+- **In, for HTTPS**: a Gateway, by who the app is for. Add a `ListenerSet`, a route and a `Certificate`.
+  - **People, over WARP**: `gateway: true`, and your `ListenerSet`'s parent is the Gateway named after your namespace. Nothing
+    outside the cluster reaches it but the cluster's connectors, and Cloudflare asks who someone is first.
+  - **A household's devices too**: the parent is `home`, which needs nothing in the file and which every home's network reaches.
   Its names may end in `.<namespace>.apps.shared.k8s.au1.sys.titmuss.zone` or `.<team>.int.titmuss.zone`.
 - **In, for anything else**, a game server for one: `ingress`, by who it's for (`site`, `home` or `internet`), then the ports
   your pods listen on. Your `Service` is of type `LoadBalancer`, labelled `homelab.io/exposure` with the same word, and

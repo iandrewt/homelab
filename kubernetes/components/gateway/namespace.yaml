@@ -22,5 +22,6 @@ metadata:
 spec:
   hard:
     pods: "0"
-    services.loadbalancers: "1"
+    # One for each Gateway
+    services.loadbalancers: "20"
     persistentvolumeclaims: "0"

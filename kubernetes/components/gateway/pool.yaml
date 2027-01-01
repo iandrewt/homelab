@@ -1,0 +1,13 @@
+# For the namespaces' Gateways. The same range in every cluster, as its Services' is, since nothing outside one is told of it
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: connectors
+spec:
+  blocks:
+    - cidr: fd00:10:112::/112
+    - cidr: 10.112.0.0/24
+  allowFirstLastIPs: "No"
+  serviceSelector:
+    matchLabels:
+      homelab.io/exposure: connectors

@@ -1,0 +1,33 @@
+# A Gateway for each namespace whose apps people reach over WARP. Not one between them: Cloudflare checks the name TLS is
+# for, and Cilium routes by the Host header, so whoever may reach one app on a Gateway reaches them all.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: namespace-gateways
+  namespace: flux-system
+spec:
+  inputs: ${namespaces}
+  resourcesTemplate: |
+    <<- if inputs.gateway >>
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    metadata:
+      name: << inputs.name >>
+      namespace: gateway
+    spec:
+      gatewayClassName: connectors
+      infrastructure:
+        labels:
+          homelab.io/exposure: connectors
+      allowedListeners:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: << inputs.name >>
+      # A Gateway must have a listener. With no certificate, this one refuses any name the namespace hasn't added
+      listeners:
+        - name: https
+          protocol: HTTPS
+          port: 443
+    <<- end >>

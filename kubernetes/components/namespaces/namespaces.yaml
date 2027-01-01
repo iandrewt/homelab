@@ -18,6 +18,9 @@ spec:
       labels:
         homelab.io/team: << inputs.team >>
         pod-security.kubernetes.io/enforce: restricted
+        <<- if inputs.gateway >>
+        homelab.io/gateway: << inputs.name >>
+        <<- end >>
         <<- range $ingress := inputs.ingress >>
         exposure.homelab.io/<< $ingress.exposure >>: allowed
         <<- end >>

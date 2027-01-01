@@ -1,0 +1,13 @@
+# Cilium holds a client of a Gateway to what it may reach behind it, so this names the apps' namespaces, never a Gateway. Their
+# own policies admit the Gateway alone, so nothing here goes around it
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cloudflared
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: cloudflared }
+  egress:
+    - toEndpoints:
+        - matchExpressions:
+            - { key: io.cilium.k8s.namespace.labels.homelab.io/gateway, operator: Exists }

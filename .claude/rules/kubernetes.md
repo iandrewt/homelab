@@ -85,11 +85,15 @@ API server is an entity, and what's outside the cluster a DNS name, so DNS goes 
 is beside the issuer. The webhooks admit the API server alone. In `kube-system` each policy names its pods (CoreDNS, the
 descheduler, Hubble's relay), since the rest are on the host network, which only the host firewall holds.
 
-**An app is reached through one shared Gateway, by its team's own objects.** `components/gateway` is Platform's, named after
-its pool, `home`, which gives it an address per family: nothing states one, since a Service may take any that's free. Its
-class is a component before it (`gateway-class`), or Cilium could make its Service by the defaults. Nothing is on port 80,
-where a redirect would come after a client had sent its token. It doesn't keep apps apart by name, since Cilium routes by
-the Host header whatever name TLS was for: each app signs people in itself. A team adds a `ListenerSet`, a route and a
+**An app is reached through a Gateway of Platform's, by its team's own objects.** `components/gateway` has `home`, for what
+households' devices reach, named after its pool, and one for each namespace with `gateway: true` in the cluster's file, for what
+people reach over WARP. A pool gives each an address per family: nothing states one, since a Service may take any that's free. A
+Gateway's class is a component before it (`gateway-class`), or Cilium could make its Service by the defaults.
+**A namespace's Gateway is for the cluster's connectors alone**: its address is in no advertisement, and its class takes
+connections only from pods, since a neighbour on the nodes' network could route to it through one. Cilium holds a Gateway's client to what it may
+reach *behind* the Gateway, and answers 403: a policy for a client names the apps' pods, never the Gateway. Nothing is on port 80,
+where a redirect would come after a client had sent its token. A Gateway doesn't keep its apps apart by name, since Cilium routes by
+the Host header whatever name TLS was for: that's why namespaces don't share one, and on `home` each app signs people in itself. A team adds a `ListenerSet`, a route and a
 `Certificate` in its namespace. A namespace may use names ending in `.<namespace>.apps.<name>.k8s.<region>.sys`, its team's,
 `.<team>.int`, and the short names NetBox gives its team (`<name>.go`), which the layer passes on (`names.tf`):
 `components/admission` holds listeners and routes to that, and a `CertificateRequestPolicy` for each team holds certificates

@@ -189,7 +189,10 @@
       "description": "The teams' namespaces, docs/namespaces.md. One taken out is left in the cluster, to be deleted by hand.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+        "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$",
+        "not": {
+          "const": "home"
+        }
       },
       "additionalProperties": {
         "type": "object",
@@ -220,11 +223,22 @@
             "type": "string",
             "pattern": "^[1-9][0-9]*[MG]i$"
           },
+          "gateway": {
+            "description": "Whether it has a Gateway of its own, for apps people reach over WARP: no if it doesn't say. Nothing outside the cluster reaches one but through the cluster's connectors.",
+            "type": "boolean"
+          },
           "egress": {
-            "description": "What its pods labelled `homelab.io/egress` may reach outside the cluster: a name, or a pattern such as `*.example.com`, and the TCP ports there.",
+            "description": "What its pods labelled `homelab.io/egress` may reach outside the cluster, and the ports there: a name, a pattern such as `*.example.com`, or a range, for a program that keeps the addresses it looked up.",
             "type": "object",
             "propertyNames": {
-              "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]+$"
+              "anyOf": [
+                {
+                  "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]+$"
+                },
+                {
+                  "pattern": "^[0-9a-f.:]+/[0-9]+$"
+                }
+              ]
             },
             "additionalProperties": {
               "type": "array",

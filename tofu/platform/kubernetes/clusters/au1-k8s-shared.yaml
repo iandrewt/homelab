@@ -61,8 +61,19 @@ nodes:
 secrets: [cert-manager, external-dns, proxmox-csi]
 
 namespaces:
+  connectors:
+    team: network
+    cpu: 1
+    memory: 1Gi
+    # Cloudflare's ends of a tunnel, by range: cloudflared looks their names up only as it starts
+    egress:
+      198.41.192.0/24: [7844]
+      198.41.200.0/24: [7844]
+      2606:4700:a0::/48: [7844]
+      2606:4700:a8::/48: [7844]
   netbox:
     team: network
+    gateway: true
     backups: [mimir]
     # Signing in with Entra
     egress:

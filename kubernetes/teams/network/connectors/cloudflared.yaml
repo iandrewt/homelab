@@ -1,0 +1,65 @@
+# The cluster's way in for WARP. What repairs a cluster goes through the connector VMs instead (tofu/network/connectors)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: cloudflared, app.kubernetes.io/instance: cloudflared }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloudflared
+        app.kubernetes.io/instance: cloudflared
+        app.kubernetes.io/component: connector
+        app.kubernetes.io/part-of: cloudflared
+        homelab.io/egress: "true"
+    spec:
+      automountServiceAccountToken: false
+      # It drains its connections for up to 30s
+      terminationGracePeriodSeconds: 40
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          matchLabelKeys: [pod-template-hash]
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: cloudflared }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: cloudflared
+          image: docker.io/cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+          args: [tunnel, --metrics, "[::]:20241", --edge-ip-version, auto, run, --token-file, /etc/cloudflared/token]
+          ports: [{ name: metrics, containerPort: 20241 }]
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          # Ready asks whether it's connected, which a restart wouldn't mend
+          readinessProbe:
+            httpGet: { path: /ready, port: metrics }
+          livenessProbe:
+            httpGet: { path: /healthcheck, port: metrics }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: token, mountPath: /etc/cloudflared, readOnly: true }
+      volumes:
+        - name: token
+          secret: { secretName: cloudflared, defaultMode: 0440 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cloudflared
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: cloudflared }

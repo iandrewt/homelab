@@ -8,6 +8,7 @@ locals {
       cpu     = tostring(try(n.cpu, 2))
       memory  = try(n.memory, "8Gi")
       storage = try(n.storage, "20Gi")
+      gateway = try(n.gateway, false)
       egress  = [for host, ports in try(n.egress, {}) : { host = host, ports = ports }]
       ingress = [
         for exposure, ports in try(n.ingress, {}) : {

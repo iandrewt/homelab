@@ -2,6 +2,14 @@ terraform {
   required_version = "~> 1.13"
 
   required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+    dns = {
+      source  = "hashicorp/dns"
+      version = "~> 3.4"
+    }
     cloudflare = {
       source  = "cloudflare/cloudflare"
       version = "~> 5.30"
@@ -59,6 +67,15 @@ terraform {
 
 module "tenancy" {
   source = "../../modules/tenancy"
+}
+
+provider "aws" {
+  region  = "ap-southeast-2"
+  profile = "homelab-kubernetes-secrets-writer-network"
+
+  default_tags {
+    tags = { managed-by = "opentofu", layer = "network/cloudflare" }
+  }
 }
 
 provider "azuread" {}

@@ -5,6 +5,18 @@ locals {
 
   # Where connectors run
   sites = toset([for f in fileset("${path.module}/../connectors/sites", "*.yaml") : trimsuffix(f, ".yaml")])
+
+  # A cluster's own, kubernetes/teams/network/connectors, in front of the apps on its Gateways
+  clusters_dir = "${path.module}/../../platform/kubernetes/clusters"
+  clusters = toset([
+    for f in fileset(local.clusters_dir, "*.yaml") : trimsuffix(f, ".yaml")
+    if can(yamldecode(file("${local.clusters_dir}/${f}")).namespaces.connectors)
+  ])
+
+  tunnels = merge(
+    { for site, t in cloudflare_zero_trust_tunnel_cloudflared.site : site => t.id },
+    { for cluster, t in cloudflare_zero_trust_tunnel_cloudflared.cluster : cluster => t.id },
+  )
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared" "site" {
@@ -33,11 +45,37 @@ resource "onepassword_item" "token" {
   password = data.cloudflare_zero_trust_tunnel_cloudflared_token.site[each.key].token
 }
 
+resource "cloudflare_zero_trust_tunnel_cloudflared" "cluster" {
+  for_each = local.clusters
+
+  account_id = local.account
+  name       = each.key
+  config_src = "cloudflare"
+}
+
+data "cloudflare_zero_trust_tunnel_cloudflared_token" "cluster" {
+  for_each = local.clusters
+
+  account_id = local.account
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.cluster[each.key].id
+}
+
+resource "aws_ssm_parameter" "token" {
+  for_each = local.clusters
+
+  name             = "/${each.key}/network/cloudflare-tunnel"
+  description      = "Which tunnel the cluster's connectors serve"
+  type             = "SecureString"
+  key_id           = "alias/cluster-secrets"
+  value_wo         = data.cloudflare_zero_trust_tunnel_cloudflared_token.cluster[each.key].token
+  value_wo_version = parseint(substr(nonsensitive(sha256(data.cloudflare_zero_trust_tunnel_cloudflared_token.cluster[each.key].token)), 0, 12), 16)
+}
+
 resource "cloudflare_zero_trust_network_hostname_route" "this" {
   for_each = local.routes
 
   account_id = local.account
-  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.site[each.value].id
+  tunnel_id  = local.tunnels[each.value]
   hostname   = each.key
 
   # Gateway allows what no policy matches, so a route before them is open to every device

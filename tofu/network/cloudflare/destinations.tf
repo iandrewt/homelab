@@ -38,6 +38,13 @@ data "restful_resource" "records" {
   }
 }
 
+# A team writes its own names, so DNS says where one leads
+data "dns_cname_record_set" "app" {
+  for_each = local.short_names
+
+  host = each.value.target
+}
+
 locals {
   role_slugs   = { for r in data.netbox_ipam_roles.all.ipam_roles : r.id => r.slug }
   tag_slugs    = { for t in data.netbox_tags.all.tags : t.id => t.slug }
@@ -142,6 +149,9 @@ locals {
     if r.alias && endswith(r.name, ".go.titmuss.zone") && !startswith(r.name, "_")
   }
 
+  # The cluster's own name for it, which its team's leads to
+  app_names = { for name, app in local.short_names : name => trimsuffix(data.dns_cname_record_set.app[name].cname, ".") }
+
   applications = merge(
     {
       for key, ds in { for d in local.destinations : "${d.name}/${d.policy}" => d... } : key => {
@@ -156,7 +166,7 @@ locals {
       for name, app in local.short_names : name => {
         name     = name
         policies = app.teams
-        serves   = [for hostname in [name, app.target] : { hostname = hostname, port = 443, protocol = "tcp" }]
+        serves   = [for hostname in [name, app.target, local.app_names[name]] : { hostname = hostname, port = 443, protocol = "tcp" }]
       }
     },
   )
@@ -168,6 +178,7 @@ locals {
   # Each a suffix, so only a name outside them needs one of its own
   routes = merge(
     { for zone in local.platform_zones : zone => local.hub },
+    { for cluster in local.clusters : "apps.${join(".", reverse(split("-", cluster)))}.sys.titmuss.zone" => cluster },
     { for site in local.sites : "${site}.infra.titmuss.zone" => site if site != local.hub },
     {
       for name in distinct(flatten([for a in local.applications : a.serves[*].hostname])) : name => local.hub

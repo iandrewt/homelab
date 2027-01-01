@@ -1,4 +1,4 @@
-# The one address every app is reached at. A team adds its names with a ListenerSet of its own.
+# For what households and their devices reach. A team adds its names with a ListenerSet of its own.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:

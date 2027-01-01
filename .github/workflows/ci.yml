@@ -98,9 +98,9 @@ jobs:
           flux envsubst --strict < components/issuers/teams.yaml > "$RUNNER_TEMP/teams.yaml"
           flux-operator build resourceset -f "$RUNNER_TEMP/teams.yaml" > /dev/null
           export cluster_name=a secrets_account=1
-          export namespaces='[{"name":"a","team":"a","cpu":"2","memory":"8Gi","storage":"20Gi","egress":[],"ingress":[],"backups":[]},{"name":"b","team":"a","cpu":"2","memory":"8Gi","storage":"20Gi","egress":[{"host":"b.example","ports":[443]},{"host":"*.b.example","ports":[443]}],"ingress":[{"exposure":"internet","ports":[{"port":25565,"protocol":"TCP"}]}],"backups":[{"to":"a","path":"s3://a/a","endpoint":"https://a.example","addressing":"path","region":"a","role":"","hosts":["a.example"]},{"to":"b","path":"s3://b/b","endpoint":"https://b.example","addressing":"virtual","region":"b","role":"b","hosts":["b.example"]}]}]'
+          export namespaces='[{"name":"a","team":"a","cpu":"2","memory":"8Gi","storage":"20Gi","gateway":false,"egress":[],"ingress":[],"backups":[]},{"name":"b","team":"a","cpu":"2","memory":"8Gi","storage":"20Gi","gateway":true,"egress":[{"host":"b.example","ports":[443]},{"host":"192.0.2.0/24","ports":[7844]},{"host":"*.b.example","ports":[443]}],"ingress":[{"exposure":"internet","ports":[{"port":25565,"protocol":"TCP"}]}],"backups":[{"to":"a","path":"s3://a/a","endpoint":"https://a.example","addressing":"path","region":"a","role":"","hosts":["a.example"]},{"to":"b","path":"s3://b/b","endpoint":"https://b.example","addressing":"virtual","region":"b","role":"b","hosts":["b.example"]}]}]'
           export private_ca_bundle='"a\nb\n"'
-          for set in components/namespaces/{namespaces,edge,secrets,backups}.yaml; do
+          for set in components/namespaces/{namespaces,edge,secrets,backups}.yaml components/gateway/namespaces.yaml; do
             flux envsubst --strict < "$set" > "$RUNNER_TEMP/namespaces.yaml"
             flux-operator build resourceset -f "$RUNNER_TEMP/namespaces.yaml" > /dev/null
           done

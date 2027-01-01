@@ -225,6 +225,9 @@ Everything else private is blocked.
 - The `away` profile falls back to no resolver of ours, or Cloudflare would never see the name. It answers with an
   address of its own under the zone's signature, so a client validating DNSSEC leaves that to Cloudflare on WARP's
   interface alone: `resolvectl dnssec CloudflareWARP no`, from a unit bound to it, since WARP makes it anew each time.
+- **A cluster's apps come in by a tunnel of its own**, `kubernetes/teams/network/connectors`: two copies of `cloudflared`, in front of
+  the Gateways of namespaces whose apps people reach over WARP. What repairs a cluster, its APIs among it, stays the VMs'.
+  A short name's other names, which Cloudflare matches too, are wherever DNS says it leads.
 - A site has a tunnel once it has a file in `network/connectors/sites/`; one without is reached through another's,
   over the SD-WAN, by IPv4 alone.
 - `homelab unifi apply <site> connector` lets the connectors through the firewall, network by network: exact names and

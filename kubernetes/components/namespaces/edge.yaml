@@ -41,12 +41,17 @@ spec:
           - { key: homelab.io/egress, operator: Exists }
       egress:
         <<- range $egress := . >>
+        <<- if contains "/" $egress.host >>
+        - toCIDR:
+            - << $egress.host | quote >>
+        <<- else >>
         - toFQDNs:
             - << if hasPrefix "*" $egress.host >>matchPattern<< else >>matchName<< end >>: << $egress.host | quote >>
+        <<- end >>
           toPorts:
             - ports:
                 <<- range $port := $egress.ports >>
-                - { port: "<< $port >>", protocol: TCP }
+                - { port: "<< $port >>", protocol: ANY }
                 <<- end >>
         <<- end >>
     <<- end >>
