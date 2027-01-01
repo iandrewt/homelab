@@ -22,6 +22,7 @@ module "talos" {
       lifecycle    = c.lifecycle
       talos        = c.talos
       extensions   = c.extensions
+      kernel_args  = try(c.kernel_args, [])
       labels       = try(c.labels, {})
     }
   }

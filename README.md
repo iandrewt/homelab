@@ -259,8 +259,16 @@ back - when applied without parallelism:
 ```
 tofu -chdir=tofu/platform/kubernetes workspace select au1-k8s-shared
 tofu -chdir=tofu/platform/kubernetes apply -parallelism=1
-op read 'op://Platform/Talos Config - au1-k8s-shared/notesPlain' > ~/.talos/config
-talosctl kubeconfig                    # break-glass; people sign in with Entra
+```
+
+Talos takes only certificates, and can't revoke one. The admin's stays in 1Password, for 90 days, and makes what you keep: a
+config that only reads, for a day.
+
+```
+admin=$(mktemp) && op read 'op://Platform/Talos Config - au1-k8s-shared/notesPlain' > $admin
+talosctl --talosconfig $admin -n <control plane> config new --roles os:reader --crt-ttl 24h ~/.talos/config
+talosctl --talosconfig $admin -n <control plane> kubeconfig <file>   # break-glass, for 8 hours; people sign in with Entra
+rm $admin
 ```
 
 Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: run
@@ -289,7 +297,6 @@ Taking a control plane out of `nodes` destroys its VM, but nothing tells etcd: r
 - [ ] Renovate for what Dependabot can't see: Talos and Kubernetes versions, Flux's charts and sources
 - [ ] External Secrets with 1Password - only its own token stays bootstrap-managed
 - [ ] A self-hosted discovery service, off Sidero's
-- [ ] Talos 1.15: `WorkloadResourceConfig` memory caps, and drop the explicit `lockdown=integrity`
 - [ ] `wait_for_control_plane` and `try_mode` on `talos_machine`, and `-parallelism=1` for every config change, once siderolabs/terraform-provider-talos#423 is released: today all three API servers can restart at once
 - [ ] LLDP on the Talos nodes (`siderolabs/lldpd`) once Cilium's host firewall passes it - cilium/cilium#17877
 - [ ] Confirm a DHCP lease renews through the host firewall

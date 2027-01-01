@@ -19,8 +19,9 @@ terraform {
       version = "~> 3.10"
     }
     talos = {
-      source  = "siderolabs/talos"
-      version = "~> 0.12"
+      source = "siderolabs/talos"
+      # Talos 1.15's config needs it. It signs badly with a P-384 CA, so a new cluster, or a new CA, waits for the next
+      version = "0.13.0-beta.1"
     }
     helm = {
       source  = "hashicorp/helm"

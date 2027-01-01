@@ -31,6 +31,7 @@ variable "classes" {
     lifecycle    = string
     talos        = string
     extensions   = list(string)
+    kernel_args  = optional(list(string), [])
     labels       = optional(map(string), {})
   }))
   description = "Node classes. A `transient` node is tainted, and its volumes are keyed to the node rather than sealed to a TPM."

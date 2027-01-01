@@ -34,7 +34,7 @@ resource "talos_image_factory_schematic" "class" {
 
   schematic = yamlencode({
     customization = {
-      extraKernelArgs = ["lockdown=integrity"] # default in v1.15, need it early for cilium
+      extraKernelArgs = each.value.kernel_args
       systemExtensions = {
         officialExtensions = each.value.extensions
       }
@@ -65,11 +65,14 @@ locals {
   machine_secrets = jsondecode(ephemeral.onepassword_item.secrets.note_value)
 }
 
+# An admin's, and Talos can't revoke one
 ephemeral "talos_client_configuration" "this" {
   cluster_name    = var.name
   machine_secrets = local.machine_secrets
   endpoints       = local.controlplane
   nodes           = [for n in var.nodes : n.address]
+  not_before      = plantimestamp()
+  crt_ttl         = "2160h"
 }
 
 # Minted from the machine secrets, so nothing needs the cluster to exist at plan
@@ -77,6 +80,8 @@ ephemeral "talos_cluster_kubeconfig" "admin" {
   machine_secrets = local.machine_secrets
   cluster_name    = var.name
   endpoint        = var.api.endpoint
+  not_before      = plantimestamp()
+  crt_ttl         = "24h"
 }
 
 locals {
@@ -126,7 +131,13 @@ locals {
     ]
 
     controlplane = [
-      { cluster = { etcd = { advertisedSubnets = [var.network.node.ipv6.cidr] } } },
+      {
+        cluster = {
+          etcd = { advertisedSubnets = [var.network.node.ipv6.cidr] }
+          # What `talosctl kubeconfig` gives out, a year unless it's told
+          adminKubeconfig = { certLifetime = "8h0m0s" }
+        }
+      },
       { apiVersion = "v1alpha1", kind = "KubeProxyConfig", enabled = false },
       {
         apiVersion = "v1alpha1"
@@ -353,7 +364,7 @@ data "http" "ready" {
   depends_on = [talos_machine.node, talos_cluster.this]
 }
 
-# Bump the version to mint a new client certificate
+# Written again by the first apply of each month
 resource "onepassword_item" "talosconfig" {
   vault    = var.onepassword_vault
   title    = "Talos Config - ${var.name}"
@@ -361,5 +372,5 @@ resource "onepassword_item" "talosconfig" {
   tags     = ["homelab/managed-by-tofu"]
 
   note_value_wo         = ephemeral.talos_client_configuration.this.talos_config
-  note_value_wo_version = 1
+  note_value_wo_version = tonumber(formatdate("YYYYMM", plantimestamp()))
 }

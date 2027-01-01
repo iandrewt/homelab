@@ -14,7 +14,7 @@ classes:
   controlplane:
     machine_type: controlplane
     lifecycle: permanent
-    talos: v1.14.9
+    talos: v1.15.0
     extensions: [siderolabs/qemu-guest-agent]
     install_disk: disk.dev_path == "/dev/sda"
     vm:
@@ -24,7 +24,7 @@ classes:
   worker:
     machine_type: worker
     lifecycle: permanent
-    talos: v1.14.9
+    talos: v1.15.0
     extensions: [siderolabs/qemu-guest-agent]
     install_disk: disk.dev_path == "/dev/sda"
     vnets: [shrdsan]
@@ -35,8 +35,10 @@ classes:
   gpu:
     machine_type: worker
     lifecycle: permanent
-    talos: v1.14.9
+    talos: v1.15.0
     extensions: [siderolabs/i915, siderolabs/mei, siderolabs/qemu-guest-agent]
+    # Its only display is the serial port
+    kernel_args: [console=ttyS0]
     install_disk: disk.dev_path == "/dev/sda"
     labels:
       node.homelab.io/gpu: arc
