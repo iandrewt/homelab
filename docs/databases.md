@@ -38,7 +38,7 @@ spec:
 | `version` | Postgres' major version. Minor ones arrive by themselves, a copy first | |
 | `storage` | each instance's disk. It can grow and never shrink, and holds the log while backups can't be reached | |
 | `memory` | what each instance may use | 512Mi |
-| `instances` | one takes writes, the rest are copies ready to take over: 1 to 3 | 2 |
+| `instances` | one takes writes, the rest are copies ready to take over: 1 to 3. Two never share a node, so a drain leaves one until the node's back | 2 |
 | `backup.to` | one of the namespace's `backups` | |
 | `backup.keep` | how far back you can go, in days, weeks or months: `30d` | 30d |
 | `restore` | [what to start from](#go-back-to-an-earlier-moment) | an empty database |

@@ -122,6 +122,9 @@ spec:
             parameters:
               ssl_groups: X25519MLKEM768
             synchronous: '${schema.spec.instances == 1 ? omit() : {"method": "any", "number": 1, "dataDurability": "preferred"}}'
+          # Two go back apart after a drain: the copy waits for its node, and writes carry on without it. Three may outnumber the workers
+          affinity:
+            podAntiAffinityType: '${schema.spec.instances == 3 ? "preferred" : "required"}'
           storage:
             size: ${schema.spec.storage}
           resources:
