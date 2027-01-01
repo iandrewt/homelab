@@ -84,6 +84,23 @@ read NetBox: without it, WARP takes only Network there.
 night's is `dump/<date>/` in the bucket `au1-k8s-shared-netbox`, a plain SQL dump and the uploaded files, which any
 NetBox of the same version can be restored from.
 
+### When WARP is down
+
+NetBox is reached over WARP alone, and Ansible and most of tofu read it, so mending the connectors needs another way in. With the
+break-glass VPN up, the Kubernetes API is one, and `tools/netbox-breakglass.py` runs any command through it:
+
+```
+tools/netbox-breakglass.py uv run homelab generate --check
+cd ansible/network && ../../tools/netbox-breakglass.py uv run ansible-playbook site.yml --tags connectors --limit tunnel_connector
+tools/netbox-breakglass.py tofu -chdir=tofu/network/cloudflare plan
+```
+
+1. Turn WARP off and the VPN on. With both up, each answers every name.
+2. Activate `Platform Kubernetes Operators` in PIM, then `kubectl oidc-login clean`, or the sign-in from before is used.
+3. Run it. Give tofu's layer as `-chdir=`, since that's where its override file goes.
+
+It needs Entra, 1Password and the cluster. Rehearsed 2027-01-02.
+
 ## The schema
 
 ```
