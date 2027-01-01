@@ -52,6 +52,19 @@ rules:
     resources: [helmrepositories, ocirepositories]
     verbs: *change
 ---
+# Its people's alone: nothing Flux applies needs it. Not exec, which runs inside the app's own container
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: namespace-debugger
+rules:
+  - apiGroups: [""]
+    resources: [pods/ephemeralcontainers]
+    verbs: [get, patch, update]
+  - apiGroups: [""]
+    resources: [pods/attach, pods/portforward]
+    verbs: [create, get]
+---
 # What `view` lacks of what a team uses
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

@@ -57,3 +57,37 @@ metadata:
 spec:
   policyName: database-jobs
   validationActions: [Deny]
+---
+# A database's pods are Platform's to look inside: its files hold what its passwords guard. Connecting to one names a pod and
+# shows none of its labels, so its Cluster says which they are
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: database-debugging
+spec:
+  failurePolicy: Fail
+  paramKind:
+    apiVersion: postgresql.cnpg.io/v1
+    kind: Cluster
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CONNECT, UPDATE]
+        resources: [pods/attach, pods/ephemeralcontainers, pods/portforward]
+  validations:
+    - expression: >-
+        !(request.name in params.?status.?instanceNames.orValue([])) ||
+          authorizer.group("").resource("pods").subresource("exec").namespace(request.namespace).name(request.name).check("create").allowed()
+      message: Only Platform looks inside a database's pods. Connect to its Service from a pod of yours instead.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: database-debugging
+spec:
+  policyName: database-debugging
+  validationActions: [Deny]
+  paramRef:
+    selector: {}
+    parameterNotFoundAction: Allow

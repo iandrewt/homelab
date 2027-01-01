@@ -41,6 +41,8 @@ null, which crashes flux-operator.
 `namespace-operator` role, which the team's `<Team> Kubernetes Operators` have too, for as long as PIM gives it them. That role takes nothing that acts
 with more rights than its holder: no `Kustomization`, `SecretStore` or `EndpointSlice`. A new kind that teams use is added there and to `namespace-view`.
 Everyone else only reads, never Secrets, but Platform's operators, who administer.
+**Only Platform has `exec`.** A team's operators get `kubectl debug` and port-forwarding (`namespace-debugger`, which `flux` isn't given), and
+`database-debugging` keeps both out of a database's pods, which it finds from the `Cluster`'s status: a connection to a pod shows admission only its name.
 
 **A cluster's secrets are in Parameter Store**, in the `Kubernetes` account at `/<cluster>/<team>/<name>`: a team's are read by its
 namespaces, and Platform's by those the cluster file's `secrets` lists, each by a service account named `secrets-reader` there.

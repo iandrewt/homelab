@@ -128,3 +128,18 @@ in through Entra, with [kubelogin](https://github.com/int128/kubelogin).
 - **Your team reads** everything in its namespaces but Secrets.
 - **Its operators change it too**, for an hour at a time: activate `<Team> Kubernetes Operators` in PIM, then
   `kubectl oidc-login clean` to sign in again with it. It's for what Git can't do. Flux puts back what you change of its own.
+
+Nobody in a team has `exec`. To look inside a running pod, an operator adds a container of their own beside the app's:
+
+```
+echo '{"securityContext": {"runAsUser": 1000}}' > debug.json
+kubectl -n <namespace> debug -it <pod> --target=<container> --profile=restricted --custom=debug.json \
+  --image=docker.io/library/busybox:1.38.0 -- sh
+```
+
+It sees the app's processes, and its files under `/proc/1/root` if `runAsUser` is the app's own user. The image is yours to
+choose, so the app's needs no shell. It stays listed on the pod until the pod is replaced, and what's printed in it goes to the
+pod's logs. `kubectl port-forward` reaches a port of a pod from your machine.
+
+**Neither works on a database's pods**, which are Platform's to look inside. Connect to the database through its `Service`, from
+a pod your policies let through.
