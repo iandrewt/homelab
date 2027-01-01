@@ -32,7 +32,7 @@ subjects:
     kind: Group
     name: oidc:security
 ---
-# `view` is for namespaces, and has nothing of the cluster's own
+# `view` is for namespaces, and has nothing of the cluster's own, nor of most operators' kinds
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -41,7 +41,31 @@ rules:
   - apiGroups: [""]
     resources: [nodes, persistentvolumes]
     verbs: [get, list, watch]
-  - apiGroups: [admissionregistration.k8s.io, apiextensions.k8s.io, cilium.io, rbac.authorization.k8s.io, scheduling.k8s.io, storage.k8s.io]
+  # None of these holds a secret: each names the Secret its own is in
+  - apiGroups:
+      - admissionregistration.k8s.io
+      - apiextensions.k8s.io
+      - apiregistration.k8s.io
+      - cert-manager.io
+      - certificates.k8s.io
+      - cilium.io
+      - coordination.k8s.io
+      - externaldns.k8s.io
+      - flowcontrol.apiserver.k8s.io
+      - fluxcd.controlplane.io
+      - gateway.networking.k8s.io
+      - internal.kro.run
+      - kro.run
+      - networking.k8s.io
+      - node.k8s.io
+      - policy.cert-manager.io
+      - postgresql.cnpg.io
+      - rbac.authorization.k8s.io
+      - resource.k8s.io
+      - scheduling.k8s.io
+      - storage.k8s.io
+      - storagemigration.k8s.io
+      - talos.dev
     resources: ["*"]
     verbs: [get, list, watch]
 ---
