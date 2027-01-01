@@ -19,7 +19,7 @@ kind: ListenerSet
 metadata:
   name: netbox
 spec:
-  parentRef: { name: home, namespace: gateway }
+  parentRef: { name: netbox, namespace: gateway }
   listeners:
     - name: short
       hostname: netbox.go.titmuss.zone

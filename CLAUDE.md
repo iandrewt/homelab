@@ -213,6 +213,8 @@ Everything else private is blocked.
 - **Cloudflare answers for a name it routes with an address of its own**, having asked the recursor through cloudflared,
   and so can match it on any port. A route is a suffix, and says which tunnel, never who: one each for `infra` and `sys`,
   one for each granted name outside them. Gateway allows what no policy matches, so no route is made before the policies.
+  A route moved to another tunnel may not take until its name has gone unused for some minutes: leave what answered at the
+  old one in place until traffic is seen at the new.
 - **It matches the name that was asked for**, so an application lists its machine's aliases too, from `netbox_dns`, which
   only the `restful` provider reads. An alias of an alias is as deep as it looks.
 - **A device knows it's home by the beacon**: a self-signed certificate dnsdist serves on the recursor's 443, which only
