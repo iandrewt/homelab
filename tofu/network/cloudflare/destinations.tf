@@ -175,13 +175,25 @@ locals {
   platform_zones = ["infra.titmuss.zone", "sys.titmuss.zone"]
   hub            = sort(local.sites)[0]
 
+  apps_zones = { for cluster in local.clusters : "apps.${join(".", reverse(split("-", cluster)))}.sys.titmuss.zone" => cluster }
+
+  # A short name goes where its app is: to the cluster whose zone it ends up in
+  app_tunnels = merge([
+    for name, app in local.short_names : {
+      for hostname in [name, app.target] : hostname => one([
+        for zone, cluster in local.apps_zones : cluster if endswith(local.app_names[name], ".${zone}")
+      ])
+    }
+  ]...)
+
   # Each a suffix, so only a name outside them needs one of its own
   routes = merge(
     { for zone in local.platform_zones : zone => local.hub },
-    { for cluster in local.clusters : "apps.${join(".", reverse(split("-", cluster)))}.sys.titmuss.zone" => cluster },
+    local.apps_zones,
     { for site in local.sites : "${site}.infra.titmuss.zone" => site if site != local.hub },
     {
-      for name in distinct(flatten([for a in local.applications : a.serves[*].hostname])) : name => local.hub
+      for name in distinct(flatten([for a in local.applications : a.serves[*].hostname])) :
+      name => coalesce(lookup(local.app_tunnels, name, null), local.hub)
       if !anytrue([for zone in local.platform_zones : endswith(name, ".${zone}")])
     },
   )
