@@ -17,6 +17,8 @@ from . import secrets
 
 ITEM_REF_ENV = "NETBOX_ITEM_REF"
 DEFAULT_ITEM_REF = "op://Network/NetBox API Token - Homelab"
+# The system's store has the private CA's roots, and requests brings its own
+ROOTS = ssl.get_default_verify_paths().cafile
 
 
 class Unreachable(Exception):
@@ -56,8 +58,7 @@ def connection(item: str | None = None) -> tuple[str, str]:
 def api(item: str | None = None) -> pynetbox.api:
     url, token = connection(item)
     nb = pynetbox.api(url, token=token)
-    # The system's store has the private CA's roots, and requests brings its own
-    nb.http_session.verify = ssl.get_default_verify_paths().cafile or True
+    nb.http_session.verify = ROOTS or True
     return nb
 
 

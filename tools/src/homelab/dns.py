@@ -122,6 +122,8 @@ def _sync(*flags: str) -> int:
                 yaml.safe_dump(config, path)
                 path.flush()
                 command = [str(sync), "--quiet", "--config-file", path.name, *flags]
+                if netbox.ROOTS:
+                    env["REQUESTS_CA_BUNDLE"] = netbox.ROOTS
                 return subprocess.run(command, env={**os.environ, **env}, check=False).returncode
     except DnsError as bad:
         print(f"FAIL: {bad}", file=sys.stderr)
