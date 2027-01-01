@@ -1,4 +1,5 @@
 plugin: netbox.netbox.nb_inventory
+api_endpoint: https://netbox.go.titmuss.zone
 validate_certs: true
 
 token: "{{ lookup('secret', 'op://Security/NetBox API Token - Ansible/credential') }}"

@@ -33,7 +33,8 @@ repo's, in `netbox/schema.yaml`, which `homelab netbox apply` enforces; its *dat
   and an admin's token), with a read-only token in an API Credential: `NetBox API Token -
   Homelab` (the CLI; `NETBOX_ITEM_REF` overrides it), and `- Ansible` and `- Tofu` in each
   of `Platform`, `Network` and `Security`. The token is `credential` and the URL `hostname`, since
-  OpenTofu's ephemeral item reads no custom fields. `nb_inventory` alone also needs `NETBOX_API`.
+  OpenTofu's ephemeral item reads no custom fields. `nb_inventory` alone can't read the URL there, so each tree's
+  `inventory/netbox.yml` states it.
 - Site facts reach Ansible as `netbox_site` (plus `netbox_sites`, `netbox_zones`): the model's
   own dicts, from one `model.load()` per run. So Ansible runs under `uv run`.
 

@@ -54,9 +54,9 @@ permission can grant themselves any.
 
 A token is made by hand, on its user, because NetBox shows it only once: `write_enabled` off
 unless the table says write. Each 1Password item is an API Credential: the token in
-`credential`, NetBox's URL in `hostname`. `NETBOX_ITEM_REF` points the CLI at another item, and
-the inventory also needs `NETBOX_API` in the environment, since `nb_inventory` doesn't template
-its endpoint.
+`credential`, NetBox's URL in `hostname`. `NETBOX_ITEM_REF` points the CLI at another item. Each
+Ansible tree's `inventory/netbox.yml` states the URL too, since `nb_inventory` doesn't template its
+endpoint. It wins over `NETBOX_API` in the environment.
 
 People sign in as themselves, not as these: with Entra, below, or an ordinary account of their own. Keep
 the superuser for the two things that need it, `apply --identity` and a restore.
@@ -251,7 +251,8 @@ docker compose up -d
 docker compose exec -T netbox tar xzf - -C /opt/netbox/netbox/media < netbox-media-<date>.tar.gz
 ```
 
-Then, if it moved, update `hostname` on every NetBox item in 1Password, and `NETBOX_API`.
+Then, if it moved, update `hostname` on every NetBox item in 1Password, and `api_endpoint` in each tree's
+`inventory/netbox.yml`.
 Nothing else in the repo cares which instance it talks to. Run `homelab netbox plan`: a
 restore from before a schema change shows exactly what to apply. Rehearse a restore beside
 the running instance before you need one.

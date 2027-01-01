@@ -71,12 +71,8 @@ the newest it allows. Promoting is tagging a release canary has run.
 Everything that needs an address reads NetBox directly, each consumer with its own
 read-only token from a 1Password API Credential item.
 
-The Ansible inventory plugin won't template its endpoint, so that's the one thing the
-environment still carries:
-
-```
-export NETBOX_API=https://netbox.example
-```
+The Ansible inventory plugin won't template its endpoint, so each tree's
+`inventory/netbox.yml` states NetBox's address.
 
 ```
 uv run homelab netbox plan              # what NetBox's schema lacks; `apply` adds it
