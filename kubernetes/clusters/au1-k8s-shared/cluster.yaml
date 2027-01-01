@@ -32,3 +32,4 @@ spec:
       - kro
       - postgres
       - namespaces
+      - telemetry-access

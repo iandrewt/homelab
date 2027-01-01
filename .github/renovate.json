@@ -23,7 +23,7 @@
     {
       "customType": "regex",
       "managerFilePatterns": ["/^kubernetes/components/postgres/images\\.yaml$/", "/^kubernetes/teams/.+\\.yaml$/", "/^\\.github/renovate\\.image$/"],
-      "matchStrings": ["(?<depName>(?:docker|ghcr)\\.io/[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
+      "matchStrings": ["(?<depName>(?:docker|ghcr|registry\\.k8s)\\.io/[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"],
       "datasourceTemplate": "docker"
     }
   ],

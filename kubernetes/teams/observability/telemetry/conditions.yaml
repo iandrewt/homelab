@@ -1,0 +1,93 @@
+# What each object says of itself, as `kube_<kind>_condition`: 1 if it's true, 0 if it isn't or nobody knows
+kind: CustomResourceStateMetrics
+spec:
+  resources:
+    - groupVersionKind: { group: gateway.networking.k8s.io, version: v1, kind: Gateway }
+      metricNamePrefix: kube_gateway
+      labelsFromPath: &object
+        namespace: [metadata, namespace]
+        name: [metadata, name]
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: &condition
+            type: Gauge
+            gauge:
+              path: [status, conditions]
+              labelsFromPath:
+                type: [type]
+              valueFrom: [status]
+    - groupVersionKind: { group: cert-manager.io, version: v1, kind: Certificate }
+      metricNamePrefix: kube_certificate
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+        - name: renewal_time
+          help: When it's due to be renewed
+          each:
+            type: Gauge
+            gauge:
+              path: [status, renewalTime]
+    - groupVersionKind: { group: external-secrets.io, version: v1, kind: ExternalSecret }
+      metricNamePrefix: kube_externalsecret
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: kustomize.toolkit.fluxcd.io, version: v1, kind: Kustomization }
+      metricNamePrefix: kube_kustomization
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: helm.toolkit.fluxcd.io, version: v2, kind: HelmRelease }
+      metricNamePrefix: kube_helmrelease
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: source.toolkit.fluxcd.io, version: v1, kind: OCIRepository }
+      metricNamePrefix: kube_ocirepository
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: fluxcd.controlplane.io, version: v1, kind: ResourceSet }
+      metricNamePrefix: kube_resourceset
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: fluxcd.controlplane.io, version: v1, kind: FluxInstance }
+      metricNamePrefix: kube_fluxinstance
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: postgresql.cnpg.io, version: v1, kind: Cluster }
+      metricNamePrefix: kube_cluster
+      labelsFromPath: *object
+      metrics:
+        - name: condition
+          help: Whether the condition is true
+          each: *condition
+    - groupVersionKind: { group: barmancloud.cnpg.io, version: v1, kind: ObjectStore }
+      metricNamePrefix: kube_objectstore
+      labelsFromPath: *object
+      metrics:
+        - name: last_successful_backup_time
+          help: When a database last finished a backup to it
+          each:
+            type: Gauge
+            gauge:
+              path: [status, serverRecoveryWindow]
+              labelFromKey: server
+              valueFrom: [lastSuccessfulBackupTime]

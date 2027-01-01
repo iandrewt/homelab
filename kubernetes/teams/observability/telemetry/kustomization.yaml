@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - secrets.yaml
+  - kube-state-metrics.yaml
+  - alloy-metrics.yaml
+  - network.yaml
+configMapGenerator:
+  - name: kube-state-metrics
+    files: [conditions.yaml]
+  - name: alloy-metrics
+    files: [config.alloy=alloy-metrics.alloy]

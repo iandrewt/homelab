@@ -1,0 +1,187 @@
+// The vital few, sent straight to Grafana Cloud: what the alerts need that must work with the NAS and the stores down.
+// Grafana Cloud's free plan takes 10,000 series, so each scrape names what it keeps
+
+// The heartbeat. alloy_build_info is always 1, and its absence is the alert
+prometheus.exporter.self "alloy" { }
+
+prometheus.scrape "alloy" {
+	targets         = prometheus.exporter.self.alloy.targets
+	job_name        = "alloy-metrics"
+	scrape_interval = "1m"
+	forward_to      = [prometheus.relabel.alloy.receiver]
+}
+
+prometheus.relabel "alloy" {
+	forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|alloy_build_info"
+		action        = "keep"
+	}
+}
+
+prometheus.scrape "kube_state_metrics" {
+	targets         = [{"__address__" = "kube-state-metrics:8080"}]
+	job_name        = "kube-state-metrics"
+	scrape_interval = "1m"
+	// Its namespace label is the object's own
+	honor_labels = true
+	forward_to   = [prometheus.relabel.kube_state_metrics.receiver]
+}
+
+prometheus.relabel "kube_state_metrics" {
+	forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|kube_(certificate|cluster|externalsecret|fluxinstance|gateway|helmrelease|kustomization|ocirepository|resourceset)_condition|kube_certificate_renewal_time|kube_node_status_condition|kube_namespace_labels|kube_cronjob_(created|status_last_schedule_time|status_last_successful_time)|kube_objectstore_last_successful_backup_time"
+		action        = "keep"
+	}
+
+	// A node's conditions come as a series for each of true, false and unknown
+	rule {
+		source_labels = ["__name__", "status"]
+		regex         = "kube_node_status_condition;(false|unknown)"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["customresource_kind"]
+		regex         = "(.+)"
+		target_label  = "kind"
+	}
+
+	rule {
+		regex  = "customresource_.+"
+		action = "labeldrop"
+	}
+}
+
+// How full each volume is, which only the kubelet knows
+discovery.kubernetes "nodes" {
+	role = "node"
+}
+
+discovery.relabel "kubelets" {
+	targets = discovery.kubernetes.nodes.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_node_name"]
+		target_label  = "node"
+	}
+}
+
+prometheus.scrape "kubelet" {
+	targets           = discovery.relabel.kubelets.output
+	job_name          = "kubelet"
+	scheme            = "https"
+	scrape_interval   = "1m"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+	forward_to        = [prometheus.relabel.kubelet.receiver]
+
+	tls_config {
+		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	}
+}
+
+prometheus.relabel "kubelet" {
+	forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|kubelet_volume_stats_(available|capacity)_bytes"
+		action        = "keep"
+	}
+}
+
+// The recursor must answer for our names and everyone's, and each server for the zones it holds
+prometheus.exporter.blackbox "dns" {
+	config = `
+modules:
+  internal:
+    prober: dns
+    timeout: 5s
+    dns: { query_name: go.titmuss.zone, query_type: SOA, valid_rcodes: [NOERROR] }
+  public:
+    prober: dns
+    timeout: 5s
+    dns: { query_name: cloudflare.com, query_type: A, valid_rcodes: [NOERROR] }
+`
+
+	target {
+		name    = "recursor-internal"
+		address = "dns.titmuss.zone"
+		module  = "internal"
+	}
+
+	target {
+		name    = "recursor-public"
+		address = "dns.titmuss.zone"
+		module  = "public"
+	}
+
+	target {
+		name    = "ratatoskr"
+		address = "ratatoskr.titmuss.zone"
+		module  = "internal"
+	}
+
+	target {
+		name    = "hugin"
+		address = "hugin.titmuss.zone"
+		module  = "internal"
+	}
+}
+
+discovery.relabel "dns" {
+	targets = prometheus.exporter.blackbox.dns.targets
+
+	rule {
+		source_labels = ["job"]
+		regex         = "integrations/blackbox/(.+)"
+		target_label  = "instance"
+	}
+
+	rule {
+		target_label = "job"
+		replacement  = "dns"
+	}
+}
+
+prometheus.scrape "dns" {
+	targets         = discovery.relabel.dns.output
+	scrape_interval = "1m"
+	forward_to      = [prometheus.relabel.dns.receiver]
+}
+
+prometheus.relabel "dns" {
+	forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "probe_success|probe_duration_seconds"
+		action        = "keep"
+	}
+}
+
+local.file "grafana_cloud_url" {
+	filename = "/etc/grafana-cloud/url"
+}
+
+local.file "grafana_cloud_username" {
+	filename = "/etc/grafana-cloud/username"
+}
+
+prometheus.remote_write "grafana_cloud" {
+	external_labels = {cluster = "au1-k8s-shared"}
+
+	endpoint {
+		url = local.file.grafana_cloud_url.content
+
+		basic_auth {
+			username      = local.file.grafana_cloud_username.content
+			password_file = "/etc/grafana-cloud/password"
+		}
+	}
+}

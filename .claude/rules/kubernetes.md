@@ -140,6 +140,11 @@ version or `revision` runs it again, on what the ring holds by then. Its Job is 
 on, and helm-controller, with `--override-manager=helm`, takes over what Helm owned. **A lab for one starts with plain Helm**,
 or it never sees this.
 
+**What must ring goes straight to Grafana Cloud** ([docs/alerts.md](../../docs/alerts.md)): `alloy-metrics`, in Observability's
+`telemetry`, sends only what `tofu/observability/grafana`'s alerts ask about, so they ring with everything of ours down. An
+alert's team is its namespace's. What a collector reads of the API and the nodes is `components/telemetry-access`'s, since a
+team's namespace can't grant it, and never a Secret.
+
 **Renovate proposes every version under `kubernetes/`**, weekly (`renovate.yml`, `.github/renovate.json`): charts, Flux and
 Postgres' image, but never Postgres' next major version. An image a release's values name in place of its chart's is
 proposed too, so take it out once the chart has caught up.

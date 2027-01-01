@@ -1,0 +1,26 @@
+# What each reaches of the API and the nodes is components/telemetry-access's, and of the internet the cluster's file
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kube-state-metrics
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: kube-state-metrics }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { app.kubernetes.io/instance: alloy-metrics }
+      toPorts:
+        - ports: [{ port: "8080" }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: alloy-metrics
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/instance: alloy-metrics }
+  egress:
+    - toEndpoints:
+        - matchLabels: { app.kubernetes.io/name: kube-state-metrics }
+      toPorts:
+        - ports: [{ port: "8080" }]

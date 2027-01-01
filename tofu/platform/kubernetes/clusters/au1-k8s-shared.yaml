@@ -78,6 +78,16 @@ namespaces:
     # Signing in with Entra
     egress:
       login.microsoftonline.com: [443]
+  telemetry:
+    team: observability
+    memory: 4Gi
+    egress:
+      # Where Grafana Cloud takes metrics: tofu/observability/grafana's `metrics_host`
+      prometheus-prod-41-prod-au-southeast-1.grafana.net: [443]
+      # Whether names can be looked up is an alert
+      dns.titmuss.zone: [53]
+      hugin.titmuss.zone: [53]
+      ratatoskr.titmuss.zone: [53]
 
 proxmox_integrations:
   ccm:
