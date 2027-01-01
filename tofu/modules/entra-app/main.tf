@@ -26,6 +26,17 @@ variable "groups" {
   description = "Object IDs, by display name, of the groups whose direct members may sign in."
 }
 
+variable "role" {
+  type        = string
+  default     = null
+  description = "What signing in makes of someone, where the app asks Entra: the value of its `roles` claim."
+}
+
+locals {
+  # Entra's own, for an app without roles
+  role_id = var.role == null ? "00000000-0000-0000-0000-000000000000" : uuidv5("dns", lower("${var.role}.${var.display_name}"))
+}
+
 resource "azuread_application" "this" {
   display_name            = var.display_name
   logo_image              = filebase64(var.logo)
@@ -38,6 +49,18 @@ resource "azuread_application" "this" {
   optional_claims {
     id_token {
       name = "groups"
+    }
+  }
+
+  dynamic "app_role" {
+    for_each = var.role[*]
+
+    content {
+      id                   = local.role_id
+      value                = app_role.value
+      display_name         = app_role.value
+      description          = "${app_role.value} in ${var.display_name}"
+      allowed_member_types = ["User"]
     }
   }
 
@@ -66,7 +89,7 @@ resource "azuread_service_principal_delegated_permission_grant" "this" {
 resource "azuread_app_role_assignment" "this" {
   for_each = var.groups
 
-  app_role_id         = "00000000-0000-0000-0000-000000000000"
+  app_role_id         = local.role_id
   principal_object_id = each.value
   resource_object_id  = azuread_service_principal.this.object_id
 }

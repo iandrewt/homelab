@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.10"
+    }
     grafana = {
       source  = "grafana/grafana"
       version = "~> 5.3"
@@ -52,6 +56,8 @@ terraform {
 module "tenancy" {
   source = "../../modules/tenancy"
 }
+
+provider "azuread" {}
 
 provider "onepassword" {}
 

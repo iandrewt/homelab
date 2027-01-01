@@ -32,6 +32,13 @@ locals {
         redirect_uris = ["https://netbox.go.titmuss.zone/oauth/complete/entra/"]
         groups        = values(module.tenancy.teams)[*].title
       }
+      # tofu/observability/grafana makes each a team there. Only an editor can be told of an alert
+      Grafana = {
+        logo          = "${path.module}/logos/grafana.png"
+        redirect_uris = ["https://iandrewt.grafana.net/login/azuread"]
+        groups        = values(module.tenancy.teams)[*].title
+        role          = "Editor"
+      }
     },
   )
 }
@@ -49,5 +56,6 @@ module "app" {
   display_name  = each.key
   logo          = each.value.logo
   redirect_uris = each.value.redirect_uris
+  role          = try(each.value.role, null)
   groups        = { for name, id in module.groups.object_ids : name => id if contains(each.value.groups, name) }
 }

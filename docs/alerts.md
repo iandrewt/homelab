@@ -11,7 +11,8 @@ you to set up. An object in a namespace without a team is Platform's.
 
 ## Get yours
 
-1. Sign in to [Grafana](https://iandrewt.grafana.net), and have an administrator add you to your team: Administration → Users and access → Teams.
+1. Sign in to [Grafana](https://iandrewt.grafana.net) with **Entra ID**. Your Entra groups put you in your teams, each time you sign in: when your groups change,
+   sign out and in again. Someone who leaves a group still gets its alerts until they next sign in, so take them out of the team by hand too.
 2. Install Grafana's app on your phone, sign in to the same stack, and let it send notifications, critical ones too.
 3. In Grafana, open your profile, then **IRM** → **Notification rules**. Give **Default** a step for email, and **Important** one for
    *Mobile push important*: an alert that's *now* uses the important rules. With no rule, nothing reaches you.
@@ -40,11 +41,15 @@ Once, by hand:
    `stacks:read` and `stack-service-accounts:write`, and a token of it. Keep the token in the `Observability` vault, as the credential of an API Credential titled
    `Grafana Cloud API Token - Tofu`.
 2. Open IRM and Synthetic Monitoring once each in Grafana, which starts them.
-3. Apply `observability/grafana`, the first time in two steps, since the rest needs the token that the first makes:
+3. Apply `identity/entra/apps`, which makes the app people sign in by.
+4. Apply `observability/grafana`, the first time in two steps, since the rest needs the token that the first makes:
 
    ```
    tofu -chdir=tofu/observability/grafana apply -target=grafana_cloud_stack_service_account_token.tofu
    tofu -chdir=tofu/observability/grafana apply
    ```
+
+Everyone who signs in is an editor, since Grafana tells a viewer of nothing. The stack's owner administers it, by their grafana.com account. **Grafana keeps an
+email to one way of signing in**, so Entra is refused for one that another account there has.
 
 Its `metrics_host` is what each cluster's file lets the `telemetry` namespace reach.

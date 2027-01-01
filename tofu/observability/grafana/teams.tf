@@ -1,10 +1,15 @@
 # An alert goes to a team, never a person: whoever's in it, by the rules each sets in Grafana's app. `now` takes their
-# important rules, and anything else their default ones. Who's in one is set in Grafana, by hand
+# important rules, and anything else their default ones
 
 resource "grafana_team" "this" {
   for_each = module.tenancy.teams
 
   name = each.value.title
+
+  # Its group's members, as each signs in
+  team_sync {
+    groups = [module.groups.object_ids[each.value.title]]
+  }
 }
 
 resource "grafana_folder" "this" {
