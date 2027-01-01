@@ -35,7 +35,7 @@ namespaces:
 | `memory` | what its pods may use, in all | 8Gi |
 | `storage` | what its volumes may hold, in all | 20Gi |
 | `backups` | where its [databases](databases.md) may back up to: a NAS, or `aws` | nowhere |
-| `egress` | names it may reach outside the cluster, and the TCP ports there | none |
+| `egress` | names its labelled pods may reach outside the cluster, and the TCP ports there | none |
 | `ingress` | ports it takes from outside the cluster on an address of its own | none |
 
 Platform then applies `platform/aws/kubernetes` and `platform/kubernetes`. A team with its first namespace needs its
@@ -93,7 +93,8 @@ spec:
 **What passes the cluster's edge is in the cluster's file**, for Platform to agree to. A policy of yours that names an
 address, a DNS name or `world` is refused.
 
-- **Out**: `egress`, by name, or a pattern such as `*.example.com`.
+- **Out**: `egress`, by name, or a pattern such as `*.example.com`. Only your pods labelled `homelab.io/egress: "true"` may
+  use it, so label those that need it: a database seldom does.
 - **In, for HTTPS**: the shared Gateway, which needs nothing in the file. Add a `ListenerSet`, a route and a `Certificate`.
   Its names may end in `.<namespace>.apps.shared.k8s.au1.sys.titmuss.zone` or `.<team>.int.titmuss.zone`.
 - **In, for anything else**, a game server for one: `ingress`, by who it's for (`site`, `home` or `internet`), then the ports

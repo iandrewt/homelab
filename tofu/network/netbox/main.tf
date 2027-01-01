@@ -65,13 +65,12 @@ module "groups" {
   names = values(module.tenancy.teams)[*].title
 }
 
-# None of it is secret, but it's the cluster's way to read what a layer knows
+# None of it is secret, so a plan shows what changes
 resource "aws_ssm_parameter" "sign_in" {
   name        = "/${local.name}/network/netbox-sign-in"
   description = "Who signs in to NetBox, and as what"
-  type        = "SecureString"
-  key_id      = "alias/cluster-secrets"
-  value = yamlencode({
+  type        = "String"
+  insecure_value = yamlencode({
     SOCIAL_AUTH_ENTRA_OIDC_ENDPOINT = "https://login.microsoftonline.com/${data.azuread_client_config.this.tenant_id}/v2.0"
     SOCIAL_AUTH_ENTRA_KEY           = data.azuread_application.netbox.client_id
     # netbox/schema.yaml's groups: Network edits, and every other team reads

@@ -7,16 +7,15 @@ metadata:
 spec:
   inputs: ${namespaces}
   resourcesTemplate: |
-    <<- if or inputs.egress inputs.ingress >>
+    <<- with inputs.ingress >>
     apiVersion: cilium.io/v2
     kind: CiliumClusterwideNetworkPolicy
     metadata:
-      name: namespace-<< inputs.name >>
+      name: namespace-<< inputs.name >>-ingress
     spec:
       endpointSelector:
         matchLabels:
           io.kubernetes.pod.namespace: << inputs.name >>
-      <<- with inputs.ingress >>
       ingress:
         <<- range $ingress := . >>
         - fromEntities: [world]
@@ -26,8 +25,20 @@ spec:
                 - { port: "<< $port.port >>", protocol: << $port.protocol >> }
                 <<- end >>
         <<- end >>
-      <<- end >>
-      <<- with inputs.egress >>
+    <<- end >>
+    <<- with inputs.egress >>
+    ---
+    # Only what the team labels: Platform says what may be reached, and the team which of its pods reach it
+    apiVersion: cilium.io/v2
+    kind: CiliumClusterwideNetworkPolicy
+    metadata:
+      name: namespace-<< inputs.name >>-egress
+    spec:
+      endpointSelector:
+        matchLabels:
+          io.kubernetes.pod.namespace: << inputs.name >>
+        matchExpressions:
+          - { key: homelab.io/egress, operator: Exists }
       egress:
         <<- range $egress := . >>
         - toFQDNs:
@@ -38,5 +49,4 @@ spec:
                 - { port: "<< $port >>", protocol: TCP }
                 <<- end >>
         <<- end >>
-      <<- end >>
     <<- end >>

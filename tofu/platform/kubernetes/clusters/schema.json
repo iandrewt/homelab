@@ -216,7 +216,7 @@
             "pattern": "^[1-9][0-9]*[MG]i$"
           },
           "egress": {
-            "description": "What it may reach outside the cluster: a name, or a pattern such as `*.example.com`, and the TCP ports there.",
+            "description": "What its pods labelled `homelab.io/egress` may reach outside the cluster: a name, or a pattern such as `*.example.com`, and the TCP ports there.",
             "type": "object",
             "propertyNames": {
               "pattern": "^(\\*\\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]+$"
