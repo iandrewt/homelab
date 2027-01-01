@@ -9,6 +9,10 @@ locals {
   }
 
   controlplane = [for name, n in var.nodes : n.address if var.classes[n.class].machine_type == "controlplane"]
+
+  # A control plane passes a request on to the node it names, so the API's name reaches every node that has joined
+  api_host  = split(":", trimprefix(var.api.endpoint, "https://"))[0]
+  endpoints = { for name, n in var.nodes : name => contains(var.direct, name) ? n.address : local.api_host }
 }
 
 data "helm_template" "talos_ccm" {
@@ -69,7 +73,7 @@ locals {
 ephemeral "talos_client_configuration" "this" {
   cluster_name    = var.name
   machine_secrets = local.machine_secrets
-  endpoints       = local.controlplane
+  endpoints       = [local.api_host]
   nodes           = [for n in var.nodes : n.address]
   not_before      = plantimestamp()
   crt_ttl         = "2160h"
@@ -131,6 +135,7 @@ locals {
     ]
 
     controlplane = [
+      { machine = { certSANs = [local.api_host] } },
       # What `talosctl kubeconfig` gives out, a year unless it's told
       { cluster = { adminKubeconfig = { certLifetime = "8h0m0s" } } },
       { apiVersion = "v1alpha1", kind = "EtcdMemberConfig", advertisedSubnets = [var.network.node.ipv6.cidr] },
@@ -325,6 +330,7 @@ resource "talos_machine" "node" {
   for_each = var.nodes
 
   node                     = each.value.address
+  endpoint                 = local.endpoints[each.key]
   client_configuration_wo  = ephemeral.talos_client_configuration.this.client_configuration
   machine_configuration_wo = ephemeral.talos_machine_configuration.node[each.key].machine_configuration
   image                    = local.installer[each.value.class]
@@ -336,6 +342,7 @@ resource "talos_machine" "node" {
 
 resource "talos_cluster" "this" {
   node                    = local.controlplane[0]
+  endpoint                = one([for name, n in var.nodes : local.endpoints[name] if n.address == local.controlplane[0]])
   control_plane_nodes     = local.controlplane
   client_configuration_wo = ephemeral.talos_client_configuration.this.client_configuration
   kubernetes_version      = var.kubernetes_version
@@ -346,9 +353,7 @@ resource "talos_cluster" "this" {
 # talos_cluster stops at etcd, and its health check at nodes that wait for the CNI. This only says
 # when: whatever uses the API verifies it.
 data "http" "ready" {
-  for_each = { for name, n in var.nodes : name => n.address if var.classes[n.class].machine_type == "controlplane" }
-
-  url      = "https://[${each.value}]:6443/readyz"
+  url      = "${var.api.endpoint}/readyz"
   insecure = true
 
   retry {

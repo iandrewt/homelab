@@ -1,3 +1,9 @@
+variable "direct" {
+  type        = set(string)
+  default     = []
+  description = "Nodes yet to join, reached at their own addresses: every one, for a new cluster."
+}
+
 locals {
   originated = distinct(flatten([for purpose in concat(local.blocks, keys(local.pools)) : values(local.owned[purpose])]))
 }
@@ -26,7 +32,8 @@ module "talos" {
       labels       = try(c.labels, {})
     }
   }
-  nodes = local.nodes
+  nodes  = local.nodes
+  direct = var.direct
 
   network = {
     node = { for f in local.family_order : f => local.subnets[local.node_vlan.vnet][f] }

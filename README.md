@@ -261,6 +261,15 @@ tofu -chdir=tofu/platform/kubernetes workspace select au1-k8s-shared
 tofu -chdir=tofu/platform/kubernetes apply -parallelism=1
 ```
 
+Talos is reached through the API's name, as Kubernetes is, and a control plane passes a request on to the node it names.
+That works only for a node that has joined: name a new one, or all of a new cluster's, in `direct`, which goes to its own
+address.
+
+```
+tofu -chdir=tofu/platform/kubernetes apply -var 'direct=["<node>"]'
+talosctl -n <node> -e <control plane's address> ...   # break-glass, when the API's name doesn't answer
+```
+
 Talos takes only certificates, and can't revoke one. The admin's stays in 1Password, for 90 days, and makes what you keep: a
 config that only reads, for a day.
 

@@ -17,6 +17,12 @@ variable "gateway_api" {
   description = "Gateway API's release, whose CRDs Talos applies: Cilium's operator needs them before it starts."
 }
 
+variable "direct" {
+  type        = set(string)
+  default     = []
+  description = "Nodes to reach at their own addresses rather than through the API's name: those yet to join."
+}
+
 variable "api" {
   type = object({
     endpoint  = string
