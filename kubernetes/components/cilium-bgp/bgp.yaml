@@ -24,6 +24,8 @@ spec:
   transport:
     peerPort: 179
     sourceInterface: ${cilium_veth}
+  gracefulRestart:
+    enabled: true
   families:
     - afi: ipv6
       safi: unicast

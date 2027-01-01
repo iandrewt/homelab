@@ -5,7 +5,7 @@ variable "name" {
 
 variable "contract" {
   type        = string
-  description = "The Talos version the cluster started with, never updated."
+  description = "The Talos version whose defaults the config takes. Moved on its own, once every node runs that version."
 }
 
 variable "kubernetes_version" {

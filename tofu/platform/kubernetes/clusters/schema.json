@@ -35,7 +35,7 @@
       "maximum": 4294967294
     },
     "talos_contract": {
-      "description": "The Talos version the cluster started with. Never updated.",
+      "description": "The Talos version whose defaults the config takes. Moved on its own, once every node runs that version.",
       "type": "string",
       "pattern": "^v\\d+\\.\\d+$"
     },

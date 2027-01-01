@@ -3,7 +3,7 @@ site: alfheim
 number: 1
 asn: 4210002000
 
-talos_contract: v1.14
+talos_contract: v1.15
 kubernetes_version: 1.37.4
 gateway_api: v1.6.3
 

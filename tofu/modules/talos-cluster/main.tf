@@ -131,13 +131,9 @@ locals {
     ]
 
     controlplane = [
-      {
-        cluster = {
-          etcd = { advertisedSubnets = [var.network.node.ipv6.cidr] }
-          # What `talosctl kubeconfig` gives out, a year unless it's told
-          adminKubeconfig = { certLifetime = "8h0m0s" }
-        }
-      },
+      # What `talosctl kubeconfig` gives out, a year unless it's told
+      { cluster = { adminKubeconfig = { certLifetime = "8h0m0s" } } },
+      { apiVersion = "v1alpha1", kind = "EtcdMemberConfig", advertisedSubnets = [var.network.node.ipv6.cidr] },
       { apiVersion = "v1alpha1", kind = "KubeProxyConfig", enabled = false },
       {
         apiVersion = "v1alpha1"
@@ -169,12 +165,10 @@ locals {
           service-account-extend-token-expiration = "false"
         }
       },
-      # Tokens issued before it had an issuer of its own name the API's address
       {
         apiVersion = "v1alpha1"
         kind       = "KubeServiceAccountConfig"
         issuer     = { issuerURL = var.service_account_issuer }
-        accepted   = { issuers = [var.api.endpoint], audiences = [var.service_account_issuer, var.api.endpoint] }
       },
       {
         apiVersion = "v1alpha1"
@@ -244,6 +238,8 @@ locals {
             address = local.workload.host_address
             peerASN = var.bgp.cilium_asn
             passive = true
+            # A Cilium agent's restart would otherwise withdraw the node's pods from the router
+            gracefulRestart = { enabled = true }
           }]
         },
         {
