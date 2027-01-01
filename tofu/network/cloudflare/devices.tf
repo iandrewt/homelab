@@ -30,11 +30,15 @@ locals {
     ] : { address = range }
   ]
 
-  # What people reach directly at home. A client may follow a CNAME itself, so what an entrypoint leads to is here too
+  # What people reach directly at home. A client may follow a CNAME itself, so what an entrypoint leads to is here too.
+  # Not a name its team administers as well, since that's through Cloudflare alone
   home_domains = concat(
     ["titmuss.house", "home.titmuss.zone"],
     sort([
-      for name in distinct(flatten([for a in local.applications : a.serves[*].hostname if contains(a.policies, "people")])) : name
+      for name in setsubtract(
+        flatten([for a in local.applications : a.serves[*].hostname if contains(a.policies, "people")]),
+        flatten([for a in local.applications : a.serves[*].hostname if !contains(a.policies, "people")]),
+      ) : name
       if !endswith(name, ".titmuss.house")
     ]),
   )
