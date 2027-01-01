@@ -8,12 +8,16 @@ locals {
   name    = one([for name, c in local.clusters : name if can(c.namespaces.netbox)])
   cluster = local.clusters[local.name]
 
-  # Raised to make every secret again. A new pepper needs every token issued again
+  # Raised to make every secret but the peppers again
   secrets_version = 1
+
+  # Each is made once. A token stays hashed with the highest there was when it was issued, so to replace one: add the
+  # next, issue every token again, then take the old one out
+  peppers = [2]
 }
 
 ephemeral "random_password" "this" {
-  for_each = toset(["secret_key", "pepper", "admin", "queue", "cache"])
+  for_each = toset(["secret_key", "admin", "queue", "cache"])
 
   length  = 64
   special = false
@@ -25,18 +29,30 @@ resource "aws_ssm_parameter" "secrets" {
   type        = "SecureString"
   key_id      = "alias/cluster-secrets"
   value_wo = jsonencode({
-    secret_key = ephemeral.random_password.this["secret_key"].result
-    api_token_peppers = jsonencode({
-      # netbox-docker's published default, which every token from before the move is hashed with. New ones take
-      # the highest: out once each has been issued again
-      1 = "Qy+F=OTeGskWQ(wTMgjc+NPPlz6YwFXY=KHIIg=wpYXT&e(6u8"
-      2 = ephemeral.random_password.this["pepper"].result
-    })
+    secret_key     = ephemeral.random_password.this["secret_key"].result
     admin_password = ephemeral.random_password.this["admin"].result
     queue_password = ephemeral.random_password.this["queue"].result
     cache_password = ephemeral.random_password.this["cache"].result
   })
   value_wo_version = local.secrets_version
+}
+
+ephemeral "random_password" "pepper" {
+  for_each = toset([for n in local.peppers : tostring(n)])
+
+  length  = 64
+  special = false
+}
+
+resource "aws_ssm_parameter" "pepper" {
+  for_each = toset([for n in local.peppers : tostring(n)])
+
+  name             = "/${local.name}/network/netbox-pepper-${each.key}"
+  description      = "What NetBox hashes its API tokens with"
+  type             = "SecureString"
+  key_id           = "alias/cluster-secrets"
+  value_wo         = ephemeral.random_password.pepper[each.key].result
+  value_wo_version = 1
 }
 
 # The only account that may change users and permissions
