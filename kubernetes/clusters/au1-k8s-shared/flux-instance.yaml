@@ -72,3 +72,7 @@ spec:
           - op: add
             path: /spec/template/spec/containers/0/args/-
             value: --override-manager=helm
+          # Or a release that fails once, a slow first start for one, is left that way
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --feature-gates=DefaultToRetryOnFailure=true
