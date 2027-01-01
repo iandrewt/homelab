@@ -34,7 +34,7 @@ locals {
   home_domains = concat(
     ["titmuss.house", "home.titmuss.zone"],
     sort([
-      for name in distinct(flatten([for a in local.applications : a.serves[*].hostname if a.policy == "people"])) : name
+      for name in distinct(flatten([for a in local.applications : a.serves[*].hostname if contains(a.policies, "people")])) : name
       if !endswith(name, ".titmuss.house")
     ]),
   )

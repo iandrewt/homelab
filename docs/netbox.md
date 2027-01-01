@@ -77,7 +77,8 @@ which changes everything but users, groups, permissions and tokens, and every ot
 `NetBox Login - admin`, in Network, changes those four.
 
 **What it needs in its own data**: `netbox` and `_acme-challenge.netbox`, two CNAMEs in the zone `go.titmuss.zone`, each to
-the same name in `network.int.titmuss.zone`.
+the same name in `network.int.titmuss.zone`. The first lists Platform and Security in `audience_teams`, since their tools
+read NetBox: without it, WARP takes only Network there.
 
 **Nothing that runs may need it.** It's on what it describes, so a rebuild starts from its backup, on a laptop: each
 night's is `dump/<date>/` in the bucket `au1-k8s-shared-netbox`, a plain SQL dump and the uploaded files, which any

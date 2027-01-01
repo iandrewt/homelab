@@ -303,6 +303,13 @@ custom_fields:
     related_object_type: dcim.site
     label: Audience Sites
     description: Sites the audience counts at
+  audience_teams:
+    object_types:
+      - netbox_dns.record
+    type: multiobject
+    related_object_type: tenancy.tenant
+    label: Audience Teams
+    description: Other teams allowed in
   edge:
     object_types:
       - netbox_dns.record

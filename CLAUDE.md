@@ -76,7 +76,7 @@ where NetBox has nothing, and points at a built-in object rather than a choice:
 | zones and records | `netbox_dns`, which writes A/AAAA/PTR from each IP's `dns_name` |
 | a device's name | a pet from a theme (RFC 1178: mimir, yggdrasil); gear `<site code>-<role>-<nn>` (`alf-gw-01`), the code in the Site's `facility`; the plant as TIA-606 labels it - a panel by its letter (`alf-pp-a`), a jack by the panel port it lands on (`alf-A23`), power by its circuit (`alf-N3-01`) |
 | a name | by what answers for it: what the cloud runs at a site `<host>.<site>.infra.titmuss.zone`; an address that exists for a service `<resource>.<service>.<region>.sys.titmuss.zone`, a CNAME where it's a machine's interface; the home's devices `<device>.<site>.home`; a team's `<team>.int`, by its own key; a client `clients.<site>.home`, never trusted and never a target |
-| a service's short name, and whose it is | `<name>.go`: a CNAME in `go` to the same name in the team's zone (`grafana.go` → `grafana.<team>.int`), and another for its `_acme-challenge`. Network grants it once; the team's own records say where it leads |
+| a service's short name, and whose it is | `<name>.go`: a CNAME in `go` to the same name in the team's zone (`grafana.go` → `grafana.<team>.int`), and another for its `_acme-challenge`. Network grants it once; the team's own records say where it leads. Which other teams may reach it over WARP: the record's custom field `audience_teams` (→ Tenants) |
 | a zone whose owner writes its records | `netbox_dns` zone, tag `rfc2136`, its tenant the owning team: octoDNS leaves it alone |
 | whether a zone is signed | `netbox_dns` DNSSEC policy on the zone |
 
@@ -200,10 +200,12 @@ People reach what's private through WARP, over a tunnel per site that `network/c
 `network/cloudflare` makes the tunnels and everything that decides who gets through them, from NetBox: **what's granted
 is a name**, an Access application for each with the ports of its Services whose audience, their own or their prefix's,
 names the `connector` tag. One whose audience has `people`, at every site, is for anyone who signs in, since a person
-away is at no site; any other is for the team that's its address's tenant, else Platform. Each has one reusable policy.
+away is at no site; any other is for the team that's its address's tenant, else Platform. A short name in `go` is one too,
+on 443, for the team it leads to and the others its record names (`audience_teams`), since NetBox holds no Service for an
+app on a Gateway. Each team has one reusable policy, and `people` another.
 Everything else private is blocked.
 
-- **A zone decides the path.** `infra` and `sys`, what runs the place, go through Cloudflare from home too;
+- **A zone decides the path.** `infra`, `sys` and `go`, what runs the place, go through Cloudflare from home too;
   `titmuss.house` and a site's `home` go direct at home; `titmuss.au` is public, never behind its proxy, a tunnel or Access.
 - **How long a sign-in lasts is the organisation's WARP session**, a week, set by hand: an application's own length does nothing
   once it takes WARP's sign-in. A Gateway policy holds the ports of teams' applications to 8 hours, so one people have on

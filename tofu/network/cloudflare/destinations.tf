@@ -26,7 +26,7 @@ data "restful_resource" "records" {
   query = {
     type   = ["A", "AAAA", "CNAME"]
     status = ["active"]
-    fields = ["fqdn,type,value"]
+    fields = ["fqdn,type,value,custom_fields"]
     limit  = ["1000"]
   }
 
@@ -111,7 +111,12 @@ locals {
 
   records = [
     for r in data.restful_resource.records.output.results :
-    { name = trimsuffix(r.fqdn, "."), alias = r.type == "CNAME", value = trimsuffix(r.value, ".") }
+    {
+      name  = trimsuffix(r.fqdn, ".")
+      alias = r.type == "CNAME"
+      value = trimsuffix(r.value, ".")
+      teams = [for t in try(coalesce(r.custom_fields.audience_teams, []), []) : t.slug]
+    }
   ]
   names_at = { for r in local.records : r.value => r.name... if !r.alias }
   aliases  = { for r in local.records : r.value => r.name... if r.alias }
@@ -127,15 +132,34 @@ locals {
     ]))
   }
 
-  applications = {
-    for key, ds in { for d in local.destinations : "${d.name}/${d.policy}" => d... } : key => {
-      name   = ds[0].name
-      policy = ds[0].policy
-      serves = distinct(flatten([
-        for d in ds : [for name in local.names[d.ip] : [for port in d.ports : { hostname = name, port = port, protocol = d.protocol }]]
-      ]))
+  # A Gateway's address is the cluster's to give, so no Service here says who reaches an app on one. Its short name's
+  # record does: the team whose zone it leads to, and any it lists
+  short_names = {
+    for r in local.records : r.name => {
+      target = r.value
+      teams  = distinct(concat([split(".", trimprefix(r.value, "${split(".", r.name)[0]}."))[0]], r.teams))
     }
+    if r.alias && endswith(r.name, ".go.titmuss.zone") && !startswith(r.name, "_")
   }
+
+  applications = merge(
+    {
+      for key, ds in { for d in local.destinations : "${d.name}/${d.policy}" => d... } : key => {
+        name     = ds[0].name
+        policies = [ds[0].policy]
+        serves = distinct(flatten([
+          for d in ds : [for name in local.names[d.ip] : [for port in d.ports : { hostname = name, port = port, protocol = d.protocol }]]
+        ]))
+      }
+    },
+    {
+      for name, app in local.short_names : name => {
+        name     = name
+        policies = app.teams
+        serves   = [for hostname in [name, app.target] : { hostname = hostname, port = 443, protocol = "tcp" }]
+      }
+    },
+  )
 
   # What runs the place is under these, whichever tunnel leads there
   platform_zones = ["infra.titmuss.zone", "sys.titmuss.zone"]

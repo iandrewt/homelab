@@ -5,7 +5,7 @@ data "cloudflare_zero_trust_access_identity_providers" "this" {
 locals {
   entra = one([for p in data.cloudflare_zero_trust_access_identity_providers.this.result : p.id if p.type == "azureAD"])
 
-  policies = toset([for a in local.applications : a.policy])
+  policies = toset(flatten([for a in local.applications : a.policies]))
   teams    = { for p in local.policies : p => module.tenancy.teams[p].title if p != "people" }
 }
 
@@ -47,7 +47,7 @@ resource "cloudflare_zero_trust_access_application" "this" {
     }
   ]
 
-  policies = [{ id = cloudflare_zero_trust_access_policy.this[each.value.policy].id, precedence = 1 }]
+  policies = [for i, p in each.value.policies : { id = cloudflare_zero_trust_access_policy.this[p].id, precedence = i + 1 }]
 }
 
 locals {
@@ -64,7 +64,7 @@ locals {
     ]),
   )
 
-  team_ports = distinct(flatten([for a in local.applications : a.serves[*].port if a.policy != "people"]))
+  team_ports = distinct(flatten([for a in local.applications : a.serves[*].port if !contains(a.policies, "people")]))
 
   gateway_policies = {
     # Signing in with WARP takes the organisation's one session length, whatever an application's own says. That's as
