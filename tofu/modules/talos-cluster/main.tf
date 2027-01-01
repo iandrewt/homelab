@@ -104,6 +104,8 @@ locals {
     all = [
       { apiVersion = "v1alpha1", kind = "KubeFlannelCNIConfig", "$patch" = "delete" },
       { apiVersion = "v1alpha1", kind = "HostnameConfig", "$patch" = "delete" },
+      # So `talosctl -n <node>` needs no address: a control plane looks the name up before it passes a request on
+      { apiVersion = "v1alpha1", kind = "ResolverConfig", hostDNS = { resolveMemberNames = true } },
       {
         apiVersion     = "v1alpha1"
         kind           = "KubeNetworkConfig"
